@@ -19,6 +19,7 @@
 //                      {t:'sp', s, slot}                   equip special ability s in slot 0 or 1 (ignored while pick screens are on)
 //                      {t:'two', v}                        host only: two specials per player on or off (restarts the match)
 //                      {t:'fixed', v}                      host only: specials only on pick screens (true) or free swapping (false); restarts the match
+//                      {t:'cont', v}                       host only: continuous play (a point does not end the round); restarts the match
 //                      {t:'swap', v}                       host only: switch sides every 5 points (true) or never (false); restarts the match
 //                      {t:'ranked', v}                     host only: rate this match (needs accounts and everyone signed in); restarts the match
 //                      {t:'lobby2v2', v}                   host only: 2v2 lobby on (newcomers fill Blue, Red, Blue 2, Red 2 and the match waits for all four seats) or off
@@ -131,6 +132,7 @@ function __setKeys(i, bits) {
             this.fixed = false; // specials only on pick screens
             this.twoSpecials = false; // the host's "two specials per player" option
             this.swapSides = true; // the host's "switch sides every 5 points" option
+            this.continuous = false; // the host's "continuous play" option: points do not end the round
             this.ranked = false; // the host's "Ranked" option: only a ranked match changes ratings. Needs everyone seated signed in (see rankedOk)
             this.lobby2v2 = false; // 2v2 lobby: newcomers fill all four seats automatically and the match waits until every seat is taken
             this.flex = false; // Flex: the host puts any 1 to 4 players on any teams; a team may be empty (then nothing is scored)
@@ -265,6 +267,7 @@ function __setKeys(i, bits) {
             sim.run(`pickFixed = ${this.fixed && !this.flex}`); // the pick screens only have room for two per team
             sim.run(`twoSpecials = ${this.twoSpecials}`);
             sim.run(`swapOn = ${this.swapSides}`);
+            sim.run(`continuousOn = ${this.continuous}`);
             sim.run(`setRoster([${ids.join(',')}], [${teams.join(',')}])`); // exactly these players; also restarts the match (and opens the first pick screen when they are on)
             sim.ctx.__ev.length = 0;
             this.tick = 0;
@@ -321,6 +324,12 @@ function __setKeys(i, bits) {
         setSwap(v) { // the "switch sides" option: restarts the match so everyone starts from the normal sides
             this.swapSides = !!v;
             this.sim.run(`swapOn = ${this.swapSides}`);
+            if (this.running)
+                this.start();
+        }
+        setContinuous(v) { // the "continuous play" option: restarts the match
+            this.continuous = !!v;
+            this.sim.run(`continuousOn = ${this.continuous}`);
             if (this.running)
                 this.start();
         }
@@ -552,6 +561,8 @@ function __setKeys(i, bits) {
                     room.setFixed(m.v);
                 else if (m.t === 'swap' && room && room.host === conn)
                     room.setSwap(m.v);
+                else if (m.t === 'cont' && room && room.host === conn)
+                    room.setContinuous(m.v);
                 else if (m.t === 'ranked' && room && room.host === conn)
                     room.setRanked(conn, m.v);
                 else if (m.t === 'lobby2v2' && room && room.host === conn)

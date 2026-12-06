@@ -14,6 +14,8 @@ const goalOf = t => campaignOn() ? (t === 0 ? campaignGoal() : campaignLose()) :
 let score = [0, 0], pause = 0, over = false, msg = '';
 let teamSize = 1; // 1 = 1v1, 2 = 2v2
 let swapOn = true; // the menu toggle: sides trade places every SWAP_EVERY points (set to false here to make it off by default)
+let continuousOn = false; // the menu toggle: a point does not end the round. The ball respawns on the middle peak, whoever died comes back, and everything else (decoys, portals, arrows, mines...) carries on, like the campaign
+const RESPAWN_INV_T = 1; // continuous play: seconds a respawned player cannot be killed (so a decoy that carried over cannot spawn-camp them)
 let twoSpecials = false; // the menu toggle: every player has two specials (keys sp and sp2) instead of one
 // Hooks the renderer fills in (see main.js). They default to no-ops so the simulation runs headless.
 const events = {
@@ -70,9 +72,10 @@ function maybeOpenPick() { // call right after a round has been set up
     if (pickFixed && total % PICK_EVERY === 0 && pick.at !== total) // (the pick.at check stops a double KO from opening the same screen twice)
         openPick();
 }
+const swapDue = () => { const total = score[0] + score[1]; return swapOn && SWAP_EVERY > 0 && total > 0 && total % SWAP_EVERY === 0 && swapAt !== total; }; // is this the point the sides trade on?
 function maybeSwapSides() { // call right before a round is set up
     const total = score[0] + score[1];
-    if (swapOn && SWAP_EVERY > 0 && total > 0 && total % SWAP_EVERY === 0 && swapAt !== total) {
+    if (swapDue()) {
         sidesSwapped = !sidesSwapped;
         swapAt = total;
         swapBanner = SWAP_BANNER_T;
@@ -175,6 +178,11 @@ function setTwoSpecials(on) { // the menu toggle: restarts the match
     resetMatch();
 }
 
+function setContinuousMode(on) { // the menu toggle: restarts the match
+    if (campaignOn()) campaignAbort(); // changing the match type ends the campaign
+    continuousOn = !!on;
+    resetMatch();
+}
 function setSwapMode(on) { // the menu toggle: restarts the match so the sides start the right way round
     if (campaignOn()) campaignAbort(); // changing the match type ends the campaign
     swapOn = !!on;
@@ -196,6 +204,38 @@ function newRound() {
     sawReset(); 
     events.onNewRound(); 
 }
+// Continuous play: the point is scored (and celebrated) but the round does not end. Whoever was killed comes back at their spawn with a second of protection, the ball goes back to the
+// notch on the middle peak (Ball.reset), and every decoy, portal, arrow, peg, mine and other placed thing carries on. The one exception is the point the sides swap on: that
+// is a full round break (pause, banner, clean board), because a half-swapped board cannot carry over.
+function continuousRespawn() {
+    for (const p of players) {
+        if (p.tball === ball) { // let go of the old ball (someone holding a decoy keeps holding it)
+            p.onBall = false;
+            p.tball = null;
+            p.rope = null;
+            p.pending = null;
+        }
+        if (!p.alive) {
+            p.reset();
+            p.invT = RESPAWN_INV_T;
+        }
+    }
+    ball.reset(); // back on the middle peak, at rest
+    ai.forEach((a, i) => aiReset(i)); // forget plans made for the old ball
+    maybeOpenPick(); // a pick screen still opens after every PICK_EVERY-th point
+    events.onNewRound();
+}
+function respawnInvTick() { // continuous play: spawn protection counts down (it holds a little longer while an enemy decoy sits on the spawn, as in the campaign)
+    for (const p of players)
+        if (p.invT > 0) {
+            p.invT = Math.max(0, p.invT - DT);
+            if (p.invT < 0.3 && (p.invHold || 0) < 4 && decoys.some(d => d.team !== p.team && Math.hypot(d.x - p.x, d.y - p.y) < 170)) {
+                p.invT = 0.3;
+                p.invHold = (p.invHold || 0) + DT;
+            }
+        } else
+            p.invHold = 0;
+}
 function point(t, why) {
     score[t]++;
     events.onPoint(t, why);
@@ -204,7 +244,8 @@ function point(t, why) {
         campaignOnPoint(t, why);
         if (!over)
             return campaignRespawn(); // the stage goes on: no pause, no new round
-    }
+    } else if (continuousOn && !over && !swapDue())
+        return continuousRespawn(); // the match goes on: no pause, no new round
     msg = `${t === 0 ? 'Blue' : 'Red'} ${why}` + (over ? (campaignOn() ? campaignOverText(t) : ' - wins the match!') : '');
     pause = over ? WIN_PAUSE : POINT_PAUSE;
 }
@@ -377,11 +418,12 @@ function update() {
         campaignSwarmTick();
         campaignInvTick();
         campaignClockTick();
-    }
+    } else if (continuousOn)
+        respawnInvTick();
     for (let i = 0; i < decoys.length; i++) { // decoys are solid: they bump into players, the death ball and each other (the death ball itself still just kills)
         const d = decoys[i];
         for (const p of players)
-            if (p.alive) {
+            if (p.alive && !smogged(p)) { // (a smoker inside their cloud: decoys pass straight through, no kill and no bump)
                 if (p.team !== d.team && Math.hypot(p.x - d.x, p.y - d.y) < p.r + d.r) { // an opponent touching it: a crash shot, then dead (checked BEFORE collide(), which pushes them apart)
                     const hit = crashShot(p, d);
                     if (hit > IMPACT_V0) {
@@ -446,6 +488,8 @@ function update() {
     if (!teamAlive(0) && !teamAlive(1)) {
         if (campaignOn())
             campaignRespawn();
+        else if (continuousOn)
+            continuousRespawn(); // nobody scores: everyone is back and the ball is on the peak again
         else {
             msg = 'Double KO';
             pause = 1.6;

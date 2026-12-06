@@ -48,7 +48,7 @@ function arrowHitsTerrain(a) {
 // An arrow reached a living enemy or a ball. Returns true if it was used up. Teammates and the shooter are passed through.
 function arrowStrike(a) {
     for (const p of players)
-        if (p.alive && !(p.invT > 0) && p.team !== a.team && Math.hypot(p.x - a.x, p.y - a.y) < p.r + ARROW_R) {
+        if (p.alive && !(p.invT > 0) && !smogged(p) && p.team !== a.team && Math.hypot(p.x - a.x, p.y - a.y) < p.r + ARROW_R) {
             if (ARROW_KILLS) {
                 p.alive = false;
                 p.rope = null;
@@ -110,7 +110,7 @@ function arrowKnock(a, vx, vy, team = null, owner = null) {
 // change in relative velocity along the contact line. A live enemy arrow is not handled here: arrowStrike hits them instead.
 function arrowBumpPlayers(a) {
     for (const p of players) {
-        if (!p.alive || (!a.spent && p.team !== a.team))
+        if (!p.alive || smogged(p) || (!a.spent && p.team !== a.team))
             continue;
         if (p === a.owner && ARROW_LIFE - a.life < ARROW_BUMP_GRACE)
             continue;

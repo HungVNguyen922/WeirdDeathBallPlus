@@ -239,6 +239,10 @@ const net = {
         if (this.ws && this.ws.readyState === 1)
             this.ws.send(JSON.stringify({ t: 'swap', v: !!v }));
     },
+    setContinuous(v) { // host only (the server checks): points no longer end the round
+        if (this.ws && this.ws.readyState === 1)
+            this.ws.send(JSON.stringify({ t: 'cont', v: !!v }));
+    },
     setLobby2v2(v) { // host only (the server checks): make the room a 2v2 lobby, or turn that off
         if (this.ws && this.ws.readyState === 1)
             this.ws.send(JSON.stringify({ t: 'lobby2v2', v: !!v }));

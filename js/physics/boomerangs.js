@@ -91,7 +91,7 @@ function boomHit(b, o, mo) {
 }
 function boomBump(b) {
     for (const p of players)
-        if (p.alive && p !== b.owner && (BOOMERANG_SOLID_TEAMMATES || p.team !== b.team))
+        if (p.alive && !smogged(p) && p !== b.owner && (BOOMERANG_SOLID_TEAMMATES || p.team !== b.team))
             boomHit(b, p, PLAYER_M);
     boomHit(b, ball, BALL_M);
     for (const d of decoys)

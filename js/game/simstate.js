@@ -57,7 +57,7 @@ function saveState() {
         quakeFx: { t: quakeFx.t, x: quakeFx.x, s: quakeFx.s },
         padFlash: [...padFlash],
         pick: cloneData(pick), pickFixed,
-        sidesSwapped, swapAt, swapOn, twoSpecials, swapBanner,
+        sidesSwapped, swapAt, swapOn, continuousOn, twoSpecials, swapBanner,
         inMatch: players.map(p => p.id), // who is in the current match, in order
         players: allPlayers.map(p => (players.includes(p) ? player(p) : null)), // players that are not in the match are not sent: they are idle, and they were half of every 1v1 snapshot
         ball: body(ball),
@@ -90,6 +90,7 @@ function loadState(s) {
     sidesSwapped = !!s.sidesSwapped;
     swapAt = s.swapAt === undefined ? -1 : s.swapAt;
     swapOn = s.swapOn === undefined ? true : !!s.swapOn;
+    continuousOn = !!s.continuousOn;
     swapBanner = s.swapBanner === undefined ? 0 : s.swapBanner;
     twoSpecials = !!s.twoSpecials;
     if (s.pick)

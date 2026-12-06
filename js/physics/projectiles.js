@@ -19,7 +19,7 @@ function rebuildStuck() { // stuck arrows are solid for players and balls (stuck
 function projTargets(p, T) {
     const out = [ball, ...decoys.filter(d => !d.dead)];
     for (const q of players)
-        if (q.alive && q !== p.owner && (T.hitsTeammates || q.team !== p.team))
+        if (q.alive && !smogged(q) && q !== p.owner && (T.hitsTeammates || q.team !== p.team)) // (a smoker inside their cloud is phased out of everything that flies)
             out.push(q);
     return out;
 }

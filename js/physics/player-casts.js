@@ -255,3 +255,14 @@ mixin(Player, {
         this.prevSp2 = k.sp2;
     },
 });
+
+// Smoke Screen, the buff: while a smoker stands inside their own cloud, projectiles pass straight through them (arrows, boomerangs, fireballs, blocks, decoys...).
+// smokeReach is the cloud's current radius (it billows out in SMOKE_FADE s and shrinks away in the last SMOKE_FADE s); render/smoke.js draws exactly this, so what you see is what protects you.
+// The death ball itself is NOT a projectile: smoke does not save you from it.
+function smokeReach(p) {
+    const fin = Math.max(0, Math.min(1, (SMOKE_T - p.smokeT) / SMOKE_FADE)), fout = Math.min(1, p.smokeT / SMOKE_FADE);
+    return SMOKE_R * (1 - (1 - fin) * (1 - fin)) * (0.55 + 0.45 * fout);
+}
+function smogged(p) { // true while p is a smoker standing inside their cloud (the rim is skipped, like the part of the cloud that hides things)
+    return p.alive && p.smokeT > 0 && Math.hypot(p.x - p.smokeX, p.y - p.smokeY) <= Math.max(p.r, smokeReach(p) * 0.9);
+}

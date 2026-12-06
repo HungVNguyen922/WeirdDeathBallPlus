@@ -15,7 +15,7 @@ const PICK_DESC = { // two short lines under the highlighted special
     hopper: ['Stick to walls and ceiling.', 'Special hops to the far side.'],
     boomerang: ['Curving throw that returns.', 'Nudges things. Up to 10 out.'],
     swap: ['Hold, turn the cone, release:', 'trade places. Weight = furthest.'],
-    smoke: ['A cloud hides you from the', 'enemy, keys too. Lasts 5 s.'],
+    smoke: ['A cloud hides you, keys too, and', 'projectiles pass through you inside it.'],
     portal: ['Hold, turn with the arrows,', 'release. Two linked portals.'],
     pong: ['Rubber floor and walls: spin', 'grips and the flick is x2.'],
     mines: ['Plant mines on surfaces (1 s).', 'Hold special + weight: blast.'],

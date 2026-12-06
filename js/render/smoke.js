@@ -16,7 +16,7 @@ const smokeHidesKeys = p => p.smokeT > 0 && smokeHides(p, smokeViewer());
 // The cloud's current look: radius (billows out in SMOKE_FADE s, shrinks away in the last SMOKE_FADE s) and opacity.
 function smokeShape(p) {
     const fin = Math.min(1, (SMOKE_T - p.smokeT) / SMOKE_FADE), fout = Math.min(1, p.smokeT / SMOKE_FADE);
-    return { r: SMOKE_R * smokeEase(Math.max(0, fin)) * (0.55 + 0.45 * fout), a: fout };
+    return { r: smokeReach(p), a: fout }; // (the radius comes from physics/player-casts.js: the same circle that makes you immune to projectiles)
 }
 // Cut every hidden cloud out of what is drawn next (until smokeEndHide). Returns whether anything was cut. Each cloud is its own clip, and clips intersect, so overlapping clouds cut their union.
 function smokeBeginHide() {
