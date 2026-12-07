@@ -13,6 +13,15 @@
 // A body that was inside a portal when it opened, or came out of one and was pushed back into the disc (an exit pointing into the floor), is ignored by that portal until it has left the
 // disc (b.pLock), so nothing ping-pongs.
 // A player who ends up outside the side walls (behind a goal alcove, in the out-of-bounds tunnel) dies.
+// PORTAL LOOPS: send the death ball (or a decoy) round a pair of portals and it is "in a loop". Two things then differ from plain physics (the rest of the half is in ball.js):
+//   1. Once the looping ball has reached its speed cap it STAYS at the cap: every portal pass puts it back at the cap, so drag and the climb up the far side cannot bleed it off.
+//   2. Whatever hits it out of the loop only turns it: it keeps the speed it had (see the long comment above class Ball). Neither touches the loop's own physics or any ability.
+// (Nothing here ever zeroed the ball's momentum: going over the speed cap just scales the velocity down to the cap, same direction. A portal itself keeps speed exactly.)
+const PORTAL_LOOP_MIN = 2;     // portal passes in a row that make a loop
+const PORTAL_LOOP_GAP = 3;     // s: a longer pause between passes ends the loop
+const PORTAL_KEEP_T = 0.15;    // s after a hit out of a loop in which the ball still may not be slowed below the speed it had (a hit can land over a few ticks)
+const PORTAL_KICK_MIN = 5;     // u/s: a change of velocity between two steps smaller than this is not counted as a hit
+const PORTAL_TOP_FRAC = 0.98;  // a looping ball at this share of its cap counts as "at the cap"
 const portals = []; // { id, x, y, ang, owner, team, flash }  oldest first. Pairs are the portals with the same owner. ang is a screen angle (0 = right, -PI/2 = up)
 let portalSeq = 0; // last portal id handed out (saved, so a rollback hands out the same ids)
 function partnerOf(q) {
@@ -41,11 +50,23 @@ function portalPass(b, turnAng = false) {
         const B = partnerOf(A);
         if (!B)
             continue;
-        const ex = Math.cos(B.ang), ey = Math.sin(B.ang), sp = Math.max(Math.hypot(b.vx, b.vy), PORTAL_MIN_V), gap = PORTAL_R + (b.r || 0) + PORTAL_EXIT_GAP;
+        const isBall = b instanceof Ball;
+        if (isBall) { // one more pass of this loop
+            b.loopN = (b.loopN || 0) + 1;
+            b.loopT = 0;
+        }
+        const ex = Math.cos(B.ang), ey = Math.sin(B.ang), gap = PORTAL_R + (b.r || 0) + PORTAL_EXIT_GAP;
+        let sp = Math.max(Math.hypot(b.vx, b.vy), PORTAL_MIN_V);
+        if (isBall && b.loopTop && b.loopN >= PORTAL_LOOP_MIN)
+            sp = Math.max(sp, ballCap(b)); // looping at the cap: stay at the cap
         b.x = B.x + ex * gap; // just outside the exit disc, on the side it points
         b.y = B.y + ey * gap;
         b.vx = ex * sp;
         b.vy = ey * sp;
+        if (isBall) { // the portal turned it, that is not a hit: re-record
+            b.lvx = b.vx;
+            b.lvy = b.vy;
+        }
         if (turnAng && b.ang !== undefined)
             b.ang = B.ang;
         if (b instanceof Player)

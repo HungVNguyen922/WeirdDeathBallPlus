@@ -22,10 +22,12 @@ const PAD_D1 = OUT_D; // the hatchet runs all the way down to the threshold line
 const PAD_LEN = (PAD_D1 - PAD_D0) / Math.cos(PAD_ANG); // plate length (follows from the two distances above)
 const PAD_E = 2, PAD_KICK = 500, PAD_MAX = 1200, PAD_BOOST_T = 5; // bounce gain, minimum / maximum launch speed; the ball may exceed its normal speed cap right after a hatchet hit, easing back over PAD_BOOST_T seconds // bounce gain (>1 = adds energy), minimum launch speed, cap, and the softest hit that still triggers it (u/s)
 // Hatchet: the ball is mirrored off the plate (so it keeps its arc), then the whole velocity is multiplied. Pegs keep PAD_E / PAD_KICK.
-const HATCHET_BOOST = 1.5;     // speed multiplier at a full-strength hit (1 = a plain mirror bounce, no extra power)
-const HATCHET_BOOST_V = 400;   // impact speed into the plate (u/s) that gets the full boost; softer hits get less
-const HATCHET_NORMAL_E = 1;    // restitution of the mirror part (1 = same angle out as in; raise it to push the exit toward the plate's normal, 3 = the old behaviour)
-const HATCHET_EXIT_N = 150;    // slowest the ball may leave the plate along its normal (u/s), so grazing hits still pop off
+const HATCHET_BOOST = 2.2;     // speed multiplier at a full-strength hit (1 = a plain mirror bounce, no extra power). Was 1.5
+const HATCHET_BOOST_V = 250;   // impact speed into the plate (u/s) that gets the full boost; softer hits get less. Was 400: an ordinary swing now gets the full multiplier
+const HATCHET_NORMAL_E = 1.25; // restitution of the mirror part (1 = same angle out as in; raise it to push the exit toward the plate's normal, 3 = the old behaviour). Was 1
+const HATCHET_EXIT_N = 300;    // slowest the ball may leave the plate along its normal (u/s), so grazing hits still pop off. Was 150
+const HATCHET_CEIL_GAP = 14;   // the exit arc is shaped so its peak stays at least this far (u) under the goal ceiling: the ball leaves in a smooth arc instead of slamming into the roof and coming back at the player
+const HATCHET_MAX = 1800;      // the fastest a hatchet can send the ball (u/s); the ball's speed cap is lifted to this for a while after a hit (decays over PAD_BOOST_T x boost). Was PAD_MAX = 1200. Pegs keep PAD_MAX
 const HATCHET_FLY_KX = 0.50, HATCHET_FLY_KY = 0.12, HATCHET_FLY_MAX = 450;
 const HATCHET_FLY_VX = 500, HATCHET_FLY_VY = 100;
 const PAD_TETHER_K = 0, PAD_TETHER_MAX = 160, PAD_TETHER_SLACK = 10;
@@ -43,6 +45,22 @@ for (const side of [0, 1]) {
     if (PAD_D0 > 0 || PAD_DROP > 0) OUTSEGS.push([outX(side, 0), GOAL_Y1, A.x, A.y]);
     PADS.push([A.x, A.y, B.x, B.y]);
     OUTCEIL.push([outX(side, 0), GOAL_Y0, outX(side, OUT_D), GOAL_Y0]);
+}
+// ---- Solid polygons. The scoops (the wedge under each ramp, down to the floor and the goal wall) and the ground under each hatchet are filled shapes, not just their top edge, so a ball
+// whose centre ends up INSIDE one (it tunnelled through at speed, or slipped round the lip from the tunnel) is lifted back out onto the surface instead of being stuck behind it.
+// Each entry: the polygon, the surface edge that faces the arena, and that edge's unit normal pointing out of the solid. (See rescueSolids in collision.js; used by Ball.step.)
+const SOLIDS = [], PAD_SOLID_D = 90; // the slab under a hatchet reaches this far below the plate
+function addSolid(poly, edge) {
+    let nx = edge[3] - edge[1], ny = -(edge[2] - edge[0]);
+    const m = Math.hypot(nx, ny) || 1;
+    nx /= m; ny /= m;
+    if (ny > 0) { nx = -nx; ny = -ny; } // the surface faces up
+    SOLIDS.push({ poly, e: edge, nx, ny });
+}
+for (const side of [0, 1]) {
+    const A = padA(side), B = padB(side), r0 = SEGS[side];
+    addSolid([[r0[0], r0[1]], [r0[2], r0[3]], [r0[0], r0[3]]], r0); // the scoop: ramp top, ramp foot, and the corner where the goal wall meets the floor
+    addSolid([[A.x, A.y], [B.x, B.y], [B.x, B.y + PAD_SOLID_D], [A.x, A.y + PAD_SOLID_D]], [A.x, A.y, B.x, B.y]); // the ground under the hatchet
 }
 // Seesaw floor ("swing saw"): the floor is pivoted at the net line. It is static almost all the time, but a hard landing on a side's far half (the half
 // by the goal) can pop the opposite far half up a little, kicking whatever is standing there. Nothing happens near the net.

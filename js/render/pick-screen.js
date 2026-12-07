@@ -17,13 +17,13 @@ const PICK_DESC = { // two short lines under the highlighted special
     swap: ['Hold, turn the cone, release:', 'trade places. Weight = furthest.'],
     smoke: ['A cloud hides you, keys too, and', 'projectiles pass through you inside it.'],
     portal: ['Hold, turn with the arrows,', 'release. Two linked portals.'],
-    pong: ['Rubber floor and walls: spin', 'grips and the flick is x2.'],
+    pong: ['Ball spin x3 and its curve bends', 'hard. Hold weight: reverses it.'],
     mines: ['Plant mines on surfaces (1 s).', 'Hold special + weight: blast.'],
     accelerator: ['Press to drop nodes. Lines link', 'every node; crossing one speeds', 'you up, and the ball you held.'],
     split: ['Halve yourself, leave a copy.', 'Touch a copy to merge back.', 'Weight + key: swap bodies.'],
     builder: ['Press to drop a block where you', 'stand. Hold special + weight:', 'remove the block you last placed.'],
     fighter: ['Takes both slots. P / K buttons,', 'motion inputs like 236 + a button.'], 
-    reel: ['Hold special + weight to pull', 'yourself toward your grapple.'],
+    reel: ['Special + weight pulls what you hook.', 'Your grapple also hooks enemies.'],
 };
 const pickSp = id => SPECIALS.find(a => a.id === id) || SPECIALS[0];
 const PICK_NAMES = ['BLUE', 'RED', 'BLUE 2', 'RED 2']; // by player id

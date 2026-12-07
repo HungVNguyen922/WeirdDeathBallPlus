@@ -450,7 +450,7 @@ const SMOKE_FADE = 0.4;               // s the cloud takes to billow out and to 
 // --- Pong ---------------------------------------------------------------------------------------------------------------------------------------------------------
 // Press the special key: for PONG_T s the floor, slopes, ceiling and goal walls (not the net, the hatchet or the tunnels) are table-tennis rubber for the death ball and decoys.
 const PONG_T = 8;               // s the rubber lasts
-const PONG_COOLDOWN = 10;       // s before the next one (starts when it wears off)
+const PONG_COOLDOWN = 5;       // s before the next one (starts when it wears off)
 const PONG_E = 0.85;            // bounce: share of the speed into a surface that comes back out
 const PONG_MIN_V = 25;          // u/s: slower impacts just land and roll (no tiny bounces as the ball settles)
 const PONG_MU = 2.0;            // grip: the most sideways speed one bounce can change is PONG_MU * (1 + PONG_E) * impact speed. Higher = spin steers the ball harder

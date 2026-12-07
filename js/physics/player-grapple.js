@@ -65,6 +65,7 @@ mixin(Player, {
         this.pending = null;
         this.onBall = false;
         this.tball = null;
+        this.tp = -1;
         this.stretchT = 0;
     },
     // Letting go of the ball: the whip's sideways speed around you becomes spin (so WHEN you release matters).
@@ -77,9 +78,9 @@ mixin(Player, {
         const over = Math.abs(vt) - BALL_FLICK_MIN;
         if (over <= 0)
             return;
-        const pong = pongOn();
-        const dw = Math.min(BALL_FLICK_MAX * (pong ? PONG_FLICK_MAX_MULT : 1), over / tb.r * BALL_FLICK * (pong ? PONG_FLICK_MULT : 1)) * Math.sign(vt);
-        tb.w = Math.max(-BALL_W_MAX, Math.min(BALL_W_MAX, tb.w + dw));
+        const dw = Math.min(BALL_FLICK_MAX, over / tb.r * BALL_FLICK) * Math.sign(vt);
+        const wMax = ballWMax(tb);
+        tb.w = Math.max(-wMax, Math.min(wMax, tb.w + dw));
     },
     // Everything grappleable within RANGE: surfaces (ground = floor/slopes) and the ball.
     candidates(ball) {
@@ -111,6 +112,13 @@ mixin(Player, {
                 const hp = { x: q.x + Math.cos(ang) * q.r, y: q.y + Math.sin(ang) * q.r }, hd = Math.hypot(hp.x - this.x, hp.y - this.y);
                 c.push({ p: hp, d: hd, len: Math.max(hd, MIN_LEN), b: false, ground: false, peg: { x: q.x, y: q.y } });
             }
+        if (!this.sim && this.has('reel')) // REEL, passive: the grapple can also hook an enemy player (see reelFoeStep in reel.js). Not hookable: the dead, Awakened players, or anyone with spawn protection
+            for (const q of players)
+                if (q !== this && q.alive && !(q.awakeT > 0) && !(q.invT > 0) && (REEL_FOE_TEAMMATES || q.team !== this.team) && !netBetween(this, q)) { // (the net is in the way: no hooking across it)
+                    const ang = Math.atan2(this.y - q.y, this.x - q.x);
+                    const hp = { x: q.x + Math.cos(ang) * q.r, y: q.y + Math.sin(ang) * q.r }, hd = Math.hypot(hp.x - this.x, hp.y - this.y);
+                    c.push({ p: hp, d: hd, len: Math.max(hd, 41), b: false, ground: false, foe: q });
+                }
         if (!this.sim)
             for (const b of projectiles)
                 if (b.type === 'block' && !b.broken) {
@@ -122,9 +130,21 @@ mixin(Player, {
     inReach(ball) { return this.candidates(ball).length > 0; },
     // Tether to the nearest thing in reach (no priorities). Rope length = distance at press.
     attach(ball) {
-        const best = this.candidates(ball).reduce((m, o) => (!m || o.d < m.d ? o : m), null);
+        const score = o => (o.foe ? o.d * REEL_FOE_BIAS : o.d); // (a player in reach is preferred over the floor / ball a bit further off)
+        const best = this.candidates(ball).reduce((m, o) => (!m || score(o) < score(m) ? o : m), null);
         if (!best)
             return;
+        if (best.foe) { // Reel: hooked on a player, instantly. The pivot sits on their edge facing us and follows them (reelFoeStep)
+            this.rope = best.p;
+            this.len = best.len;
+            this.onBall = false;
+            this.tball = null;
+            this.tp = best.foe.id;
+            this.pegHook = null;
+            this.ropeGround = false;
+            this.ropeBase = null;
+            return;
+        }
         if (best.b) { // ball: instant; the pivot sits on the ball's edge and spins with it
             this.rope = best.p;
             this.len = best.len;
@@ -226,7 +246,13 @@ mixin(Player, {
             this.pending = null;
             this.onBall = false;
             this.tball = null;
+            this.tp = -1;
             this.stretchT = 0;
+        }
+        if (this.tp >= 0 && (!this.rope || this.sim)) { // the rope went some other way (a kill, a swap...): nothing is hooked any more. (The AI's planning copies never touch another player: they just drop it)
+            this.tp = -1;
+            if (this.sim)
+                this.rope = null;
         }
         if (this.pegHook && !(this.rope && pegs.some(q => q.x === this.pegHook.x && q.y === this.pegHook.y))) { // the peg we hang from fizzled out or was replaced: the grip goes with it
             if (this.rope) {
@@ -238,6 +264,14 @@ mixin(Player, {
         }
         // Tether = a leash: a maximum length, nothing more. Stretched past it = spring + damping (hard limit on surfaces); closer than it the rope is slack. The pivot
         // has no effect on you at all: no push, no steering, nothing solid, so you can swing right through it. The ball pivot sits on its edge and spins with it.
+        if (this.tp >= 0) { // hooked on a player: their own rope physics (reel.js) replaces the floor / ball tether below
+            this.kickReq = false;
+            this.driveT = 0;
+            this.stretchT = 0;
+            this.reelFoeStep();
+            this.prevX = k.x;
+            return;
+        }
         const fx = this.floorFx(); // what other players' hyper / xeric do to me this tick
         const a = this.rope, tb = this.tball || ball; // tb = the ball we are tethered to: the death ball or one of the decoys
         if (a) {

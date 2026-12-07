@@ -1,5 +1,18 @@
 // PHYSICS - Ball: the death ball (and decoys, which are Ball instances with .decoy = true).
 // step() returns the team that scored if the ball crossed a threshold line, otherwise null.
+// PONG (the special): an instant spin booster for the death ball. Cast: the ball's spin is multiplied by PONG_SPIN_MULT (and reversed if the caster holds weight), its velocity is turned
+// at once by up to PONG_TURN radians in the new spin's Magnus direction (so the curve is felt immediately), and for PONG_SPIN_BOOST_T seconds (fading out) the spin cap is lifted by
+// the same x3 and the Magnus pull itself is PONG_MAGNUS_BOOST times stronger. ballWMax(b) is the cap to use for any clamp on b.w; b.wBoost (1 -> 0) is the fading boost.
+// The ball's turn rate in flight is BALL_MAGNUS x spin (speed does not matter), so every one of these makes the arc bend harder.
+const PONG_SPIN_MULT = 5, PONG_SPIN_BOOST_T = 5, PONG_MAGNUS_BOOST = 25, PONG_TURN = 0.75;
+const ballWMax = b => BALL_W_MAX * (1 + (PONG_SPIN_MULT - 1) * Math.max(0, Math.min(1, b.wBoost || 0)));
+// The ball's speed cap: BALL_VMAX normally, lifted for a moment after a big hit (boost, 0 -> 1, decays over PAD_BOOST_T). Going over it does not zero anything: step() scales the velocity down to it, same direction.
+const ballCap = b => BALL_VMAX + (PAD_MAX - BALL_VMAX) * b.boost;
+// PORTAL LOOPS (see portalPass in portals.js for the other half): a ball that has gone through portals PORTAL_LOOP_MIN times in a row (no gap longer than PORTAL_LOOP_GAP s) is "in a loop".
+// Whatever hits it out of the loop (arrow, boomerang, marionette, bat, explode, mine, a player, a rope...) changes its DIRECTION but not its speed: it keeps the speed it had on its last step
+// (it is never slower than that, and a hit that adds speed still adds it). Detected without touching any of those abilities: any change to the velocity between two steps that the ball
+// did not make itself (a portal pass is excluded, it resets the record) is an outside hit. The loop is then over; for PORTAL_KEEP_T s afterwards the same floor applies, so a hit that
+// lands over a few ticks is covered too. After that the ball is plain physics again (gravity, drag, terrain all slow it as they always did).
 class Ball {
     constructor() {
         this.x = NETX;
@@ -10,18 +23,48 @@ class Ball {
         this.th = 0;
         this.w = 0;
         this.boost = 0;
+        this.wBoost = 0; // 1 right after a Pong cast, easing to 0: how much of the raised spin cap is still on
+        this.loopN = 0;  // portal passes in the current loop (0 = not looping)
+        this.loopT = 0;  // s since the last portal pass
+        this.loopTop = false; // the loop has reached the speed cap (portals then keep it there)
+        this.keepS = 0;  // speed an outside hit must not take the ball below...
+        this.keepT = 0;  // ...for this many more seconds
+        this.lvx = 0;    // velocity at the end of the last step: what an outside hit is measured against
+        this.lvy = 0;
+        this.lvOk = false;
     }
-    reset() { this.x = NETX; this.y = H - RISE - 13; this.vx = 0; this.vy = 0; this.th = 0; this.w = 0; this.boost = 0; this.lastGrab = -1; } // rests in the notch of the middle peak
+    reset() { this.x = NETX; this.y = H - RISE - 13; this.vx = 0; this.vy = 0; this.th = 0; this.w = 0; this.boost = 0; this.wBoost = 0; this.loopN = 0; this.loopT = 0; this.loopTop = false; this.keepS = 0; this.keepT = 0; this.lvOk = false; this.lastGrab = -1; } // rests in the notch of the middle peak
     // Returns the team that scored if the ball entered a goal. No bounce; the net does not affect the ball.
     step() {
-        const pong = pongOn();
+        if (this.loopN > 0 && (this.loopT += DT) > PORTAL_LOOP_GAP) { // no portal pass for a while: the loop is over
+            this.loopN = 0;
+            this.loopTop = false;
+        }
+        if (this.keepT > 0)
+            this.keepT -= DT;
+        if (this.lvOk && (this.loopN >= PORTAL_LOOP_MIN || this.keepT > 0) && Math.hypot(this.vx - this.lvx, this.vy - this.lvy) > PORTAL_KICK_MIN) {
+            if (this.loopN >= PORTAL_LOOP_MIN) { // hit out of a loop: remember the speed it had, and the loop is over
+                this.keepS = Math.hypot(this.lvx, this.lvy);
+                this.keepT = PORTAL_KEEP_T;
+                this.loopN = 0;
+                this.loopTop = false;
+            }
+            const s1 = Math.hypot(this.vx, this.vy);
+            if (s1 < this.keepS && s1 > 1e-6) { // the hit turned it, it does not get to slow it
+                this.vx *= this.keepS / s1;
+                this.vy *= this.keepS / s1;
+            }
+        }
         this.vy += BALL_G * DT; // low gravity + light drag = long hang time
         this.vx *= 1 - 0.05 * DT;
         this.vy *= 1 - 0.05 * DT;
-        const mx = -BALL_MAGNUS * this.w * this.vy, my = BALL_MAGNUS * this.w * this.vx; // sideways pull, perpendicular to the flight
+        const mg = BALL_MAGNUS * (1 + (PONG_MAGNUS_BOOST - 1) * Math.max(0, Math.min(1, this.wBoost || 0))); // (a Pong cast makes the pull stronger for a while)
+        const mx = -mg * this.w * this.vy, my = mg * this.w * this.vx; // sideways pull, perpendicular to the flight
         this.vx += mx * DT;
         this.vy += my * DT;
-        const s = Math.hypot(this.vx, this.vy), cap = BALL_VMAX + (PAD_MAX - BALL_VMAX) * this.boost; // a hatchet hit lifts the cap for a moment
+        const s = Math.hypot(this.vx, this.vy), cap = ballCap(this); // a hatchet hit lifts the cap for a moment
+        if (this.loopN > 0 && s >= cap * PORTAL_TOP_FRAC)
+            this.loopTop = true; // looping at the cap: from now on every portal pass puts it back at the cap (portalPass)
         this.boost = Math.max(0, this.boost - DT / PAD_BOOST_T);
         if (s > cap) {
             this.vx *= cap / s;
@@ -29,17 +72,15 @@ class Ball {
         }
         this.x += this.vx * DT;
         this.y += this.vy * DT;
-        this.w = Math.max(-BALL_W_MAX, Math.min(BALL_W_MAX, this.w * (1 - BALL_SPIN_DRAG * DT)));
+        this.wBoost = Math.max(0, (this.wBoost || 0) - DT / PONG_SPIN_BOOST_T);
+        const wMax = ballWMax(this);
+        this.w = Math.max(-wMax, Math.min(wMax, this.w * (1 - BALL_SPIN_DRAG * DT)));
         this.th += this.w * DT; // spin carries in the air
         // this is the ceiling check
         if (this.y - this.r < 0) {
             this.y = this.r;
-            if (this.vy < 0) {
-                if (pong && -this.vy > PONG_MIN_V)
-                    pongBounce(this, 0, 1, this.vy);
-                else
-                    this.vy = 0;
-            }
+            if (this.vy < 0)
+                this.vy = 0;
         }
         for (const q of pegs)
             if (pegBounce(this, q)) { // glancing hits also give the ball some spin
@@ -55,26 +96,21 @@ class Ball {
             this.hit = Math.max(0, this.vy + vo);
             this.y = H - this.r;
             this.vx *= 1 - BALL_ROLL_DRAG * DT;
-            let gripped = false;
-            if (this.vy > 0) {
-                if (pong && this.vy > PONG_MIN_V) {
-                    pongBounce(this, 0, -1, -this.vy);
-                    gripped = true;
-                } else
-                    this.vy = 0;
-            }
-            if (!gripped)
-                roll(this, 0, -1);
+            if (this.vy > 0)
+                this.vy = 0;
+            roll(this, 0, -1);
         }
-        // the pike and scoop
-        collideTerrain(this, 0, vo, SEGS, 0, pong);
+        // the pike and scoop (the scoops and the ground under the hatchets are solid: a ball that ended up inside one is lifted back out first)
+        rescueSolids(this);
+        collideTerrain(this, 0, vo, SEGS, 0);
         // the wall/ jut
-        collideTerrain(this, 0, 0, LEDGES, LEDGE_T, pong);
+        collideTerrain(this, 0, 0, LEDGES, LEDGE_T);
         padBounce(this);
         this.y += o;
         this.vy += vo;
         sawHit(this.x, BALL_M * this.hit);
         collideTerrain(this, 0, 0, LEDGES, LEDGE_T);
+        collideTerrain(this, 0, 0, OUTSEGS, 0); // the goal lip's face: closes the scoop's wall, so a ball coming back out of the tunnel cannot slip in under the ramp
         collideTerrain(this, 0, 0, OUTCEIL, LEDGE_T);
         collideTerrain(this, 0, 0, stuckSegs, ARROW_HALF_W);
         if (this.y > H + PIT + 40) { // failsafe
@@ -82,6 +118,11 @@ class Ball {
                 this.dead = true; // a decoy that falls out of the world is just removed
             else
                 this.reset();
+        }
+        if (!this.decoy) {
+            this.lvx = this.vx;
+            this.lvy = this.vy;
+            this.lvOk = true;
         }
         if (this.decoy) { // the veils: a decoy can never enter a goal, so it can never score (the death ball is the only thing that does)
             if (this.x < this.r) {
@@ -92,6 +133,9 @@ class Ball {
                 this.x = W - this.r;
                 if (this.vx > 0) this.vx *= -DECOY_VEIL_E;
             }
+            this.lvx = this.vx;
+            this.lvy = this.vy;
+            this.lvOk = true;
             return null;
         }
         if (this.x < -OUT_D)

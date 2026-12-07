@@ -24,7 +24,6 @@ function drawScene() {
     cx.translate(sh.x, sh.y); // everything in the picture shakes together...
     drawArena();
     drawQuakeFx(); // the seesaw floor's quake graphic: on the floor, behind everything that stands on it
-    drawPongSurfaces(); // new: the rubber glow, over the terrain and behind everything on it
     drawAccelerators(); // placed accelerator nodes and the lines between them
     drawMines(); // planted mines, the planting ring and the blast ring: on the surfaces, behind everything that moves
     drawHud(); // the score (and the online status under it) live on the floor, drawn in arena coordinates right after the arena they sit on
@@ -36,7 +35,6 @@ function drawScene() {
     drawPortals();
     drawSwaps();
     drawAwakened();
-    drawPongRings();    // new: next to the Awakened ring, so Smoke hides it from the other team too
     drawExplode();
     drawMineBlasts();
     drawGrappleRange();

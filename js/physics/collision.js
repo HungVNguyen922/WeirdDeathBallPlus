@@ -13,22 +13,9 @@ function roll(c, nx, ny) {
     c.vy += jt * ty;
     c.w += 2 * jt / c.r;
 }
-// Pong: the surface is table-tennis rubber. The ball bounces (PONG_E) and the rubber GRIPS it: the sideways speed of the contact point (the ball's own speed along the
-// surface plus its spin) is pushed toward zero. Topspin kicks the ball on the way it was going; backspin slows it or turns it round. Grip is capped by how hard it presses.
-function pongBounce(c, nx, ny, vn) { // vn = speed into the surface along the normal (< 0)
-    c.vx -= (1 + PONG_E) * vn * nx;
-    c.vy -= (1 + PONG_E) * vn * ny;
-    const tx = ny, ty = -nx, slip = c.vx * tx + c.vy * ty + c.w * c.r;
-    const lim = PONG_MU * (1 + PONG_E) * -vn;
-    const jt = Math.max(-lim, Math.min(lim, -slip / 3)); // -slip / 3 = fully gripped (same disc maths as roll())
-    c.vx += jt * tx;
-    c.vy += jt * ty;
-    c.w += 2 * jt / c.r;
-}
-const pongOn = () => players.some(p => p.alive && p.pongT > 0);
 // Push a circle out of the slopes (no bounce unless e > 0). Returns true if resting on an up-facing surface.
 // vo = speed of the floor frame the circle is in (0 for fixed geometry); c.hit records the real-world speed it struck an up-facing surface at.
-function collideTerrain(c, e, vo = 0, list = SEGS, t = 0, pong = false) {
+function collideTerrain(c, e, vo = 0, list = SEGS, t = 0) {
     let onGround = false;
     for (const sg of list) {
         const p = nearestOnSeg(sg, c.x, c.y), dx = c.x - p.x, dy = c.y - p.y, d = Math.hypot(dx, dy), R = c.r + t;
@@ -38,24 +25,39 @@ function collideTerrain(c, e, vo = 0, list = SEGS, t = 0, pong = false) {
         c.x = p.x + nx * R;
         c.y = p.y + ny * R;
         const vn = c.vx * nx + c.vy * ny;
-        let gripped = false;
         if (vn < 0) {
             if (ny < -0.5)
                 c.hit = Math.max(c.hit || 0, -(vn + vo * ny));
-            if (pong && c.w !== undefined && -vn > PONG_MIN_V) {
-                pongBounce(c, nx, ny, vn);
-                gripped = true;
-            } else {
-                c.vx -= (1 + e) * vn * nx;
-                c.vy -= (1 + e) * vn * ny;
-            }
+            c.vx -= (1 + e) * vn * nx;
+            c.vy -= (1 + e) * vn * ny;
         }
-        if (c.w !== undefined && !gripped)
+        if (c.w !== undefined)
             roll(c, nx, ny);
         if (ny < -0.5)
             onGround = true;
     }
     return onGround;
+}
+// Is (x, y) inside the convex polygon? (either winding)
+function inConvex(poly, x, y) {
+    let pos = false, neg = false;
+    for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length], cr = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+        if (cr > 0) pos = true;
+        else if (cr < 0) neg = true;
+        if (pos && neg) return false;
+    }
+    return true;
+}
+// A circle whose centre is inside a solid (see SOLIDS in terrain.js) is lifted out along the surface normal to just inside touching distance, so the normal terrain / hatchet
+// collisions that run right after treat it as a hit (bounce, roll) rather than finding it on the wrong side. Positions only: velocity is left to those.
+function rescueSolids(c) {
+    for (const s of SOLIDS)
+        if (inConvex(s.poly, c.x, c.y)) {
+            const sd = (c.x - s.e[0]) * s.nx + (c.y - s.e[1]) * s.ny, k = c.r - 0.5 - sd; // sd < 0: how far behind the surface it is
+            c.x += s.nx * k;
+            c.y += s.ny * k;
+        }
 }
 // Hatchet: a ball that touches it leaves along the pad's normal (up and out) with PAD_E x its speed (at least PAD_KICK, at most PAD_MAX).
 function padBounce(c) {
@@ -75,10 +77,21 @@ function padBounce(c) {
         const gain = 1 + (HATCHET_BOOST - 1) * Math.min(1, -vn / HATCHET_BOOST_V); // power: the WHOLE velocity is scaled, so the direction is unchanged
         vx *= gain;
         vy *= gain;
+        // Smooth arc: the ball may not leave rising faster than the room under the goal ceiling allows (it would peak at vy^2 / 2 BALL_G). What that takes off the upward speed is handed to the
+        // sideways speed, so the hit keeps all its power but bends along the plate and out, instead of climbing into the roof and being sent straight back.
+        const room = c.y - c.r - GOAL_Y0 - HATCHET_CEIL_GAP;
+        if (vy < 0 && room > 0) {
+            const vyMax = Math.sqrt(2 * BALL_G * room);
+            if (-vy > vyMax) {
+                const sp0 = Math.hypot(vx, vy), sx = vx < 0 ? -1 : vx > 0 ? 1 : (nx < 0 ? -1 : 1);
+                vy = -vyMax;
+                vx = sx * Math.sqrt(Math.max(0, sp0 * sp0 - vy * vy));
+            }
+        }
         const sp = Math.hypot(vx, vy);
-        if (sp > PAD_MAX) {
-            vx *= PAD_MAX / sp;
-            vy *= PAD_MAX / sp;
+        if (sp > HATCHET_MAX) {
+            vx *= HATCHET_MAX / sp;
+            vy *= HATCHET_MAX / sp;
         }
         const dv = (vx - c.vx) * nx + (vy - c.vy) * ny; // change along the normal: what the tether tug below is based on
         c.vx = vx;
@@ -99,7 +112,7 @@ function padBounce(c) {
                 }
             }
         padFlash[i] = 1;
-        c.boost = 1;
+        c.boost = Math.max(c.boost, (HATCHET_MAX - BALL_VMAX) / (PAD_MAX - BALL_VMAX)); // (> 1 when HATCHET_MAX is above PAD_MAX: the speed cap in ball.js is BALL_VMAX + (PAD_MAX - BALL_VMAX) x boost, so this lifts it to HATCHET_MAX)
     }
 }
 // Circle-circle collision with mass and restitution. Returns impact speed (0 if none).

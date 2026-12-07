@@ -67,7 +67,7 @@ function drawRopes() { // hook in flight, then the tether itself (barbed while t
             {
                 cx.fillStyle = '#e8e8e4';
                 cx.beginPath();
-                cx.arc(p.rope.x, p.rope.y, p.onBall ? 4 : HOOK_R, 0, 7);
+                cx.arc(p.rope.x, p.rope.y, p.onBall || p.tp >= 0 ? 4 : HOOK_R, 0, 7);
                 cx.fill();
             }
         }

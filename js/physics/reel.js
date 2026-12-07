@@ -16,10 +16,80 @@
 // ball's speed, so a looping ball leaves the pay-out spinning wider but not slower.
 //
 // The cast (type 'reel') is plain data { rem: length still to pay out, tail: seconds of swirl left, mode: what to draw }, so it saves / loads / rolls back like every other cast.
+// ---- PASSIVE: HOOK AN ENEMY ----
+// With Reel equipped the grapple can also latch onto an enemy player (instead of the floor or the ball) when they are the nearest thing in reach, with a preference for players (REEL_FOE_BIAS).
+// The rope is then a rigid leash between the two of you: it never lets you drift further apart than its length, but it keeps whatever sideways speed you have, so the enemy PENDULUMS
+// around you instead of just being dragged. All the usual Reel moves work on them: pay-out flings them outward and swirls them into a wider loop, weight + special reels them in.
+// THE VICTIM STEERS: their arrow keys add a push along the arc (the part of the arrow that points along the circle round you), so they can pump the swing, brake it or reverse it,
+// and weight makes them heavy, which hauls YOU toward them instead of them toward you. Nothing about it is fatal: the point is to carry them into the death ball, a decoy or an arrow.
+// A hook on a player breaks when: you let go, the grapple meter runs out, they die, they go Awakened, or the rope is stretched absurdly far (a portal / warp / swap).
+const REEL_FOE_TEAMMATES = false;   // can the hook take teammates too?
+const REEL_FOE_BIAS = 0.6;          // x: a player's distance counts this much when the grapple picks its nearest target (< 1 = players win over the floor / ball if they are in reach)
+const REEL_FOE_SHARE = 0.8;         // how much of the rope's correction the VICTIM takes (the rest moves you): high = you are the anchor and they swing around you
+const REEL_FOE_SHARE_HEAVY = 0.5;   // the same while the victim holds WEIGHT: now you are dragged as much as they are
+const REEL_FOE_FIX = 18;            // 1/s: how fast any stretch past the rope's length is closed by moving the bodies (the speed part is cancelled at once)
+const REEL_FOE_STEER = 1.3;         // x RUN_ACC: how hard the victim's arrows push them along the arc
+const REEL_FOE_VT_MAX = 700;        // u/s: steering will not pump the swing faster than this (it can always brake it)
+const REEL_FOE_V = REEL_BALL_V * 0.8;  // reeling in: the speed toward you a hooked player is pulled up to
+const REEL_FOE_ACC = REEL_BALL_ACC;    // reeling in: how fast they get there
 mixin(Player, {
+    // One tick of the rope while hooked on a player (called from stepGrapple instead of the floor / ball tether). Returns nothing; drops the hook when it should break.
+    reelFoeStep() {
+        const v = allPlayers[this.tp], a = this.rope;
+        if (!v || v === this || !v.alive || v.awakeT > 0 || !a) {
+            this.rope = null;
+            this.tp = -1;
+            return;
+        }
+        if (netBetween(this, v)) { // the net came between you (one of you swung across below its gap): the rope cannot pass through it, so it lets go
+            this.rope = null;
+            this.tp = -1;
+            return;
+        }
+        let dx = v.x - this.x, dy = v.y - this.y, D = Math.hypot(dx, dy) || 1, nx = dx / D, ny = dy / D;
+        const Lc = this.len + v.r; // the leash is measured from the hook on their edge, so between the two centres it is that much longer
+        if (D > Lc * 3 + 200) { // failsafe: something teleported one of you (portal, warp, swap): the rope snaps
+            this.rope = null;
+            this.tp = -1;
+            return;
+        }
+        // The victim's say: the part of their arrow keys that points along the circle round you pushes them that way.
+        const k = v.keys, ax = (k.r ? 1 : 0) - (k.l ? 1 : 0), ay = (k.dn ? 1 : 0) - (k.up ? 1 : 0);
+        if ((ax || ay) && !v.moveLocked()) {
+            const m = Math.hypot(ax, ay), tx = -ny, ty = nx, st = (ax * tx + ay * ty) / m, vt = v.vx * tx + v.vy * ty;
+            if (!(st * vt > 0 && Math.abs(vt) > REEL_FOE_VT_MAX)) { // (no cap on braking: pushing against the swing is always allowed)
+                const add = st * RUN_ACC * REEL_FOE_STEER * DT;
+                v.vx += tx * add;
+                v.vy += ty * add;
+            }
+        }
+        // The rigid leash: past its length, cancel the speed that would stretch it (shared between the two of you) and close the stretch itself.
+        if (D > Lc) {
+            const share = k.x ? REEL_FOE_SHARE_HEAVY : REEL_FOE_SHARE;
+            const vr = (v.vx - this.vx) * nx + (v.vy - this.vy) * ny; // > 0: moving apart
+            if (vr > 0) {
+                v.vx -= nx * vr * share;
+                v.vy -= ny * vr * share;
+                this.vx += nx * vr * (1 - share);
+                this.vy += ny * vr * (1 - share);
+            }
+            const fix = (D - Lc) * Math.min(1, REEL_FOE_FIX * DT);
+            v.x -= nx * fix * share;
+            v.y -= ny * fix * share;
+            this.x += nx * fix * (1 - share);
+            this.y += ny * fix * (1 - share);
+            dx = v.x - this.x; dy = v.y - this.y; D = Math.hypot(dx, dy) || 1; nx = dx / D; ny = dy / D;
+        }
+        a.x = v.x - nx * v.r; // the hook rides on their edge, on the side facing you
+        a.y = v.y - ny * v.r;
+    },
     // The line the pay-out works along. Ball tethered: the ball moves, relative to you, along you -> ball. Anything else: you move, relative to the hook, along hook -> you.
     reelAxis() {
-        const a = this.rope, tb = this.onBall ? this.tball : null;
+        const a = this.rope, tb = this.onBall ? this.tball : null, foe = this.tp >= 0 ? allPlayers[this.tp] : null;
+        if (foe) { // a hooked player moves like the ball does: relative to you, along you -> them
+            const dx = foe.x - this.x, dy = foe.y - this.y, m = Math.hypot(dx, dy) || 1;
+            return { body: foe, ux: dx / m, uy: dy / m, rvx: this.vx, rvy: this.vy, ball: true };
+        }
         if (tb) {
             const dx = tb.x - this.x, dy = tb.y - this.y, m = Math.hypot(dx, dy) || 1;
             return { body: tb, ux: dx / m, uy: dy / m, rvx: this.vx, rvy: this.vy, ball: true };
@@ -96,10 +166,10 @@ mixin(Player, {
         if (!a)
             return;
         const dx = a.x - this.x, dy = a.y - this.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d;
-        const tb = this.onBall ? this.tball : null;
+        const foe = this.tp >= 0 ? allPlayers[this.tp] : null, tb = this.onBall ? this.tball : foe; // (a hooked player is pulled in just like the ball)
         this.len = Math.max(tb ? 41 : MIN_LEN, Math.min(this.len, d) - REEL_IN_RATE * DT); // starts from the real distance, so slack rope is taken up at once (41 = the ball rope's minimum, see candidates())
-        if (tb) { // the ball comes toward me
-            const toward = tb.vx * -nx + tb.vy * -ny, add = Math.min(REEL_BALL_ACC * DT, Math.max(0, REEL_BALL_V - toward));
+        if (tb) { // the ball (or the hooked player) comes toward me
+            const toward = tb.vx * -nx + tb.vy * -ny, add = Math.min((foe ? REEL_FOE_ACC : REEL_BALL_ACC) * DT, Math.max(0, (foe ? REEL_FOE_V : REEL_BALL_V) - toward));
             tb.vx -= nx * add;
             tb.vy -= ny * add;
         } else { // I go toward the platform

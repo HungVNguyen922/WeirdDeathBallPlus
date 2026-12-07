@@ -42,6 +42,27 @@ function drawPull(b) { // marionette: a ring and streaks in the caster's color b
     }
     cx.restore();
 }
+function drawSpinSwirl(b) { // Pong: comet tails circle the ball in the direction it spins (clockwise for + spin), fastest and brightest right after the cast, fading out with the boost
+    const f = b.wBoost || 0;
+    if (f <= 0.01 || Math.abs(b.w) < 0.05)
+        return;
+    const dir = b.w >= 0 ? 1 : -1, tm = performance.now() / 1000, a0 = Math.min(1, f * 2.5);
+    cx.save();
+    cx.lineCap = 'round';
+    for (let k = 0; k < 3; k++) { // three tails, each with its own radius so they braid round the ball
+        const R = b.r + 7 + k * 5 + 2.5 * Math.sin(tm * 6 + k * 2), head = dir * tm * (7 + 6 * f) + k * Math.PI * 2 / 3;
+        for (let j = 0; j < 10; j++) { // the tail: short arcs behind the head, thinner and fainter the further back
+            const t0 = head - dir * j * 0.16, t1 = head - dir * (j + 1) * 0.16 - dir * 0.02;
+            cx.strokeStyle = '#e6d6ff';
+            cx.globalAlpha = a0 * (1 - j / 10) * 0.9;
+            cx.lineWidth = 4 - j * 0.28;
+            cx.beginPath();
+            cx.arc(b.x, b.y, R, Math.min(t0, t1), Math.max(t0, t1)); // (always drawn low -> high angle: a tiny arc, never the long way round)
+            cx.stroke();
+        }
+    }
+    cx.restore();
+}
 function drawBalls() { // speed lines, decoys, then the death ball on top
     drawTrail(ball);
     for (const d of decoys)
@@ -57,6 +78,7 @@ function drawBalls() { // speed lines, decoys, then the death ball on top
         }
     }
     drawBall(ball);
+    drawSpinSwirl(ball);
     drawPull(ball);
     for (const d of decoys) if (d.swarm) drawPull(d);
 }

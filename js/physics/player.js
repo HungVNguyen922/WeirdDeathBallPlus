@@ -52,7 +52,6 @@ class Player {
         this.explodeFx = null; // Explode: the last blast { t, x, y, hits: [{ x, y, r }] } (the zone, and a flash on each body it hit); t counts down from EXPLODE_FX
         this.smokeT = 0; // Smoke Screen: seconds of cloud left (0 = none); the cloud is centred on the player
         this.smokeX = 0; this.smokeY = 0; // where the cloud was cast
-        this.pongT = 0; // Pong: seconds of rubber left (0 = none)
         this.mineFx = null; // Mines: the last blast { t, pts: [{ x, y, n }] } (display only); t counts down from MINE_FX
         this.minePrevX = false; // Mines: was weight down last tick (a detonation is a fresh press of weight while the special key is held)
         this.warpFx = null; // Warp: the last teleport { t, ax, ay, bx, by } (a short visual: rings at both ends); t counts down from WARP_FX
@@ -71,11 +70,11 @@ class Player {
         this.vx = this.vy = 0;
         this.alive = true;
         this.rope = null;
+        this.tp = -1; // Reel: id of the enemy player our rope is hooked on (-1 = none; the rope's pivot then rides on that player's edge)
         this.pending = null;
         this.awakeT = 0; // Awakened never survives the round
         this.invT = 0; // campaign: seconds of spawn protection left (nothing that kills can touch you)
         this.smokeT = 0; // neither does the smog
-        this.pongT = 0; // Pong never survives the round either
         this.mineFx = null;
         this.minePrevX = false;
         this.gCharge = GRAPPLE_MAX; // grapple meter: seconds of grip left
@@ -155,14 +154,6 @@ class Player {
             else if ((this.smokeT -= DT) <= 0) {
                 this.smokeT = 0;
                 this.cd.smoke = SMOKE_COOLDOWN; // cleared: the cooldown starts now
-            }
-        }
-        if (this.pongT > 0) {
-            if (!this.has('pong'))
-                this.pongT = 0; // swapped to another special: the rubber goes with it, no cooldown
-            else if ((this.pongT -= DT) <= 0) {
-                this.pongT = 0;
-                this.cd.pong = PONG_COOLDOWN; // wore off: the cooldown starts now
             }
         }
         if (this.warpFx && (this.warpFx = { ...this.warpFx, t: this.warpFx.t - DT }).t <= 0)
