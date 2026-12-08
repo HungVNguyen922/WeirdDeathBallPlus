@@ -1,6 +1,12 @@
 // PHYSICS - Player casts: starting an ability when its key goes down (startAbility), running the timed / held casts (stepCast: dash, plinko, marionette, decoy, bat, barbwire, arrow)
 // and the per-tick key handling that drives them (stepCasts). Never draws.
 // Adds methods to Player (see mixin() in player.js); load after player.js.
+// MARIONETTE CHARGE: the shove grows with how long the key is held. A hold of MARIONETTE_CHARGE_MIN s (or less: a tap) gives the weakest shove, MARIONETTE_V_MIN u/s; it grows EXPONENTIALLY with
+// the hold up to the full MARIONETTE_V at MARIONETTE_CHARGE_T s, and stays there. The cancelling of the ball's motion against the shove scales with it (a weak shove only takes that share of
+// the opposing speed off, a full one still stops it dead), so a tap can nudge but no longer catch a shot. Set MARIONETTE_CANCEL_SCALES to false to keep the full cancel at every charge.
+const MARIONETTE_CHARGE_MIN = 0.2, MARIONETTE_CHARGE_T = 1, MARIONETTE_V_MIN = 100, MARIONETTE_CANCEL_SCALES = true;
+const marionetteCharge = held => Math.max(0, Math.min(1, (held - MARIONETTE_CHARGE_MIN) / (MARIONETTE_CHARGE_T - MARIONETTE_CHARGE_MIN))); // 0 .. 1 along the charge
+const marionetteV = held => MARIONETTE_V_MIN * Math.pow(MARIONETTE_V / MARIONETTE_V_MIN, marionetteCharge(held)); // the shove speed for that hold
 mixin(Player, {
     // Something just appeared at (x, y) with radius rr: if we overlap it we are moved out along the arrow(s) held when the cast began (c.hx / c.hy); with none held: up if
     // we are on the floor, otherwise back against our motion. We keep the speed that was carrying us away from it and lose the part that carried us into it.
@@ -30,7 +36,7 @@ mixin(Player, {
         else if (id === 'plinko' && this.cd.plinko <= 0)
             c = { type: 'plinko', t: PLINKO_CAST, t0: PLINKO_CAST, hx, hy, x: this.x, y: this.y };
         else if (id === 'marionette' && this.cd.marionette <= 0) // starts aiming: no timer, it lasts as long as the key is held
-            c = { type: 'marionette', aim: true, t: 1, t0: 1, hx, hy, grace: hx || hy ? MARIONETTE_GRACE : 0 };
+            c = { type: 'marionette', aim: true, t: 1, t0: 1, hx, hy, held: 0, grace: hx || hy ? MARIONETTE_GRACE : 0 };
         else if (id === 'decoy' && this.cd.decoy <= 0)
             c = { type: 'decoy', t: DECOY_CAST, t0: DECOY_CAST, hx, hy, x: this.x, y: this.y };
         else if (id === 'bat' && this.cd.bat <= 0) // charges while the key is held (aim read live), swings on release
@@ -114,6 +120,8 @@ mixin(Player, {
             if (!held)
                 c.t = 0; // released: fire (below)
         } else if (c.aim) { // marionette: follow the arrows while the key is held; letting go fires (or cancels if there is no direction)
+            if (held)
+                c.held += DT; // the charge
             const ax = (k.r ? 1 : 0) - (k.l ? 1 : 0), ay = (k.dn ? 1 : 0) - (k.up ? 1 : 0);
             if (ax || ay) {
                 c.hx = ax;
@@ -190,23 +198,24 @@ mixin(Player, {
                 this.pushOutOf(peg.x, peg.y, PEG_R, c);
                 this.cd.plinko = PLINKO_COOLDOWN;
             } else if (c.type === 'marionette') {
-                // An impulse on the death ball along the arrow(s) held when the key was released. Motion against the shove is cancelled first, so it always goes the way you pointed.
-                const m = Math.hypot(c.hx, c.hy), ux = c.hx / m, uy = c.hy / m;
+                // An impulse on the death ball along the arrow(s) held when the key was released, as strong as the charge (see MARIONETTE_CHARGE_*). The ball's motion against the shove is cancelled first
+                // (by the same share), so a full charge always goes the way you pointed.
+                const m = Math.hypot(c.hx, c.hy), ux = c.hx / m, uy = c.hy / m, V = marionetteV(c.held), keep = MARIONETTE_CANCEL_SCALES ? 1 - V / MARIONETTE_V : 0;
                 if (ux && ball.vx * ux < 0)
-                    ball.vx = 0;
+                    ball.vx *= keep;
                 if (uy && ball.vy * uy < 0)
-                    ball.vy = 0;
-                ball.vx += ux * MARIONETTE_V;
-                ball.vy += uy * MARIONETTE_V;
+                    ball.vy *= keep;
+                ball.vx += ux * V;
+                ball.vy += uy * V;
                 ball.pull = { t: MARIONETTE_FX, ux, uy, col: this.color };
                 for (const d of decoys) // the campaign swarm: every death ball this player owns gets the same shove
                     if (d.swarm && d.owner === this) {
                         if (ux && d.vx * ux < 0)
-                            d.vx = 0;
+                            d.vx *= keep;
                         if (uy && d.vy * uy < 0)
-                            d.vy = 0;
-                        d.vx += ux * MARIONETTE_V;
-                        d.vy += uy * MARIONETTE_V;
+                            d.vy *= keep;
+                        d.vx += ux * V;
+                        d.vy += uy * V;
                         d.pull = { t: MARIONETTE_FX, ux, uy, col: this.color };
                     }
                 this.cd.marionette = MARIONETTE_COOLDOWN;

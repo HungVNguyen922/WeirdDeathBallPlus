@@ -112,7 +112,7 @@ function padBounce(c) {
                 }
             }
         padFlash[i] = 1;
-        c.boost = Math.max(c.boost, (HATCHET_MAX - BALL_VMAX) / (PAD_MAX - BALL_VMAX)); // (> 1 when HATCHET_MAX is above PAD_MAX: the speed cap in ball.js is BALL_VMAX + (PAD_MAX - BALL_VMAX) x boost, so this lifts it to HATCHET_MAX)
+        liftBallCap(c, HATCHET_MAX); // the ball may now go up to HATCHET_MAX for a moment (see ballCap in ball.js)
     }
 }
 // Circle-circle collision with mass and restitution. Returns impact speed (0 if none).

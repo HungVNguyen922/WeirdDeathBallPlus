@@ -22,9 +22,40 @@ const BALL_SNAP_FADE = 0.5;      // s: over the last part of that the snap fades
 // ADDITIVE: every hyper adds its share of the bonus, so strength 2 gives 1 + 2 x (full - 1), not full x full.
 const hyperMul = (full, strength) => 1 + (full - 1) * strength;
 
+const COUNTER_WINDOW = 1;      // s after an opponent lets go of the ball in which catching it counts as a counter
+const COUNTER_MIN_V = 300;     // u/s: the ball must be moving at least this fast (a real shot, not a drop)
+const COUNTER_T = 5;           // s the boost stays ready after the catch
+const COUNTER_MULT = 1.5;      // the boosted release multiplies the ball's speed by this...
+const COUNTER_MIN_GAIN = 250;  // ...or adds at least this many u/s, whichever gives more
+const COUNTER_VMAX = 1800;     // the most speed a boosted release can give the ball
+const COUNTER_FX = 0.6;        // s the catch burst of triangles lasts (display only)
+const COUNTER_ZAP_T = 0.45;    // s the lightning flash on the ball lasts after a boosted release (display only)
 mixin(Player, {
     // ---- Hyper / Xeric (constants.js has the numbers and the rules in one place) ----
     // Called for every player once per tick BEFORE anyone steps, so the order players are stepped in never matters.
+    // AERIAL COUNTER BOOST. Catch the death ball IN THE AIR within COUNTER_WINDOW s of an opponent letting go of it (and nobody else has touched it since), while it is moving at least
+    // COUNTER_MIN_V, and your next release of it is a boosted shot: its speed is multiplied by COUNTER_MULT (at least COUNTER_MIN_GAIN more u/s), up to COUNTER_VMAX, with the speed cap
+    // lifted to match for a moment. The boost waits for up to COUNTER_T s (the grapple meter usually runs out first) and is lost if the rope drops any other way. A burst round you marks
+    // the catch and the release (render/player-fx.js).
+    counterCatch(bl) { // called as the hook lands on ball bl; true if it was a counter
+        const from = bl.relId >= 0 ? allPlayers[bl.relId] : null;
+        if (this.sim || bl.decoy || this.ground || this.grounded || !from || from.team === this.team || bl.relId !== bl.lastGrab || bl.relT > COUNTER_WINDOW || Math.hypot(bl.vx, bl.vy) < COUNTER_MIN_V)
+            return false;
+        this.counterT = COUNTER_T;
+        this.counterFx = COUNTER_FX;
+        bl.relId = -1; // one counter per shot
+        return true;
+    },
+    counterRelease(tb) { // the boosted release: speed up the ball as it leaves the rope
+        const s = Math.hypot(tb.vx, tb.vy);
+        if (s < 1e-6)
+            return;
+        const s2 = Math.min(COUNTER_VMAX, Math.max(s * COUNTER_MULT, s + COUNTER_MIN_GAIN));
+        tb.vx *= s2 / s;
+        tb.vy *= s2 / s;
+        liftBallCap(tb, s2);
+        tb.zapFx = 1; // the lightning flash on the ball (render/balls.js)
+    },
     auraStep() {
         const k = this.keys, zEff = k.z && this.gCool <= 0; // the grapple key only counts when the grapple can actually work
         const onFloorRope = (this.rope && this.ropeGround && !this.onBall) || (this.pending && this.pending.ground);
@@ -36,6 +67,8 @@ mixin(Player, {
         this.xericT = xericOn ? XERIC_LINGER : Math.max(0, this.xericT - DT);
         this.boostFx = Math.max(0, this.boostFx - DT);
         this.fizzleFx = Math.max(0, this.fizzleFx - DT);
+        this.counterT = Math.max(0, (this.counterT || 0) - DT);
+        this.counterFx = Math.max(0, (this.counterFx || 0) - DT);
     },
     // What the OTHER players' floor auras do to me right now: { hyper, xeric }. hyper = the total strength of the other players' hypers (0 = none; a weighted hyper is 1, an unweighted one
     // HYPER_LITE; they ADD, see hyperMul). xeric: true = at least one other player has it up. The AI's planning copies see neither.
@@ -59,6 +92,11 @@ mixin(Player, {
         this.gCharge = 0;
         this.gCool = GRAPPLE_COOLDOWN;
         this.gBurst = GRAPPLE_BURST_T;
+        if (this.onBall && this.tball && this.tball.relT !== undefined) { // (the rope is torn off: that is a release too)
+            this.tball.relId = this.id;
+            this.tball.relT = 0;
+        }
+        this.counterT = 0;
         this.kickReq = false;
         this.driveT = 0;
         this.rope = null;
@@ -151,6 +189,7 @@ mixin(Player, {
             this.onBall = true;
             this.tball = best.ball;
             this.pegHook = null;
+            this.counterCatch(best.ball); // (before lastGrab changes: it checks that the opponent's release was the last touch)
             best.ball.lastGrab = this.id; // who grappled it last (the ACCELERATOR special boosts the ball for that player, see physics/accelerator.js)
             this.ropeGround = false;
             this.ropeBase = null;
@@ -241,6 +280,15 @@ mixin(Player, {
             this.gCharge = Math.min(GRAPPLE_MAX, this.gCharge + GRAPPLE_REGEN * DT);
         if (!z) {
             this.flickBall(); // new: before the rope is dropped
+            if (this.onBall && this.tball) {
+                if (this.counterT > 0)
+                    this.counterRelease(this.tball); // the Aerial Counter Boost
+                if (this.tball.relT !== undefined) { // note who let go and when (what an opponent's counter reads)
+                    this.tball.relId = this.id;
+                    this.tball.relT = 0;
+                }
+            }
+            this.counterT = 0;
             this.driveT = 0;
             this.rope = null;
             this.pending = null;
@@ -249,6 +297,8 @@ mixin(Player, {
             this.tp = -1;
             this.stretchT = 0;
         }
+        if (!this.onBall)
+            this.counterT = 0; // (the boost only lives while the ball is on the rope)
         if (this.tp >= 0 && (!this.rope || this.sim)) { // the rope went some other way (a kill, a swap...): nothing is hooked any more. (The AI's planning copies never touch another player: they just drop it)
             this.tp = -1;
             if (this.sim)

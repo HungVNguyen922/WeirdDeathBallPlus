@@ -7,7 +7,16 @@
 const PONG_SPIN_MULT = 5, PONG_SPIN_BOOST_T = 5, PONG_MAGNUS_BOOST = 25, PONG_TURN = 0.75;
 const ballWMax = b => BALL_W_MAX * (1 + (PONG_SPIN_MULT - 1) * Math.max(0, Math.min(1, b.wBoost || 0)));
 // The ball's speed cap: BALL_VMAX normally, lifted for a moment after a big hit (boost, 0 -> 1, decays over PAD_BOOST_T). Going over it does not zero anything: step() scales the velocity down to it, same direction.
-const ballCap = b => BALL_VMAX + (PAD_MAX - BALL_VMAX) * b.boost;
+// A second, absolute lift (capTo, fading with capT over PAD_BOOST_T) is used by the hatchet and the Aerial Counter Boost: liftBallCap(b, speed) raises the cap to `speed` for a moment. It does not
+// depend on PAD_MAX - BALL_VMAX, so it still works when those two are equal (the old formula divided by that and went to NaN, which switched the cap off).
+const capFrac = v => (v > 0 ? Math.min(1, v) : 0); // (also turns NaN into 0)
+const ballCap = b => Math.max(BALL_VMAX + (PAD_MAX - BALL_VMAX) * capFrac(b.boost), BALL_VMAX + ((b.capTo || BALL_VMAX) - BALL_VMAX) * capFrac(b.capT));
+function liftBallCap(b, speed) {
+    if (b.capT === undefined || speed <= ballCap(b))
+        return;
+    b.capTo = speed;
+    b.capT = 1;
+}
 // PORTAL LOOPS (see portalPass in portals.js for the other half): a ball that has gone through portals PORTAL_LOOP_MIN times in a row (no gap longer than PORTAL_LOOP_GAP s) is "in a loop".
 // Whatever hits it out of the loop (arrow, boomerang, marionette, bat, explode, mine, a player, a rope...) changes its DIRECTION but not its speed: it keeps the speed it had on its last step
 // (it is never slower than that, and a hit that adds speed still adds it). Detected without touching any of those abilities: any change to the velocity between two steps that the ball
@@ -23,6 +32,11 @@ class Ball {
         this.th = 0;
         this.w = 0;
         this.boost = 0;
+        this.capTo = BALL_VMAX; // the absolute cap a lift raised it to (liftBallCap), and how much of that lift is left (capT, 1 -> 0)
+        this.capT = 0;
+        this.relId = -1; // the player who last let go of this ball's rope, and s since (the Aerial Counter Boost reads these)
+        this.relT = 99;
+        this.zapFx = 0; // display only: the lightning flash after an Aerial Counter Boost release (1 -> 0)
         this.wBoost = 0; // 1 right after a Pong cast, easing to 0: how much of the raised spin cap is still on
         this.loopN = 0;  // portal passes in the current loop (0 = not looping)
         this.loopT = 0;  // s since the last portal pass
@@ -33,7 +47,7 @@ class Ball {
         this.lvy = 0;
         this.lvOk = false;
     }
-    reset() { this.x = NETX; this.y = H - RISE - 13; this.vx = 0; this.vy = 0; this.th = 0; this.w = 0; this.boost = 0; this.wBoost = 0; this.loopN = 0; this.loopT = 0; this.loopTop = false; this.keepS = 0; this.keepT = 0; this.lvOk = false; this.lastGrab = -1; } // rests in the notch of the middle peak
+    reset() { this.x = NETX; this.y = H - RISE - 13; this.vx = 0; this.vy = 0; this.th = 0; this.w = 0; this.boost = 0; this.capTo = BALL_VMAX; this.capT = 0; this.relId = -1; this.relT = 99; this.zapFx = 0; this.wBoost = 0; this.loopN = 0; this.loopT = 0; this.loopTop = false; this.keepS = 0; this.keepT = 0; this.lvOk = false; this.lastGrab = -1; } // rests in the notch of the middle peak
     // Returns the team that scored if the ball entered a goal. No bounce; the net does not affect the ball.
     step() {
         if (this.loopN > 0 && (this.loopT += DT) > PORTAL_LOOP_GAP) { // no portal pass for a while: the loop is over
@@ -65,7 +79,11 @@ class Ball {
         const s = Math.hypot(this.vx, this.vy), cap = ballCap(this); // a hatchet hit lifts the cap for a moment
         if (this.loopN > 0 && s >= cap * PORTAL_TOP_FRAC)
             this.loopTop = true; // looping at the cap: from now on every portal pass puts it back at the cap (portalPass)
-        this.boost = Math.max(0, this.boost - DT / PAD_BOOST_T);
+        this.boost = this.boost > 0 ? Math.max(0, Math.min(1, this.boost) - DT / PAD_BOOST_T) : 0; // (kept inside 0..1: a NaN / infinite boost from a zero divide elsewhere cannot switch the cap off)
+        this.capT = Math.max(0, capFrac(this.capT) - DT / PAD_BOOST_T);
+        this.relT = Math.min(99, this.relT + DT);
+        if (this.zapFx > 0)
+            this.zapFx = Math.max(0, this.zapFx - DT / COUNTER_ZAP_T);
         if (s > cap) {
             this.vx *= cap / s;
             this.vy *= cap / s;

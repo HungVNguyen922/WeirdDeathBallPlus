@@ -109,6 +109,8 @@ class Player {
         this.arrowQueued = false;
         this.gBurst = 0;
         this.hyperT = 0; this.hyperLiteT = 0; this.xericT = 0;           // seconds left on this player's hyper / xeric aura (they act on every OTHER player)
+        this.swapTo = -1; this.swapT = 0;           // Swap: the player I have locked onto (-1 = none) and s until the swap actually happens (physics/swap.js)
+        this.counterT = 0; this.counterFx = 0;      // Aerial Counter Boost: s left that the next ball release is boosted, and a display timer for its burst (physics/player-grapple.js)
         this.boostFx = 0; this.fizzleFx = 0;        // display timers: a jump / kick was just boosted by another's hyper, or cut by another's xeric
     }
     get grounded() { return this.ground; }

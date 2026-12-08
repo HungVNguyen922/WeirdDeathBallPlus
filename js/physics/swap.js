@@ -8,6 +8,12 @@
 // Swapping is position only, like Warp: each body keeps the velocity it had, so momentum carries over. A body is "in the cone" when its centre is within SWAP_RANGE of you and inside the
 // cone's angle (a big body is seen a little earlier / later, like the bat). The cone sees through walls and the net. With nothing in the cone, letting go does nothing (a short cooldown).
 // A player who ends up outside the side walls (swapped into the ball in a goal tunnel, say) dies: that rule lives in stepPortals(), which runs right after this.
+// SWAP GRACE: when the thing a swap picks is another PLAYER, the swap does not happen at once. They are locked on (swapTo / swapT) and the swap goes through SWAP_GRACE s later, wherever
+// both of you are by then (it is cancelled if either of you dies first). Everyone sees a cyan circle flash round them, faster and faster as the moment comes (render/portals-swaps.js).
+// Everything else (the ball, decoys, arrows, boomerangs, blocks) still swaps at once. The cooldown starts when the target is locked.
+const SWAP_GRACE = 2;          // s of warning a player gets before they are swapped
+const SWAP_FLASH_SLOW = 2;     // flashes per second at the start of the grace...
+const SWAP_FLASH_FAST = 12;    // ...speeding up to this many per second at the end
 // Every body a swap could pick, as long as it is not `self`.
 function swapBodies(self) {
     const out = [];
@@ -69,6 +75,8 @@ function clearSwaps() { // new round
         p.scast = null;
         p.swapHeld = false;
         p.swapFx = null;
+        p.swapTo = -1;
+        p.swapT = 0;
     }
 }
 function stepSwaps() { // once per tick, after the bodies have moved
@@ -76,6 +84,15 @@ function stepSwaps() { // once per tick, after the bodies have moved
         const k = p.keys, held = (p.special === 'swap' && !!k.sp) || (twoSpecials && p.special2 === 'swap' && !!k.sp2);
         if (p.swapFx && (p.swapFx = { ...p.swapFx, t: p.swapFx.t - DT }).t <= 0)
             p.swapFx = null;
+        if (p.swapTo >= 0) { // a locked-on player swap counting down
+            const q = allPlayers[p.swapTo];
+            if (!p.alive || !q || !q.alive)
+                p.swapTo = -1; // one of you died: nothing happens
+            else if ((p.swapT -= DT) <= 0) {
+                doSwap(p, q);
+                p.swapTo = -1;
+            }
+        }
         if (!p.alive)
             p.scast = null;
         else if (p.scast) {
@@ -84,7 +101,10 @@ function stepSwaps() { // once per tick, after the bodies have moved
                 p.swapAng = p.scast.ang; // remembered, so the next cone starts where this one ended
             } else {
                 const b = swapPick(p, p.scast.ang, !!k.x);
-                if (b)
+                if (b instanceof Player) { // a player gets SWAP_GRACE s of warning
+                    p.swapTo = b.id;
+                    p.swapT = SWAP_GRACE;
+                } else if (b)
                     doSwap(p, b);
                 p.cd.swap = b ? SWAP_COOLDOWN : SWAP_MISS_CD;
                 p.scast = null;

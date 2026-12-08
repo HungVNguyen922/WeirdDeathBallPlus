@@ -139,6 +139,35 @@ function drawFloorFx(p) {
         cx.restore();
     }
 
+    if (p.counterFx > 0 || (p.counterT > 0 && p.onBall)) { // AERIAL COUNTER BOOST, golden like the hyper's: while the boost is charged, little triangles drift off the player and fade; a faster burst of them at the catch
+        cx.save();
+        cx.globalCompositeOperation = 'lighter'; cx.shadowColor = '#ff8a1a'; cx.shadowBlur = 8;
+        const tri = (x, y, ang, sz) => { // a triangle pointing along ang
+            cx.beginPath();
+            cx.moveTo(x + Math.cos(ang) * sz, y + Math.sin(ang) * sz);
+            cx.lineTo(x + Math.cos(ang + 2.4) * sz * 0.75, y + Math.sin(ang + 2.4) * sz * 0.75);
+            cx.lineTo(x + Math.cos(ang - 2.4) * sz * 0.75, y + Math.sin(ang - 2.4) * sz * 0.75);
+            cx.closePath(); cx.fill();
+        };
+        if (p.counterT > 0 && p.onBall) // charged: 12 triangles, each on its own slow cycle (born at the body, drifting out and round, fading), nothing stored: it is all a function of the clock
+            for (let i = 0; i < 12; i++) {
+                const u = (tm / 900 + i / 12) % 1, a = i * 2.39996 + tm / 1400 + 1.2 * Math.sin(i * 7.3), d = R + 2 + u * 20;
+                cx.globalAlpha = Math.sin(Math.PI * u) * 0.9;
+                cx.fillStyle = i % 3 ? '#ffb21f' : '#ffe45a';
+                tri(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, a + u * 2.5, 2.5 + 3.5 * (1 - u * 0.5));
+            }
+        if (p.counterFx > 0) { // the catch: a quick burst of bigger triangles flying straight out
+            const u = 1 - p.counterFx / COUNTER_FX;
+            for (let i = 0; i < 14; i++) {
+                const a = i * Math.PI * 2 / 14 + 0.25 * Math.sin(i * 5.1), d = R + 4 + u * (30 + 14 * ((i * 7) % 3));
+                cx.globalAlpha = (1 - u) * 0.95;
+                cx.fillStyle = i % 2 ? '#ffe45a' : '#ff9b2e';
+                tri(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, a, 5 + 3 * (1 - u));
+            }
+        }
+        cx.restore();
+    }
+
     if (fx.xeric || p.fizzleFx > 0) { // WEAKENED by a xeric: a cold tint and slow chevrons pressing down on me; a burst when a weighted jump / kick is actually cut
         cx.save();
         const live = p.keys.x || p.dribT > 0 || p.kickReq ? 1 : 0.55;

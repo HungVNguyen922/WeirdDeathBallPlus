@@ -110,15 +110,17 @@ function drawCasts() { // abilities being cast: ghost pegs / decoys, marionette 
             drawTimer(p.x, p.y, p.r + 6, left, left < 0.25 ? '#000000' : col);
         } else {
             if (cast.type === 'marionette') { // aiming: a string from the caster to the ball, and an arrow on the ball showing where the shove will go
-                const c = cast, pulse = 0.5 + 0.5 * Math.sin(performance.now() / 110), dirOn = c.hx || c.hy;
+                const c = cast, pulse = 0.5 + 0.5 * Math.sin(performance.now() / 110), dirOn = c.hx || c.hy, ch = marionetteCharge(c.held || 0), full = ch >= 1; // ch: how far along the charge (0 weakest .. 1 full)
                 cx.globalAlpha = 0.45; cx.strokeStyle = col; cx.lineWidth = 1.5; cx.setLineDash([4, 5]);
                 cx.beginPath(); line(p.x, p.y, ball.x, ball.y); cx.stroke();
                 cx.setLineDash([]);
                 cx.globalAlpha = 0.5 + 0.4 * pulse; cx.lineWidth = 2; // pulsing ring on the caster: the key is held
                 cx.beginPath(); cx.arc(p.x, p.y, p.r + 6, 0, 7); cx.stroke();
+                cx.globalAlpha = full ? 0.7 + 0.3 * pulse : 0.9; cx.lineWidth = full ? 4.5 : 3.5; cx.lineCap = 'round'; // the charge filling up round the caster; thicker and pulsing once it is full
+                cx.beginPath(); cx.arc(p.x, p.y, p.r + 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, (c.held || 0) / MARIONETTE_CHARGE_T)); cx.stroke();
                 if (dirOn) {
-                    const m = Math.hypot(c.hx, c.hy), ux = c.hx / m, uy = c.hy / m, nx = -uy, ny = ux, a0 = ball.r + 8, a1 = a0 + 40 + 6 * pulse;
-                    cx.globalAlpha = c.grace > 0 && !anyArrowHeld(p) ? 0.55 : 1; cx.lineWidth = 3; cx.lineCap = 'round'; cx.lineJoin = 'round';
+                    const m = Math.hypot(c.hx, c.hy), ux = c.hx / m, uy = c.hy / m, nx = -uy, ny = ux, a0 = ball.r + 8, a1 = a0 + 14 + 32 * ch + 6 * pulse * (full ? 1 : 0.5); // the arrow grows with the charge
+                    cx.globalAlpha = c.grace > 0 && !anyArrowHeld(p) ? 0.55 : 1; cx.lineWidth = 2 + 2.5 * ch; cx.lineCap = 'round'; cx.lineJoin = 'round';
                     cx.beginPath();
                     line(ball.x + ux * a0, ball.y + uy * a0, ball.x + ux * a1, ball.y + uy * a1);
                     cx.moveTo(ball.x + ux * a1 - ux * 9 + nx * 6, ball.y + uy * a1 - uy * 9 + ny * 6);

@@ -42,6 +42,36 @@ function drawPull(b) { // marionette: a ring and streaks in the caster's color b
     }
     cx.restore();
 }
+function drawZap(b) { // AERIAL COUNTER BOOST release: a flash of golden lightning on the ball. A white-gold flash at first, then jagged bolts crackling out of it (re-rolled ~25 times a second so they flicker), shortening and fading
+    const f = b.zapFx || 0;
+    if (f <= 0.01)
+        return;
+    const u = 1 - f, seed = Math.floor(u * 11), rnd = (i, k) => { const t = Math.sin((i + 1) * 127.1 + k * 311.7 + seed * 74.7) * 43758.5453; return t - Math.floor(t); };
+    cx.save();
+    cx.globalCompositeOperation = 'lighter'; cx.lineJoin = 'round'; cx.lineCap = 'round';
+    const fl = Math.max(0, 1 - u * 3.2); // the flash, over the first third
+    if (fl > 0) {
+        const g = cx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 3.2);
+        g.addColorStop(0, 'rgba(255,250,220,' + 0.95 * fl + ')'); g.addColorStop(0.45, 'rgba(255,200,60,' + 0.55 * fl + ')'); g.addColorStop(1, 'rgba(255,150,20,0)');
+        cx.fillStyle = g; cx.beginPath(); cx.arc(b.x, b.y, b.r * 3.2, 0, 7); cx.fill();
+    }
+    cx.shadowColor = '#ff9b1a'; cx.shadowBlur = 12;
+    const bolts = 7, sp = Math.atan2(b.vy, b.vx);
+    for (let i = 0; i < bolts; i++) {
+        const main = i === 0, a = main ? sp + Math.PI : sp + Math.PI + (rnd(i, 1) - 0.5) * 5, len = b.r * (main ? 6.5 : 2.6 + 3 * rnd(i, 2)) * (1 - 0.45 * u), segs = 5;
+        let x = b.x + Math.cos(a) * b.r * 0.4, y = b.y + Math.sin(a) * b.r * 0.4;
+        const path = [[x, y]];
+        for (let j = 1; j <= segs; j++) { // out along the bolt, kicked sideways at every joint
+            const d = b.r * 0.4 + len * j / segs, off = (rnd(i, 10 + j) - 0.5) * b.r * 1.5 * (1 - 0.3 * j / segs);
+            path.push([b.x + Math.cos(a) * d - Math.sin(a) * off, b.y + Math.sin(a) * d + Math.cos(a) * off]);
+        }
+        for (const [w, col, al] of [[5, '#ff9b2e', 0.45], [2.4, '#ffe45a', 0.9], [1, '#ffffff', 1]]) { // wide amber glow, yellow body, white core
+            cx.strokeStyle = col; cx.lineWidth = w * (main ? 1.3 : 0.9); cx.globalAlpha = al * Math.min(1, f * 1.6);
+            cx.beginPath(); path.forEach(([px, py], j) => (j ? cx.lineTo(px, py) : cx.moveTo(px, py))); cx.stroke();
+        }
+    }
+    cx.restore();
+}
 function drawSpinSwirl(b) { // Pong: comet tails circle the ball in the direction it spins (clockwise for + spin), fastest and brightest right after the cast, fading out with the boost
     const f = b.wBoost || 0;
     if (f <= 0.01 || Math.abs(b.w) < 0.05)
@@ -79,6 +109,7 @@ function drawBalls() { // speed lines, decoys, then the death ball on top
     }
     drawBall(ball);
     drawSpinSwirl(ball);
+    drawZap(ball);
     drawPull(ball);
     for (const d of decoys) if (d.swarm) drawPull(d);
 }

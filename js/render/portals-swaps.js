@@ -39,6 +39,22 @@ function drawPortals() { // Portal: both teams see every portal (all orange), a 
             drawPortalShape(p.pcast.x, p.pcast.y, p.pcast.ang, 0, true, tm);
     cx.restore();
 }
+// SWAP GRACE: a cyan circle (the same cyan as xeric) round the player about to be swapped. It flashes SWAP_FLASH_SLOW times a second at first and speeds up to SWAP_FLASH_FAST by the
+// time the swap happens. The phase is worked out from the time left (the integral of the rising rate), so the speed-up is smooth and nothing here is stored.
+function drawSwapWarnings() {
+    for (const p of players) {
+        const q = p.swapTo >= 0 ? allPlayers[p.swapTo] : null;
+        if (!p.alive || !q || !q.alive || !(p.swapT > 0))
+            continue;
+        const el = Math.max(0, SWAP_GRACE - p.swapT), cycles = SWAP_FLASH_SLOW * el + (SWAP_FLASH_FAST - SWAP_FLASH_SLOW) * el * el / (2 * SWAP_GRACE), on = cycles % 1 < 0.5;
+        cx.save();
+        cx.strokeStyle = '#7ee8f4'; cx.shadowColor = '#7ee8f4';
+        cx.globalAlpha = on ? 1 : 0.15;
+        cx.lineWidth = on ? 3.5 : 2; cx.shadowBlur = on ? 14 : 0;
+        cx.beginPath(); cx.arc(q.x, q.y, q.r + 9, 0, 7); cx.stroke();
+        cx.restore();
+    }
+}
 function drawSwaps() { // Swap: the cone of vision while aiming (with the body it would pick ringed: solid ring = nearest, double dashed ring = furthest, i.e. weight held), and a flash after a swap
     cx.save();
     for (const p of players) {
@@ -71,6 +87,7 @@ function drawSwaps() { // Swap: the cone of vision while aiming (with the body i
             drawSwapFlight(p, p.swapFx);
     }
     cx.restore();
+    drawSwapWarnings();
 }
 // Swap flight: the bodies already sit at their new spots (the sim moves them at once), so a ghost of each one flies the old way round on opposite arcs, with a trail, while the
 // real bodies fade in at the far end (see swapArrive) and rings pop at both ends. Everything here is display only.

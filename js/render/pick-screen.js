@@ -14,7 +14,7 @@ const PICK_DESC = { // two short lines under the highlighted special
     explode: ['Blasts discs and balls away.', 'Kill in 5 s: cooldown reset.'],
     hopper: ['Stick to walls and ceiling.', 'Special hops to the far side.'],
     boomerang: ['Curving throw that returns.', 'Nudges things. Up to 10 out.'],
-    swap: ['Hold, turn the cone, release:', 'trade places. Weight = furthest.'],
+    swap: ['Hold, turn the cone, release: trade', 'places. Weight = furthest. Players', 'get a 2 s warning first.'],
     smoke: ['A cloud hides you, keys too, and', 'projectiles pass through you inside it.'],
     portal: ['Hold, turn with the arrows,', 'release. Two linked portals.'],
     pong: ['Ball spin x3 and its curve bends', 'hard. Hold weight: reverses it.'],
