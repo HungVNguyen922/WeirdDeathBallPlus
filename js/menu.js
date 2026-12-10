@@ -344,6 +344,7 @@ const gameMenu = (() => {
                 setSwapMode(want); // restarts the match
                 labelSwap();
                 labelCont();
+                labelStage();
             }
         });
     // "Continuous play" toggle: points do not end the round (see continuousRespawn in rules.js). Same rules as the side swap: offline a variable, online the host's room setting.
@@ -368,6 +369,31 @@ const gameMenu = (() => {
             } else {
                 setContinuousMode(want); // restarts the match
                 labelCont();
+                labelStage();
+            }
+        });
+    // "Stage changes" toggle: the arena cycles through the stage augments (see game/stage.js). Same rules as Continuous play: offline a variable, online the host's room setting.
+    const stageBtn = document.getElementById('stagemode'), stageTitle = stageBtn ? stageBtn.title : '';
+    function labelStage() {
+        if (!stageBtn || typeof stageOn === 'undefined')
+            return;
+        stageBtn.textContent = 'Stage changes: ' + (stageOn ? 'On' : 'Off');
+        stageBtn.classList.toggle('on', stageOn);
+        const locked = net.on && !net.host;
+        stageBtn.disabled = locked;
+        stageBtn.title = locked ? 'Only the host (the player who created the room) can change this.' : stageTitle;
+    }
+    if (stageBtn)
+        stageBtn.addEventListener('click', () => {
+            if (net.on && !net.host)
+                return;
+            const want = !stageOn;
+            if (net.on) {
+                net.setStageChanges(want);
+                setTimeout(labelStage, 300);
+            } else {
+                setStageMode(want); // restarts the match
+                labelStage();
             }
         });
     // Campaign button: solo run through the six bosses (game/campaign.js). Offline only; turning it off (or changing the match type) goes back to a normal match.
@@ -393,6 +419,7 @@ const gameMenu = (() => {
                     labelTwo();
                     labelSwap();
                     labelCont();
+                    labelStage();
                     labelPick();
                 });
                 return;
@@ -407,6 +434,7 @@ const gameMenu = (() => {
             labelTwo();
             labelSwap();
             labelCont();
+            labelStage();
             labelCamp();
             labelPick();
         });
@@ -622,6 +650,7 @@ const gameMenu = (() => {
                 labelTwo();
                 labelSwap();
                 labelCont();
+                labelStage();
                 labelCamp();
                 renderPicker();
             }
@@ -638,6 +667,7 @@ const gameMenu = (() => {
         labelTwo();
         labelSwap();
         labelCont();
+        labelStage();
         labelCamp();
         labelTeams();
         labelFlex(); renderFlex();
@@ -655,6 +685,7 @@ const gameMenu = (() => {
         labelTwo();
         labelSwap();
         labelCont();
+        labelStage();
         labelCamp();
         labelTeams();
         labelFlex(); renderFlex();
@@ -689,6 +720,7 @@ const gameMenu = (() => {
     labelTwo();
     labelSwap();
     labelCont();
+    labelStage();
     labelCamp();
         // The Menu button's real, clickable element: an invisible <button> placed exactly over the pill that special-menu.js draws on the floor. A real button gets mouse, touch
     // and keyboard handling for free, and it does not depend on the canvas hit-test. It is repositioned whenever the canvas changes size.
@@ -721,3 +753,5 @@ const gameMenu = (() => {
     }
     return { open, close, refresh, isOpen };
 })();
+
+

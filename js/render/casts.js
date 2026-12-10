@@ -24,10 +24,10 @@ function drawCasts() { // abilities being cast: ghost pegs / decoys, marionette 
             drawTimer(cast.x, cast.y, PEG_R + 5, prog, col);
         } else if (cast.type === 'decoy') { // ghost ball at the spot, filling as the cast completes
             cx.globalAlpha = 0.55; cx.strokeStyle = '#b36bff'; cx.lineWidth = 2; cx.setLineDash([3, 3]);
-            cx.beginPath(); cx.arc(cast.x, cast.y, BALL_R, 0, 7); cx.stroke();
+            cx.beginPath(); cx.arc(cast.x, cast.y, BALL_R * STG.ballScale, 0, 7); cx.stroke();
             cx.setLineDash([]);
             cx.globalAlpha = 1;
-            drawTimer(cast.x, cast.y, BALL_R + 5, prog, col);
+            drawTimer(cast.x, cast.y, BALL_R * STG.ballScale + 5, prog, col);
         } else if (cast.type === 'bat') { // the bat: purely cosmetic. Held back opposite the aim while charging, then over the top and down through the aim, leaving streaks like the player trails
             const c = cast, f = c.charging ? 0 : prog, fade = f > 0.8 ? (1 - f) / 0.2 : 1, r0 = p.r + 3, len = BAT_REACH - r0;
             if (c.charging)
@@ -138,3 +138,5 @@ function drawCasts() { // abilities being cast: ghost pegs / decoys, marionette 
         }
     }
 }
+
+

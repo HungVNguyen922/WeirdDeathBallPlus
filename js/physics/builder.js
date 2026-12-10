@@ -118,7 +118,7 @@ function blockNearest(b, x, y) { // the point on the block's outline closest to 
 
 // Terrain near block b: [segment, thickness] pairs. The same solids arrows stick into, plus stuck arrows (NOT the net: blocks pass through it), the flat floor (it follows the seesaw) and the ceiling.
 function bkSolids(b) {
-    const out = [], R = b.r + 6, fy = H + sawY(b.x);
+    const out = [], R = b.r + 6, fy = FLOOR_Y + sawY(b.x);
     const add = (sg, t) => { const q = nearestOnSeg(sg, b.x, b.y); if (Math.hypot(b.x - q.x, b.y - q.y) < R + t) out.push([sg, t]); };
     for (const [list, t] of ARROW_SOLIDS)
         for (const sg of list)
@@ -337,3 +337,5 @@ PROJ_TYPES.block = {
         b.hitV = 0;
     },
 };
+
+

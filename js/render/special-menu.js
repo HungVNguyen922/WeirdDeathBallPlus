@@ -63,7 +63,7 @@ function spWheel(dy) { // a wheel / touchpad movement over the list: about one e
         spScrollBy(n);
     }
 }
-const menuKey = () => ({ x: W / 2 - 60, y: H + 104, w: 120, h: 24 }); // the Menu button: a pill on the floor, centred under the online status line
+const menuKey = () => ({ x: W / 2 - 60, y: H + TRENCH_DEPTH + 104, w: 120, h: 24 }); // the Menu button: a pill on the floor, centred under the online status line
 const inRect = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 function uiHit(x, y) {
     if (ui.open >= 0) {
@@ -151,3 +151,4 @@ function drawSpecialMenu() {
     });
     cx.restore();
 }
+

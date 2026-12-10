@@ -11,13 +11,18 @@ let mineSeq = 0;  // last mine id handed out (saved, so a rollback hands out the
 // Every surface a mine can go on: [x1, y1, x2, y2, lift]. lift: 'l' / 'r' = rides that side's seesaw end (ramps, tunnel floors, hatchets), '' = never moves.
 // (The flat floor between the ramps is handled separately in nearestSurface: it is a curve, lift 'f'.)
 const MINE_SEGS = [];
-for (const s of SEGS.slice(0, 2)) MINE_SEGS.push([...s, s[0] < NETX ? 'l' : 'r']);      // the two ramps
-for (const s of SEGS.slice(2)) MINE_SEGS.push([...s, '']);                             // the middle peak
-MINE_SEGS.push([PL, 0, W - PL, 0, '']);                                                // ceiling (between the goal juts)
-for (const s of LEDGES) MINE_SEGS.push([...s, '']);                                    // goal walls
-for (const s of NETSEGS) MINE_SEGS.push([...s, '']);                                   // the net
-// goal barrier: the thick team-coloured strip across each goal opening (10 u wide, so the mine sits on its middle)
-MINE_SEGS.push([5, GOAL_Y0, 5, GOAL_Y1, ''], [W - 5, GOAL_Y0, W - 5, GOAL_Y1, '']);
+function buildMineSegs() { // (again whenever the stage rebuilds the arena: setStageTerrain in terrain.js calls this)
+    MINE_SEGS.length = 0;
+    for (const s of SEGS.slice(0, 2)) MINE_SEGS.push([...s, s[0] < NETX ? 'l' : 'r']);      // the two ramps
+    for (const s of SEGS.slice(2)) MINE_SEGS.push([...s, '']);                             // the middle peak
+    MINE_SEGS.push(STG.wallless ? [0, 0, W, 0, ''] : [PL, 0, W - PL, 0, '']);              // ceiling (between the goal juts)
+    for (const s of LEDGES) MINE_SEGS.push([...s, '']);                                    // goal walls (and the Midline Island)
+    for (const s of NETSEGS) MINE_SEGS.push([...s, '']);                                   // the net
+    // goal barrier: the thick team-coloured strip across each goal opening (10 u wide, so the mine sits on its middle). Wallless has no wall to put it on
+    if (!STG.wallless)
+        MINE_SEGS.push([5, GOAL_Y0, 5, GOAL_Y1, ''], [W - 5, GOAL_Y0, W - 5, GOAL_Y1, '']);
+}
+buildMineSegs();
 
 const mineLift = m => (m.lift === 'f' ? sawY(m.x) : m.lift === 'l' ? sawY(0) : m.lift === 'r' ? sawY(W) : 0); // how far the seesaw has moved the surface this mine sits on
 const mineY = m => m.y + mineLift(m);                                                                        // its real height right now
@@ -34,7 +39,7 @@ function nearestSurface(px, py) {
         best = { x: wx, y, lift, nx: d > 1e-6 ? (px - wx) / m : 0, ny: d > 1e-6 ? (py - wy) / m : -1, d };
     };
     const fx = Math.max(RUN, Math.min(W - RUN, px)); // the flat floor between the ramps (it follows the quake)
-    consider(fx, H + sawY(fx), H, 'f');
+    consider(fx, FLOOR_Y + sawY(fx), FLOOR_Y, 'f');
     for (const [x1, y1, x2, y2, lift] of MINE_SEGS) {
         const off = lift === 'l' ? sawY(0) : lift === 'r' ? sawY(W) : 0, dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy || 1;
         const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1 - off) * dy) / len2));
@@ -135,3 +140,4 @@ function stepMines() { // once per tick, after the bodies have moved
         }
     }
 }
+

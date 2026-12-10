@@ -22,14 +22,15 @@ const BALL_SNAP_FADE = 0.5;      // s: over the last part of that the snap fades
 // ADDITIVE: every hyper adds its share of the bonus, so strength 2 gives 1 + 2 x (full - 1), not full x full.
 const hyperMul = (full, strength) => 1 + (full - 1) * strength;
 
-const COUNTER_WINDOW = 1;      // s after an opponent lets go of the ball in which catching it counts as a counter
+const COUNTER_WINDOW = 1;      // s after an opponent lets go of the ball in which catching it counts as a counter...
+const COUNTER_WINDOW_MAX = 6;  // ...and a shot that sails over to your side stays counterable past that, until it strikes YOUR goal wall (or this many s have passed)
 const COUNTER_MIN_V = 300;     // u/s: the ball must be moving at least this fast (a real shot, not a drop)
 const COUNTER_T = 5;           // s the boost stays ready after the catch
 const COUNTER_MULT = 1.5;      // the boosted release multiplies the ball's speed by this...
 const COUNTER_MIN_GAIN = 250;  // ...or adds at least this many u/s, whichever gives more
 const COUNTER_VMAX = 1800;     // the most speed a boosted release can give the ball
 const COUNTER_FX = 0.6;        // s the catch burst of triangles lasts (display only)
-const COUNTER_ZAP_T = 0.45;    // s the lightning flash on the ball lasts after a boosted release (display only)
+const COUNTER_ZAP_T = 0.7;     // s the triangle explosion on the ball lasts after a boosted release (display only)
 mixin(Player, {
     // ---- Hyper / Xeric (constants.js has the numbers and the rules in one place) ----
     // Called for every player once per tick BEFORE anyone steps, so the order players are stepped in never matters.
@@ -39,12 +40,18 @@ mixin(Player, {
     // the catch and the release (render/player-fx.js).
     counterCatch(bl) { // called as the hook lands on ball bl; true if it was a counter
         const from = bl.relId >= 0 ? allPlayers[bl.relId] : null;
-        if (this.sim || bl.decoy || this.ground || this.grounded || !from || from.team === this.team || bl.relId !== bl.lastGrab || bl.relT > COUNTER_WINDOW || Math.hypot(bl.vx, bl.vy) < COUNTER_MIN_V)
+        if (this.sim || bl.decoy || this.ground || this.grounded || !from || from.team === this.team || bl.relId !== bl.lastGrab || !this.counterOpen(bl) || Math.hypot(bl.vx, bl.vy) < COUNTER_MIN_V)
             return false;
         this.counterT = COUNTER_T;
         this.counterFx = COUNTER_FX;
         bl.relId = -1; // one counter per shot
+        stageCounter(); // three of these in a row change the stage (game/stage.js)
         return true;
+    },
+    counterOpen(bl) { // is the shot still catchable as a counter? Right after the release, or (a long shot) while the ball has not hit the goal wall on my side of the net
+        if (bl.relT <= COUNTER_WINDOW)
+            return true;
+        return bl.relT <= COUNTER_WINDOW_MAX && !(bl.wallHit & (this.x < NETX ? 1 : 2));
     },
     counterRelease(tb) { // the boosted release: speed up the ball as it leaves the rope
         const s = Math.hypot(tb.vx, tb.vy);
@@ -95,6 +102,7 @@ mixin(Player, {
         if (this.onBall && this.tball && this.tball.relT !== undefined) { // (the rope is torn off: that is a release too)
             this.tball.relId = this.id;
             this.tball.relT = 0;
+            this.tball.wallHit = 0;
         }
         this.counterT = 0;
         this.kickReq = false;
@@ -128,16 +136,17 @@ mixin(Player, {
             c.push({ p, d, len: Math.max(d, MIN_LEN), b: false, ground });
         };
         const o = sawY(this.x); // the floor can be raised by a quake: look it up in the floor's own frame, then lift the result
-        add({ x: this.x, y: H + o }, true);
-        for (const p of [{ x: this.x, y: 0 }, { x: 0, y: this.y }, { x: W, y: this.y }])
+        add({ x: this.x, y: FLOOR_Y + o }, true);
+        for (const p of STG.wallless ? [{ x: this.x, y: 0 }, { x: 0, y: Math.min(this.y, GOAL_Y1) }, { x: W, y: Math.min(this.y, GOAL_Y1) }] : [{ x: this.x, y: 0 }, { x: 0, y: this.y }, { x: W, y: this.y }]) // (Wallless: no walls, but the goal line, the big net at each end, from the ceiling down to the goal's bottom, can be hooked)
             add(p, false);
-        add(nearestOnSeg(NETSEGS[0], this.x, this.y), false); // the net only exists below its gap
+        for (const sg of NETSEGS)
+            add(nearestOnSeg(sg, this.x, this.y), false); // the net only exists below its gap (and has no hole to hook in Broken Net, no part at all in No Net)
         for (const sg of SEGS) {
             const q = nearestOnSeg(sg, this.x, this.y - o);
             add({ x: q.x, y: q.y + sawY(q.x) }, true);
         }
         for (const sg of LEDGES)
-            add(nearestOnSeg(sg, this.x, this.y), false);
+            add(nearestOnSeg(sg, this.x, this.y), !!sg.top); // an island's top face is ground like the floor: grapple jumps, hypers and xerics work off it
         for (const b of this.sim ? [ball] : [ball, ...decoys]) { // the death ball and any decoys (the AI's planning copies only know the death ball)
             const ang = Math.atan2(this.y - b.y, this.x - b.x); // grapple point on the ball's edge, facing us
             const hp = { x: b.x + Math.cos(ang) * b.r, y: b.y + Math.sin(ang) * b.r };
@@ -204,6 +213,7 @@ mixin(Player, {
         }
         this.land(best.p, best.ground, best.peg);
     },
+    onLedge(p) { return LEDGES.some(sg => sg.top && p.y === sg[1] && p.x >= sg[0] - 0.01 && p.x <= sg[2] + 0.01); }, // is this pivot on an island's top (fixed in space, it does not ride the quake)
     // The hook lands on a surface: tether length = distance right now. A grapple jump (rising on floor/slopes) kicks the player
     // directly away from the pivot (weight multiplies it), with matching tether slack; a pivot behind you gives a diagonal hop.
     land(p, ground, peg) { // peg = {x, y} of the plinko peg this hook is on (or undefined)
@@ -212,7 +222,7 @@ mixin(Player, {
         this.onBall = false;
         this.ropeGround = ground;
         this.pegHook = peg || null; // pegs never move, so their position is their identity (it survives a save / load, unlike an object reference)
-        this.ropeBase = ground ? { x: p.x, y: p.y - sawY(p.x) } : null; // floor pivots ride the floor when it pops
+        this.ropeBase = ground && !this.onLedge(p) ? { x: p.x, y: p.y - sawY(p.x) } : null; // floor pivots ride the floor when it pops
         this.len = Math.max(d, MIN_LEN);
         this.taut = false;
         this.driveT = 0;
@@ -286,6 +296,7 @@ mixin(Player, {
                 if (this.tball.relT !== undefined) { // note who let go and when (what an opponent's counter reads)
                     this.tball.relId = this.id;
                     this.tball.relT = 0;
+                    this.tball.wallHit = 0;
                 }
             }
             this.counterT = 0;
@@ -389,6 +400,7 @@ mixin(Player, {
                 }
                 this.kickReq = false;          // the press is used up either way
             }
+            const btm = tb && tb.tm !== undefined && !tb.shape ? tb.tm : BALL_TM, bti = tb && tb.ti !== undefined && !tb.shape ? tb.ti : BALL_I; // (the Large / Small Ball stages change the ball's weight; builder blocks keep the normal numbers)
             // Over-extension, measured to the ball's CENTRE: the hook is on the ball's edge and whirls round it with its spin (up to +-BALL_R u every tick), which would shake a stiff pull.
             const cdx = tb.x - this.x, cdy = tb.y - this.y, dc = Math.hypot(cdx, cdy) || 1;
             const xc = this.onBall ? dc - tb.r - this.len : 0; // how far past its length the tether is (the hook sits on the near edge, so the centre is len + radius away at rest)
@@ -402,14 +414,14 @@ mixin(Player, {
                 if (this.onBall) {
                     // Rope = distance constraint on the ball: cancel only the speed that would stretch it (mass-weighted, so the
                     // light ball takes the correction). Tangential speed survives, so the ball keeps circling the player.
-                    const c = rx * ny - ry * nx, im = 1 + 1 / BALL_TM + c * c / BALL_I;
+                    const c = rx * ny - ry * nx, im = 1 + 1 / btm + c * c / bti;
                     if (closing < 0) {
                         const J = -closing * BALL_RIGID / im * (1 - sf);                // (switched off during a snap: nothing cancels the ball's swing)
                         this.vx += nx * J * BALL_PULL;
                         this.vy += ny * J * BALL_PULL;
-                        tb.vx -= nx * J / BALL_TM;
-                        tb.vy -= ny * J / BALL_TM;
-                        tb.w -= J * c / BALL_I;
+                        tb.vx -= nx * J / btm;
+                        tb.vy -= ny * J / btm;
+                        tb.w -= J * c / bti;
                     }
                 }
                 let f = Math.max(0, (this.onBall ? KB : KS) * (this.onBall || this.ropeGround ? 1 : WALL_KS_SCALE) * (heavy ? HEAVY_KS : 1) * x * (1 + x / STRETCH_X0)
@@ -420,9 +432,9 @@ mixin(Player, {
                 this.vx += nx * f * DT * pf;
                 this.vy += ny * f * DT * pf;
                 if (this.onBall) {
-                    tb.vx -= nx * f * DT / BALL_TM;
-                    tb.vy -= ny * f * DT / BALL_TM;
-                    tb.w += (rx * (-ny * f) - ry * (-nx * f)) * DT / BALL_I; // torque from pulling on the edge
+                    tb.vx -= nx * f * DT / btm;
+                    tb.vy -= ny * f * DT / btm;
+                    tb.w += (rx * (-ny * f) - ry * (-nx * f)) * DT / bti; // torque from pulling on the edge
                 }
                 const lim = this.len * 3 + 200;
                 if (!this.onBall && d > lim) { // failsafe only; the progressive spring normally stops you long before this
@@ -440,12 +452,12 @@ mixin(Player, {
                 const ncx = cdx / dc, ncy = cdy / dc;
                 const closingC = (this.vx - tb.vx) * ncx + (this.vy - tb.vy) * ncy;           // relative closing speed along the centre line (+ = coming together)
                 const ballIn = -(tb.vx * ncx + tb.vy * ncy);                                   // the ball's OWN speed toward you (not the relative one: that includes YOUR speed)
-                const fh = (BALL_SNAP_K * xc + BALL_SNAP_DAMP * Math.max(0, -closingC)) * BALL_TM;
-                const fs = Math.min(fh, Math.max(0, BALL_SNAP_VMAX - ballIn) * BALL_TM / DT) * sf;
+                const fh = (BALL_SNAP_K * xc + BALL_SNAP_DAMP * Math.max(0, -closingC)) * btm;
+                const fs = Math.min(fh, Math.max(0, BALL_SNAP_VMAX - ballIn) * btm / DT) * sf;
                 this.vx += ncx * fs * DT * BALL_PULL;
                 this.vy += ncy * fs * DT * BALL_PULL;
-                tb.vx -= ncx * fs * DT / BALL_TM;
-                tb.vy -= ncy * fs * DT / BALL_TM;
+                tb.vx -= ncx * fs * DT / btm;
+                tb.vy -= ncy * fs * DT / btm;
             }
             if (TAUT_K > 0 && !this.onBall && this.ropeGround) { // taut floor tether: hang above the pivot instead of dropping onto it
                 const s = Math.max(0, Math.min(1, (ny - TAUT_MIN_NY) / TAUT_FADE));
@@ -476,3 +488,4 @@ mixin(Player, {
         this.prevX = k.x;
     },
 });
+

@@ -1,5 +1,9 @@
 // PHYSICS - terrain: the arena's static geometry (floor slopes, goal juts, out-of-bounds tunnels, hatchet pads)
 // and the seesaw floor that pops up when something slams into it. Segments are [x1, y1, x2, y2].
+// STAGE AUGMENTS (game/stage.js picks one, setStageTerrain() at the bottom of this file builds it). STG is the live set of switches the physics reads; FLOOR_Y is the height of the flat floor
+// (H normally, deeper in Trench). Everything that used to say "the floor is at H" says FLOOR_Y. The arrays below (SEGS, PEAK, LEDGES, NETSEGS, ...) are rebuilt IN PLACE, so every file that holds a reference to one stays correct.
+const STG = { id: 'normal', bouncy: false, ice: false, ballScale: 1, safe: false, second: false, fog: false, island: false, wallless: false, enclosed: false, net: 'normal' };
+let FLOOR_Y = H;
 // Floor slopes: a ramp up to each goal (SEGS[0..1]) and a middle peak made of two overlapping triangles (a notch the ball starts in).
 const PEAK = [[NETX - PK - RUN, H], [NETX - PK, H - RISE], [NETX, H - RISE + NOTCH], [NETX + PK, H - RISE], [NETX + PK + RUN, H]];
 const SEGS = [[0, GOAL_Y1, RUN, H], [W, GOAL_Y1, W - RUN, H]];
@@ -11,8 +15,9 @@ for (let i = 0; i < PEAK.length - 1; i++)
 // enemy side. NETSEGS is the solid part: from the bottom of the gap down to the floor. NET_T = 0: the wall sits exactly on the net line.
 let NET_GAP = 4 * PL;
 const NET_GAP_CLASSIC = NET_GAP, NET_T = 0, NETSEGS = [[NETX, NET_GAP, NETX, H]];
-function setNetGap(g) { NET_GAP = g; NETSEGS[0][1] = g; } // the campaign sets the net's height per stage (a smaller gap = a taller net; H = no net at all)
-const LEDGE_T = 3, LEDGES = [[0, GOAL_Y0, PL, GOAL_Y0], [PL, 0, PL, GOAL_Y0], [W, GOAL_Y0, W - PL, GOAL_Y0], [W - PL, 0, W - PL, GOAL_Y0]];
+let NET_TOP = NET_GAP; // y of the top of the net's standing part (H = there is no standing net). Normally NET_GAP; the stage augments change the net's shape (see buildNet)
+function setNetGap(g) { NET_GAP = g; buildNet(); } // the campaign sets the net's height per stage (a smaller gap = a taller net; H = no net at all)
+const LEDGE_T = 3, LEDGES = [[0, GOAL_Y0, PL, GOAL_Y0], [PL, 0, PL, GOAL_Y0], [W, GOAL_Y0, W - PL, GOAL_Y0], [W - PL, 0, W - PL, GOAL_Y0]]; // (rebuilt in place by setStageTerrain at the bottom of this file)
 // ---- Out-of-bounds tunnels. Past each goal opening the ball enters a tunnel (the jut's underside carries on as its ceiling). The floor starts at the goal lip
 // and slopes DOWN toward the threshold line, so any ball that falls out there is guided to it. The ball scores only when it crosses the threshold, OUT_D (5 player
 // lengths) outside the goal. The HATCHET is a bounce pad on that slope, just outside the goal, facing up and out toward the threshold. ----
@@ -31,7 +36,7 @@ const HATCHET_MAX = 1800;      // the fastest a hatchet can send the ball (u/s);
 const HATCHET_FLY_KX = 0.50, HATCHET_FLY_KY = 0.12, HATCHET_FLY_MAX = 450;
 const HATCHET_FLY_VX = 500, HATCHET_FLY_VY = 100;
 const PAD_TETHER_K = 0, PAD_TETHER_MAX = 160, PAD_TETHER_SLACK = 10;
-const PIT = 140; // depth of the pit under the arena (the ball is removed if it falls well below it). The 45-degree hatchet drops ~146 u over the tunnel, so the pit has to be deep enough to show it down to the threshold line; canvas height = HUD + H + PIT
+const PIT = 140 + TRENCH_DEPTH; // depth of the pit under the arena (the ball is removed if it falls well below it). The 45-degree hatchet drops ~146 u over the tunnel, so the pit has to be deep enough to show it down to the threshold line; canvas height = HUD + H + PIT
 const FK = OUT_DROP / OUT_D; // gentle base slope of the tunnel floor
 // Tunnel floor d units outside the goal: a short gentle lip, then the hatchet's 45-degree section all the way to the threshold. It only ever descends outward,
 // so nothing can get stuck in a pocket.
@@ -44,7 +49,12 @@ for (const side of [0, 1]) {
     const A = padA(side), B = padB(side);
     if (PAD_D0 > 0 || PAD_DROP > 0) OUTSEGS.push([outX(side, 0), GOAL_Y1, A.x, A.y]);
     PADS.push([A.x, A.y, B.x, B.y]);
-    OUTCEIL.push([outX(side, 0), GOAL_Y0, outX(side, OUT_D), GOAL_Y0]);
+}
+function buildOut() { // the tunnels' ceilings (the jut's underside carries on over each tunnel). Wallless has no jut, so no ceiling either
+    OUTCEIL.length = 0;
+    if (!STG.wallless)
+        for (const side of [0, 1])
+            OUTCEIL.push([outX(side, 0), GOAL_Y0, outX(side, OUT_D), GOAL_Y0]);
 }
 // ---- Solid polygons. The scoops (the wedge under each ramp, down to the floor and the goal wall) and the ground under each hatchet are filled shapes, not just their top edge, so a ball
 // whose centre ends up INSIDE one (it tunnelled through at speed, or slipped round the lip from the tunnel) is lifted back out onto the surface instead of being stuck behind it.
@@ -57,15 +67,18 @@ function addSolid(poly, edge) {
     if (ny > 0) { nx = -nx; ny = -ny; } // the surface faces up
     SOLIDS.push({ poly, e: edge, nx, ny });
 }
-for (const side of [0, 1]) {
-    const A = padA(side), B = padB(side), r0 = SEGS[side];
-    addSolid([[r0[0], r0[1]], [r0[2], r0[3]], [r0[0], r0[3]]], r0); // the scoop: ramp top, ramp foot, and the corner where the goal wall meets the floor
-    addSolid([[A.x, A.y], [B.x, B.y], [B.x, B.y + PAD_SOLID_D], [A.x, A.y + PAD_SOLID_D]], [A.x, A.y, B.x, B.y]); // the ground under the hatchet
+function buildSolids() { // (again whenever the floor's depth changes: the scoops follow the ramps)
+    SOLIDS.length = 0;
+    for (const side of [0, 1]) {
+        const A = padA(side), B = padB(side), r0 = SEGS[side];
+        addSolid([[r0[0], r0[1]], [r0[2], r0[3]], [r0[0], r0[3]]], r0); // the scoop: ramp top, ramp foot, and the corner where the goal wall meets the floor
+        addSolid([[A.x, A.y], [B.x, B.y], [B.x, B.y + PAD_SOLID_D], [A.x, A.y + PAD_SOLID_D]], [A.x, A.y, B.x, B.y]); // the ground under the hatchet
+    }
 }
 // Seesaw floor ("swing saw"): the floor is pivoted at the net line. It is static almost all the time, but a hard landing on a side's far half (the half
 // by the goal) can pop the opposite far half up a little, kicking whatever is standing there. Nothing happens near the net.
 // One signed tilt carries every hit's momentum, so hits from the two sides cancel: a slam on the side that is popping pushes it back down.
-const SAW_HALF = NETX / 2; // half of a side's floor: only the half by the goal takes part
+let SAW_HALF = NETX / 2, SAW_RAMP = SAW_HALF / 2; // how much of a side's floor takes part (normally only the half by the goal), and how long the taper is from full pop down to nothing. Full Quake widens both
 const SAW_MIN = 500; // impact momentum (mass x speed into the floor, u/s) a hit needs to move the seesaw: only real slams (a weighted drop after a grapple jump), not jumps or dribbling
 const SAW_GAIN = 1.2, SAW_VMAX = 240; // tilt speed (u/s) = (momentum - SAW_MIN) * SAW_GAIN, capped; this is also the kick given to things resting on the rising end
 const SAW_K = 100, SAW_C = 20; // floor spring (critically damped): it pops up fast and settles back down without bouncing
@@ -77,7 +90,7 @@ const sawQ = side => Math.max(0, side === 1 ? saw.t : -saw.t); // pop height of 
 const sawQV = side => (sawQ(side) > 0 ? (side === 1 ? saw.v : -saw.v) : 0); // its speed (nothing moves on the end that rests on the ground)
 // How much of a side's pop applies at x: 0 on the half by the net, rising smoothly to full over the quarter by the goal.
 function sawW(x, side) {
-    const d = side === 0 ? x : W - x, t = Math.max(0, Math.min(1, (SAW_HALF - d) / (SAW_HALF / 2)));
+    const d = side === 0 ? x : W - x, t = Math.max(0, Math.min(1, (SAW_HALF - d) / SAW_RAMP));
     return t * t * (3 - 2 * t);
 }
 const sawY = x => -(sawQ(0) * sawW(x, 0) + sawQ(1) * sawW(x, 1)); // floor offset at x (negative = raised)
@@ -106,5 +119,79 @@ function sawReset() {
     quakeFx.t = 0;
 }
 
-
-
+// =====================================================================================================================================================================
+// STAGE AUGMENTS: building the arena. setStageTerrain(id) is the ONE place the geometry changes. It is a pure function of the id (plus NET_GAP, which the campaign sets), so a client that loads a
+// snapshot can rebuild exactly what the host has. Anything that is not geometry (ball size, ice, fog, ...) is just a switch in STG that the physics and the renderer read.
+// =====================================================================================================================================================================
+const NET_BOT = H - RISE + NOTCH; // where the net's visible part ends: the notch on top of the middle peak (below that it is inside the peak)
+function buildFloor() { // the flat floor, the two ramps and the middle peak all end at FLOOR_Y. The ramps' and the peak's TOPS stay put, so a deeper floor makes them steeper
+    SEGS[0][3] = FLOOR_Y;
+    SEGS[1][3] = FLOOR_Y;
+    PEAK[0][1] = FLOOR_Y;
+    PEAK[4][1] = FLOOR_Y;
+    for (let i = 0; i < PEAK.length - 1; i++)
+        SEGS[2 + i].splice(0, 4, ...PEAK[i], ...PEAK[i + 1]);
+}
+function buildNet() {
+    NETSEGS.length = 0;
+    NET_TOP = H;
+    const n = STG.net;
+    if (n === 'none' || (n === 'normal' && NET_GAP >= H))
+        return; // no net at all (the campaign's "gap = H" too: a zero-length segment would divide by zero in nearestOnSeg)
+    if (n === 'horizontal') { // a floor across the arena at half height, with a doorway in the middle (the same size as the classic net's gap) so the two halves can still reach each other
+        const g = NET_GAP_CLASSIC / 2;
+        NETSEGS.push([0, HORIZ_NET_Y, NETX - g, HORIZ_NET_Y], [NETX + g, HORIZ_NET_Y, W, HORIZ_NET_Y]);
+    } else if (n === 'full') {
+        NET_TOP = 0;
+        NETSEGS.push([NETX, 0, NETX, H]);
+    } else if (n === 'broken') {
+        NET_TOP = NET_GAP;
+        const mid = (NET_GAP + NET_BOT) / 2;
+        NETSEGS.push([NETX, NET_GAP, NETX, mid - BROKEN_HOLE / 2], [NETX, mid + BROKEN_HOLE / 2, NETX, H]);
+    } else {
+        NET_TOP = NET_GAP;
+        NETSEGS.push([NETX, NET_GAP, NETX, H]);
+    }
+}
+// Is there net at this height across the net line for a circle of radius r? (Only the vertical net counts: the net guard in player-collide.js and the Hopper ask.)
+function netGuardHit(y, r) {
+    for (const s of NETSEGS)
+        if (s[0] === s[2] && y + r > s[1] + 0.5 && y - r < s[3])
+            return true;
+    return false;
+}
+function buildLedges() { // the goal juts (the walls above the goals), the Midline Island, and the seals over the goals in Enclosed. Every wall piece is tagged .wall so Bouncy can find it
+    LEDGES.length = 0;
+    const wall = sg => { sg.wall = true; LEDGES.push(sg); };
+    if (!STG.wallless)
+        wall([0, GOAL_Y0, PL, GOAL_Y0]), wall([PL, 0, PL, GOAL_Y0]), wall([W, GOAL_Y0, W - PL, GOAL_Y0]), wall([W - PL, 0, W - PL, GOAL_Y0]);
+    if (STG.enclosed) // the goal mouths are walled shut: the death ball cannot get out, so nothing can score until the stage moves on
+        wall([0, GOAL_Y0, 0, GOAL_Y1]), wall([W, GOAL_Y0, W, GOAL_Y1]);
+    if (STG.island)
+        for (const cx0 of [NETX / 2, NETX + NETX / 2]) { // one in the centre of each half. The slab is the outline of a rectangle, each edge a LEDGE_T-thick segment, so it is ISLAND_LEN x ISLAND_H in all
+            const hx = ISLAND_LEN / 2 - LEDGE_T, hy = ISLAND_H / 2 - LEDGE_T;
+            { const top = [cx0 - hx, ISLAND_Y - hy, cx0 + hx, ISLAND_Y - hy]; top.top = true; LEDGES.push(top); }
+            LEDGES.push([cx0 - hx, ISLAND_Y + hy, cx0 + hx, ISLAND_Y + hy], [cx0 - hx, ISLAND_Y - hy, cx0 - hx, ISLAND_Y + hy], [cx0 + hx, ISLAND_Y - hy, cx0 + hx, ISLAND_Y + hy]);
+        }
+}
+// Build the stage `id` (an entry of STAGE_CYCLE). Returns nothing; reads and writes only the terrain globals.
+function setStageTerrain(id) {
+    Object.assign(STG, { id, bouncy: id === 'bouncy', ice: id === 'ice', ballScale: id === 'large' ? LARGE_BALL : id === 'small' ? SMALL_BALL : 1, ballDense: id === 'large' ? LARGE_BALL_DENSE : id === 'small' ? SMALL_BALL_DENSE : 1, safe: id === 'safe', second: id === 'second', fog: id === 'foggy',
+        island: id === 'island', wallless: id === 'wallless', enclosed: id === 'enclosed', net: id === 'broken' ? 'broken' : id === 'full' ? 'full' : id === 'nonet' ? 'none' : id === 'horizontal' ? 'horizontal' : 'normal' });
+    FLOOR_Y = id === 'trench' ? H + TRENCH_DEPTH : H;
+    if (id === 'quake') { // the whole flat floor takes part, right up to the foot of the middle peak (the peak itself never moves)
+        SAW_HALF = NETX - PK - RUN;
+        SAW_RAMP = QUAKE_FULL_EDGE;
+    } else {
+        SAW_HALF = NETX / 2;
+        SAW_RAMP = SAW_HALF / 2;
+    }
+    buildFloor();
+    buildSolids();
+    buildLedges();
+    buildOut();
+    buildNet();
+    if (typeof buildMineSegs === 'function')
+        buildMineSegs(); // mines.js keeps its own copy of the surfaces
+}
+setStageTerrain('normal');

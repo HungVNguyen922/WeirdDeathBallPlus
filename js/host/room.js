@@ -20,6 +20,7 @@
 //                      {t:'two', v}                        host only: two specials per player on or off (restarts the match)
 //                      {t:'fixed', v}                      host only: specials only on pick screens (true) or free swapping (false); restarts the match
 //                      {t:'cont', v}                       host only: continuous play (a point does not end the round); restarts the match
+//                      {t:'stage', v}                      host only: stage changes (the arena cycles through the stage augments); restarts the match
 //                      {t:'swap', v}                       host only: switch sides every 5 points (true) or never (false); restarts the match
 //                      {t:'ranked', v}                     host only: rate this match (needs accounts and everyone signed in); restarts the match
 //                      {t:'lobby2v2', v}                   host only: 2v2 lobby on (newcomers fill Blue, Red, Blue 2, Red 2 and the match waits for all four seats) or off
@@ -133,6 +134,7 @@ function __setKeys(i, bits) {
             this.twoSpecials = false; // the host's "two specials per player" option
             this.swapSides = true; // the host's "switch sides every 5 points" option
             this.continuous = false; // the host's "continuous play" option: points do not end the round
+            this.stageChanges = false; // the host's "stage changes" option: the arena cycles through the stage augments
             this.ranked = false; // the host's "Ranked" option: only a ranked match changes ratings. Needs everyone seated signed in (see rankedOk)
             this.lobby2v2 = false; // 2v2 lobby: newcomers fill all four seats automatically and the match waits until every seat is taken
             this.flex = false; // Flex: the host puts any 1 to 4 players on any teams; a team may be empty (then nothing is scored)
@@ -268,6 +270,7 @@ function __setKeys(i, bits) {
             sim.run(`twoSpecials = ${this.twoSpecials}`);
             sim.run(`swapOn = ${this.swapSides}`);
             sim.run(`continuousOn = ${this.continuous}`);
+            sim.run(`stageOn = ${this.stageChanges}`);
             sim.run(`setRoster([${ids.join(',')}], [${teams.join(',')}])`); // exactly these players; also restarts the match (and opens the first pick screen when they are on)
             sim.ctx.__ev.length = 0;
             this.tick = 0;
@@ -330,6 +333,12 @@ function __setKeys(i, bits) {
         setContinuous(v) { // the "continuous play" option: restarts the match
             this.continuous = !!v;
             this.sim.run(`continuousOn = ${this.continuous}`);
+            if (this.running)
+                this.start();
+        }
+        setStageChanges(v) { // the "stage changes" option: restarts the match
+            this.stageChanges = !!v;
+            this.sim.run(`stageOn = ${this.stageChanges}`);
             if (this.running)
                 this.start();
         }
@@ -563,6 +572,8 @@ function __setKeys(i, bits) {
                     room.setSwap(m.v);
                 else if (m.t === 'cont' && room && room.host === conn)
                     room.setContinuous(m.v);
+                else if (m.t === 'stage' && room && room.host === conn)
+                    room.setStageChanges(m.v);
                 else if (m.t === 'ranked' && room && room.host === conn)
                     room.setRanked(conn, m.v);
                 else if (m.t === 'lobby2v2' && room && room.host === conn)
@@ -609,3 +620,5 @@ if (typeof module !== 'undefined' && module.exports)
     module.exports = { createRoomKit };
 else
     self.createRoomKit = createRoomKit;
+
+

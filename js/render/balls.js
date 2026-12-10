@@ -42,33 +42,43 @@ function drawPull(b) { // marionette: a ring and streaks in the caster's color b
     }
     cx.restore();
 }
-function drawZap(b) { // AERIAL COUNTER BOOST release: a flash of golden lightning on the ball. A white-gold flash at first, then jagged bolts crackling out of it (re-rolled ~25 times a second so they flicker), shortening and fading
+function drawZap(b) { // AERIAL COUNTER BOOST release: the golden triangles the player charged up with burst out of the ball in an explosion. A white-gold flash and a shock ring at first, then the triangles
+    // (the same shape, colours and glow as the ones that orbit the player while charging, only more of them, bigger and faster) fly out in every direction, tumbling, slowing as they go and fading.
+    // Nothing is stored: every triangle is a pure function of how far through the effect we are (u) and its own number.
     const f = b.zapFx || 0;
     if (f <= 0.01)
         return;
-    const u = 1 - f, seed = Math.floor(u * 11), rnd = (i, k) => { const t = Math.sin((i + 1) * 127.1 + k * 311.7 + seed * 74.7) * 43758.5453; return t - Math.floor(t); };
+    const u = 1 - f, hash = (i, k) => { const t = Math.sin((i + 1) * 127.1 + k * 311.7) * 43758.5453; return t - Math.floor(t); }, sp = Math.atan2(b.vy, b.vx);
     cx.save();
-    cx.globalCompositeOperation = 'lighter'; cx.lineJoin = 'round'; cx.lineCap = 'round';
-    const fl = Math.max(0, 1 - u * 3.2); // the flash, over the first third
+    cx.globalCompositeOperation = 'lighter';
+    const fl = Math.max(0, 1 - u * 3.5); // the flash, over the first third
     if (fl > 0) {
-        const g = cx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 3.2);
+        const g = cx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 3.6);
         g.addColorStop(0, 'rgba(255,250,220,' + 0.95 * fl + ')'); g.addColorStop(0.45, 'rgba(255,200,60,' + 0.55 * fl + ')'); g.addColorStop(1, 'rgba(255,150,20,0)');
-        cx.fillStyle = g; cx.beginPath(); cx.arc(b.x, b.y, b.r * 3.2, 0, 7); cx.fill();
+        cx.fillStyle = g; cx.beginPath(); cx.arc(b.x, b.y, b.r * 3.6, 0, 7); cx.fill();
     }
-    cx.shadowColor = '#ff9b1a'; cx.shadowBlur = 12;
-    const bolts = 7, sp = Math.atan2(b.vy, b.vx);
-    for (let i = 0; i < bolts; i++) {
-        const main = i === 0, a = main ? sp + Math.PI : sp + Math.PI + (rnd(i, 1) - 0.5) * 5, len = b.r * (main ? 6.5 : 2.6 + 3 * rnd(i, 2)) * (1 - 0.45 * u), segs = 5;
-        let x = b.x + Math.cos(a) * b.r * 0.4, y = b.y + Math.sin(a) * b.r * 0.4;
-        const path = [[x, y]];
-        for (let j = 1; j <= segs; j++) { // out along the bolt, kicked sideways at every joint
-            const d = b.r * 0.4 + len * j / segs, off = (rnd(i, 10 + j) - 0.5) * b.r * 1.5 * (1 - 0.3 * j / segs);
-            path.push([b.x + Math.cos(a) * d - Math.sin(a) * off, b.y + Math.sin(a) * d + Math.cos(a) * off]);
-        }
-        for (const [w, col, al] of [[5, '#ff9b2e', 0.45], [2.4, '#ffe45a', 0.9], [1, '#ffffff', 1]]) { // wide amber glow, yellow body, white core
-            cx.strokeStyle = col; cx.lineWidth = w * (main ? 1.3 : 0.9); cx.globalAlpha = al * Math.min(1, f * 1.6);
-            cx.beginPath(); path.forEach(([px, py], j) => (j ? cx.lineTo(px, py) : cx.moveTo(px, py))); cx.stroke();
-        }
+    const ease = 1 - Math.pow(1 - u, 2.4); // fast out of the blast, slowing down
+    cx.strokeStyle = '#ffd24a'; cx.lineWidth = 3 * (1 - u) + 0.5; cx.globalAlpha = Math.min(1, f * 2) * 0.8; // the shock ring
+    cx.beginPath(); cx.arc(b.x, b.y, b.r + ease * b.r * 5.5, 0, 7); cx.stroke();
+    cx.shadowColor = '#ff8a1a'; cx.shadowBlur = 8;
+    const tri = (x, y, ang, sz) => { // a triangle pointing along ang (the same one the charge-up draws)
+        cx.beginPath();
+        cx.moveTo(x + Math.cos(ang) * sz, y + Math.sin(ang) * sz);
+        cx.lineTo(x + Math.cos(ang + 2.4) * sz * 0.75, y + Math.sin(ang + 2.4) * sz * 0.75);
+        cx.lineTo(x + Math.cos(ang - 2.4) * sz * 0.75, y + Math.sin(ang - 2.4) * sz * 0.75);
+        cx.closePath(); cx.fill();
+    };
+    const N = 40, k = b.r / BALL_R; // (scaled with the ball: Large / Small Ball)
+    for (let i = 0; i < N; i++) {
+        const a = i * 2.39996 + 0.9 * (hash(i, 1) - 0.5), // spread evenly round the ball (the golden angle), jittered
+            back = i % 4 === 0 ? 1 : 0, // a few more of them trail behind the ball's flight, where it has just come from
+            ang = back ? sp + Math.PI + (hash(i, 2) - 0.5) * 1.6 : a,
+            reach = (back ? 50 + 50 * hash(i, 3) : 26 + 62 * hash(i, 4)) * k, // how far out this one flies
+            d = b.r * 0.5 + ease * reach,
+            tumble = ang + u * (3 + 6 * hash(i, 5)) * (hash(i, 6) < 0.5 ? -1 : 1);
+        cx.globalAlpha = Math.min(1, f * 1.8) * (0.55 + 0.45 * hash(i, 7));
+        cx.fillStyle = i % 3 ? (i % 2 ? '#ffb21f' : '#ff9b2e') : '#ffe45a';
+        tri(b.x + Math.cos(ang) * d, b.y + Math.sin(ang) * d, tumble, (4.5 + 5 * hash(i, 8)) * k * (1 - 0.45 * u));
     }
     cx.restore();
 }
@@ -122,3 +132,5 @@ function drawMessage() { // round / match banner
         cx.fillText(msg, W / 2, H / 2 - 40);
     }
 }
+
+

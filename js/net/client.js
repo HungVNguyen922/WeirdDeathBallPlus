@@ -243,6 +243,10 @@ const net = {
         if (this.ws && this.ws.readyState === 1)
             this.ws.send(JSON.stringify({ t: 'cont', v: !!v }));
     },
+    setStageChanges(v) { // host only (the server checks): the arena cycles through the stage augments
+        if (this.ws && this.ws.readyState === 1)
+            this.ws.send(JSON.stringify({ t: 'stage', v: !!v }));
+    },
     setLobby2v2(v) { // host only (the server checks): make the room a 2v2 lobby, or turn that off
         if (this.ws && this.ws.readyState === 1)
             this.ws.send(JSON.stringify({ t: 'lobby2v2', v: !!v }));
@@ -414,5 +418,7 @@ if (onlineBtn)
     if (room && /^[A-Za-z0-9_-]{1,24}$/.test(room))
         net.join(room);
 }
+
+
 
 

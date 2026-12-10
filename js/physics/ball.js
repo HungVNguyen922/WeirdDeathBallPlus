@@ -23,12 +23,17 @@ function liftBallCap(b, speed) {
 // did not make itself (a portal pass is excluded, it resets the record) is an outside hit. The loop is then over; for PORTAL_KEEP_T s afterwards the same floor applies, so a hit that
 // lands over a few ticks is covered too. After that the ball is plain physics again (gravity, drag, terrain all slow it as they always did).
 class Ball {
+    // How heavy this ball is on the Large / Small Ball stages: the normal numbers x density x size squared (Normal: 1, so nothing changes). m = collision mass, tm = mass as the rope sees it, ti = spin inertia.
+    get massK() { const k = this.r / BALL_R; return (STG.ballDense || 1) * k * k; }
+    get m() { return BALL_M * this.massK; }
+    get tm() { return BALL_TM * this.massK; }
+    get ti() { return BALL_I * this.massK * (this.r / BALL_R) * (this.r / BALL_R); }
     constructor() {
         this.x = NETX;
         this.y = H - RISE - 13;
         this.vx = 0;
         this.vy = 0;
-        this.r = BALL_R;
+        this.r = BALL_R * STG.ballScale; // Large / Small Ball stages scale it
         this.th = 0;
         this.w = 0;
         this.boost = 0;
@@ -36,6 +41,7 @@ class Ball {
         this.capT = 0;
         this.relId = -1; // the player who last let go of this ball's rope, and s since (the Aerial Counter Boost reads these)
         this.relT = 99;
+        this.wallHit = 0; // which goal walls (1 = left, 2 = right) the ball has struck since an opponent last let go of it: the Aerial Counter Boost stays open until it hits yours
         this.zapFx = 0; // display only: the lightning flash after an Aerial Counter Boost release (1 -> 0)
         this.wBoost = 0; // 1 right after a Pong cast, easing to 0: how much of the raised spin cap is still on
         this.loopN = 0;  // portal passes in the current loop (0 = not looping)
@@ -47,7 +53,7 @@ class Ball {
         this.lvy = 0;
         this.lvOk = false;
     }
-    reset() { this.x = NETX; this.y = H - RISE - 13; this.vx = 0; this.vy = 0; this.th = 0; this.w = 0; this.boost = 0; this.capTo = BALL_VMAX; this.capT = 0; this.relId = -1; this.relT = 99; this.zapFx = 0; this.wBoost = 0; this.loopN = 0; this.loopT = 0; this.loopTop = false; this.keepS = 0; this.keepT = 0; this.lvOk = false; this.lastGrab = -1; } // rests in the notch of the middle peak
+    reset() { this.x = NETX; this.y = H - RISE - 13 - (this.r - BALL_R); this.vx = 0; this.vy = 0; this.th = 0; this.w = 0; this.boost = 0; this.capTo = BALL_VMAX; this.capT = 0; this.relId = -1; this.relT = 99; this.wallHit = 0; this.zapFx = 0; this.wBoost = 0; this.loopN = 0; this.loopT = 0; this.loopTop = false; this.keepS = 0; this.keepT = 0; this.lvOk = false; this.lastGrab = -1; } // rests in the notch of the middle peak
     // Returns the team that scored if the ball entered a goal. No bounce; the net does not affect the ball.
     step() {
         if (this.loopN > 0 && (this.loopT += DT) > PORTAL_LOOP_GAP) { // no portal pass for a while: the loop is over
@@ -97,8 +103,12 @@ class Ball {
         // this is the ceiling check
         if (this.y - this.r < 0) {
             this.y = this.r;
-            if (this.vy < 0)
-                this.vy = 0;
+            if (this.vy < 0) {
+                if (STG.bouncy) // Bouncy stage: the ceiling is a hatchet too
+                    wallBounce(this, 0, 1, this.vy);
+                else
+                    this.vy = 0;
+            }
         }
         for (const q of pegs)
             if (pegBounce(this, q)) { // glancing hits also give the ball some spin
@@ -110,10 +120,10 @@ class Ball {
         this.vy -= vo;
         this.hit = 0;
         // this checks for the flat floor
-        if (this.x > 0 && this.x < W && this.y + this.r > H) {
+        if (this.x > 0 && this.x < W && this.y + this.r > FLOOR_Y) {
             this.hit = Math.max(0, this.vy + vo);
-            this.y = H - this.r;
-            this.vx *= 1 - BALL_ROLL_DRAG * DT;
+            this.y = FLOOR_Y - this.r;
+            this.vx *= 1 - BALL_ROLL_DRAG * (STG.ice ? ICE_BALL_ROLL : 1) * DT;
             if (this.vy > 0)
                 this.vy = 0;
             roll(this, 0, -1);
@@ -126,7 +136,7 @@ class Ball {
         padBounce(this);
         this.y += o;
         this.vy += vo;
-        sawHit(this.x, BALL_M * this.hit);
+        sawHit(this.x, this.m * this.hit);
         collideTerrain(this, 0, 0, LEDGES, LEDGE_T);
         collideTerrain(this, 0, 0, OUTSEGS, 0); // the goal lip's face: closes the scoop's wall, so a ball coming back out of the tunnel cannot slip in under the ramp
         collideTerrain(this, 0, 0, OUTCEIL, LEDGE_T);
@@ -142,7 +152,7 @@ class Ball {
             this.lvy = this.vy;
             this.lvOk = true;
         }
-        if (this.decoy) { // the veils: a decoy can never enter a goal, so it can never score (the death ball is the only thing that does)
+        if (this.decoy && !this.second) { // the veils: a decoy can never enter a goal, so it can never score (the death ball is the only thing that does; so is the Second Ball stage's extra ball)
             if (this.x < this.r) {
                 this.x = this.r;
                 if (this.vx < 0) this.vx *= -DECOY_VEIL_E;
@@ -163,3 +173,5 @@ class Ball {
         return null;
     }
 }
+
+

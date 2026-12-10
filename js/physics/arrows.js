@@ -34,7 +34,7 @@ function arrowAimStep(c, k) {
 function arrowHitsTerrain(a) {
     if (a.y - ARROW_R < 0)
         return true; // ceiling
-    if (a.x > 0 && a.x < W && a.y + ARROW_R > H)
+    if (a.x > 0 && a.x < W && a.y + ARROW_R > FLOOR_Y)
         return true; // floor
     for (const [list, t] of ARROW_SOLIDS)
         for (const sg of list) {
@@ -50,6 +50,7 @@ function arrowStrike(a) {
     for (const p of players)
         if (p.alive && !(p.invT > 0) && !smogged(p) && p.team !== a.team && Math.hypot(p.x - a.x, p.y - a.y) < p.r + ARROW_R) {
             if (ARROW_KILLS) {
+                stageFastKill(Math.hypot(a.vx, a.vy));
                 p.alive = false;
                 p.rope = null;
                 p.onBall = false;
@@ -211,3 +212,4 @@ function fireArrow(p, c) {
         spawnProjectile('arrow', p, p.x + ux * d, p.y + uy * d, ux * v, uy * v, { ang, stuck: false, immune: 0, ghost: 0 });
     }
 }
+

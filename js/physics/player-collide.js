@@ -15,13 +15,13 @@ mixin(Player, {
         this.vy -= vo;
         this.hit = 0;
         const tg = collideTerrain(this, 0, vo);
-        if (this.y + this.r > H) {
+        if (this.y + this.r > FLOOR_Y) {
             this.hit = Math.max(this.hit, this.vy + vo);
-            this.y = H - this.r;
+            this.y = FLOOR_Y - this.r;
             if (this.vy > 0)
                 this.vy = 0;
         }
-        const gf = tg || this.y + this.r >= H - 1.5;
+        const gf = tg || this.y + this.r >= FLOOR_Y - 1.5;
         this.y += o;
         this.vy += gf && this.xericT > 0 ? vo * XERIC_QUAKE : vo; // Xeric: standing weighted on the floor soaks up most of the pop's kick
         sawHit(this.x, this.hit);
@@ -42,25 +42,38 @@ mixin(Player, {
         }
         if (this.y - this.r < 0) {
             this.y = this.r;
-            if (this.vy < 0)
-                this.vy *= -0.05;
+            if (this.vy < 0) {
+                if (STG.bouncy) // Bouncy stage: the ceiling is a hatchet too
+                    wallBounce(this, 0, 1, this.vy);
+                else
+                    this.vy *= -0.05;
+            }
         } // demo: ceiling hits barely rebound
         const lo = this.r; // players may now cross the net through its gap, so only the outer walls limit them
         const hi = W - this.r;
+        const wallE = STG.bouncy; // Bouncy stage: the side walls throw you back like a hatchet
         if (this.x < lo) {
             this.x = lo;
-            if (this.vx < 0)
-                this.vx *= -0.2;
+            if (this.vx < 0) {
+                if (wallE)
+                    wallBounce(this, 1, 0, this.vx);
+                else
+                    this.vx *= -0.2;
+            }
         }
         if (this.x > hi) {
             this.x = hi;
-            if (this.vx > 0)
-                this.vx *= -0.2;
+            if (this.vx > 0) {
+                if (wallE)
+                    wallBounce(this, -1, 0, -this.vx);
+                else
+                    this.vx *= -0.2;
+            }
         }
         // Net guard: the net is a thin wall, so a very fast player could jump clean through it in one step. If we ended up on the other side of the net
-        // while below its gap, put us back against the face we came from. (Crossing through the gap is fine: we are above NET_GAP then.)
+        // while below its gap, put us back against the face we came from. (Crossing through the gap is fine: we are above the net's top then, or level with a hole in it.)
         const side = this.x < NETX ? 0 : 1;
-        if (this.netSide !== undefined && side !== this.netSide && this.y + this.r > NET_GAP + 0.5) {
+        if (this.netSide !== undefined && side !== this.netSide && netGuardHit(this.y, this.r)) {
             this.x = NETX + (this.netSide ? this.r : -this.r);
             if (this.vx * (this.netSide ? 1 : -1) < 0)
                 this.vx *= -0.2;
@@ -68,6 +81,8 @@ mixin(Player, {
             this.netSide = side;
     },
 });
+
+
 
 
 

@@ -12,6 +12,7 @@
 //    9  COLLISIONS             player vs ball, player vs player, impact sparks
 //   10  SPECIAL ABILITIES      shared rules, then Dash, Plinko, Marionette, Decoy, Arrow, Bat, Barbwire, Warp, Awakened, Explode (+ Hopper, Boomerang, Portal, Swap, Smoke Screen below)
 //   11  MATCH                  which team is on which side
+//   12  STAGE AUGMENTS         the stage-change gimmick: the cycle, what triggers it, and the numbers behind each augment
 // Units: u = one world unit. PL = 32 u = one player length (a player's diameter). s = seconds. The sim runs 120 ticks per second.
 // Order matters a little: a constant can only use constants defined ABOVE it (PL, H, G ... are all in section 1-2).
 
@@ -25,7 +26,7 @@ const W = 30 * PL, H = 20 * PL, NETX = W / 2; // arena width and height (u); NET
 const RUN = 2 * PL;                   // how long each slope is (horizontal). Longer = gentler ramps
 const RISE = 3/4 * PL;               // how tall each slope is. Taller = steeper ramps
 const PK = 5;                         // half the gap between the two middle peaks, either side of the net (u)
-const NOTCH = 1;                      // how far the floor dips between the two middle peaks (u)
+const NOTCH = 0;                      // how far the floor dips between the two middle peaks (u). 0 = a flat top: a ball dropped on it sits there (with a dip, it was always shoved off to one side)
 
 // Goals: an opening in each side wall.
 const GOAL_Y1 = H - RISE;             // bottom of the goal opening: just above the goal ramps
@@ -556,5 +557,35 @@ const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: 
 let sidesSwapped = false;             // true while the teams have traded sides (changes during a match; not a tuning number)
 const sideSwap = n => (sidesSwapped ? 1 - n : n);
 
-
-
+// =====================================================================================================================================================================
+// 12  STAGE AUGMENTS  (the "Stage changes" menu toggle; the logic is game/stage.js, the geometry is physics/terrain.js setStageTerrain())
+// The stage steps through STAGE_CYCLE as a closed loop, one step per trigger, starting at the first Normal. Reorder / add / remove entries to change the loop; every id must have an entry
+// in STAGE_NAMES (game/stage.js). A stage change never happens in the campaign, and the toggle restarts the match like Continuous play does.
+// =====================================================================================================================================================================
+// The loop, left to right and top to bottom in the table:  Bouncy, Enclosed, Normal, Large Ball, Broken Net / Ice, Wallless, Normal, Second Ball, Full Net / Foggy, Midline Island, Normal,
+// Small Ball, No Net / Full Quake, Trench, Normal, Safe Ball, Horizontal Net.
+const STAGE_CYCLE = ['bouncy', 'enclosed', 'normal', 'large', 'broken', 'ice', 'wallless', 'normal', 'second', 'full', 'foggy', 'island', 'normal', 'small', 'nonet', 'quake', 'trench', 'normal', 'safe', 'horizontal'];
+const STAGE_START = 2;                // where a match starts in the loop: the first Normal
+// --- Triggers: anything that fires stageAdvance() (game/stage.js). To add one, call stageAdvance('why') from where it happens. ---
+const STAGE_COOLDOWN = 4;             // s after a change in which nothing can change the stage again (one big crash must not skip three stages)
+const STAGE_HIT_V = 500;              // hard collision: how fast (u/s, closing speed) two OPPOSING players must hit each other
+const STAGE_COUNTER_N = 3;            // aerial counter boosts in a row that change the stage
+const STAGE_COUNTER_GAP = 8;          // s a counter streak waits for the next counter before it is forgotten
+const STAGE_FAST_V = 1000;           // fast shot: a player killed by the death ball (or an arrow) moving at least this fast (u/s) changes the stage. Normal play tops out at BALL_VMAX 1200, so this takes a charged bat, boomerang or arrow hit, a hatchet or a counter boost
+const STAGE_JOUST_T = 2.5;            // s an opposing pair must both be tethered to the same ball (a joust) to change the stage. One change per joust: it has to break before it can count again
+const STAGE_BANNER_T = 1.6;           // s the stage name banner is shown after a change (display only, but kept in the saved state)
+// --- Augments ---
+const BOUNCY_MAX = 1200;              // Bouncy: fastest a wall / ceiling can throw something back (u/s). The bounce itself is the hatchet's gain (PAD_E in terrain.js)
+const ICE_BRAKE = 0.06;               // Ice: ground friction (GROUND_BRAKE is 2). Lower = slides further
+const ICE_ACC = 1.4;                  // Ice: run acceleration on a platform as a multiple of normal (above 1 = you build up speed faster; the lack of grip is in ICE_BRAKE, which keeps what you build)
+const ICE_RUN_V = 2.2;               // Ice: the top run speed you can build up on a platform, as a multiple of the normal 330 u/s (keep running and you keep gaining)
+const ICE_BALL_ROLL = 0.2;            // Ice: share of the ball's normal rolling drag (BALL_ROLL_DRAG)
+const LARGE_BALL = 2, SMALL_BALL = 0.75; // ball radius multipliers
+const LARGE_BALL_DENSE = 0.5, SMALL_BALL_DENSE = 2; // Large / Small Ball: density against the normal ball (1). Mass = BALL_M x density x (size)^2, so the big ball is far heavier than the small one: players, the rope, boomerangs and decoys shove it around much less, and it spins up much slower
+const BROKEN_HOLE = 4 * PL;           // Broken Net: height of the hole in the middle of the net
+const HORIZ_NET_Y = H / 2;            // Horizontal Net: height of the net
+const TRENCH_DEPTH = PL;              // Trench: how much deeper the flat floor is. The ramps and the middle peak keep their tops, so they get this much steeper
+const ISLAND_Y = GOAL_Y0 - PL;       // Midline Island: height of its centre, a bit above the top of the goal opening
+const ISLAND_LEN = 3 * PL, ISLAND_H = PL / 2; // its size: 3 PL long, half a PL tall
+const QUAKE_FULL_EDGE = 60;           // Full Quake: how short the taper is where the popping floor meets the middle peak (u). The whole flat floor pops
+const FOG_R = 7 * PL;                 // Foggy: how far (u) you can see from your own players. The death ball and everything else past that is hidden from your screen

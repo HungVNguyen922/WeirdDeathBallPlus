@@ -3,27 +3,30 @@ function drawOutside() { // tunnels, threshold lines and hatchets, mirrored on b
     const tm = performance.now();
     cx.lineWidth = 3;
     cx.fillStyle = TERRAIN;
-    cx.fillRect(0, H, W, PIT); // base under the arena floor
+    cx.fillRect(0, FLOOR_Y, W, PIT + H - FLOOR_Y); // base under the arena floor
+    const gy0 = STG.wallless ? 0 : GOAL_Y0; // top of the goal mouth: the ceiling normally, the ceiling still in Wallless (the wall above the goal is gone, so the goal reaches all the way up)
     for (const side of [0, 1]) {
         const s = side === 0 ? -1 : 1, base = side === 0 ? 0 : W, X = d => base + s * d, lift = sawY(base);
         col = teamColor(sideSwap(side)), far = slopeY(OUT_D) + lift, fp = [0, PAD_D0, OUT_D].map(d => [X(d), slopeY(d) + lift]);
-        cx.fillStyle = TERRAIN; // solid mass over the tunnel...
-        cx.fillRect(side === 0 ? -OX : W, 0, OX, GOAL_Y0);
+        cx.fillStyle = TERRAIN; // solid mass over the tunnel... (none in Wallless)
+        if (!STG.wallless)
+            cx.fillRect(side === 0 ? -OX : W, 0, OX, GOAL_Y0);
         cx.beginPath(); // ...and under its sloped floor (it carries on past the threshold)
         fp.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y))); cx.lineTo(X(OX), far); cx.lineTo(X(OX), H + PIT); cx.lineTo(X(0), H + PIT);
         cx.closePath(); cx.fill();
         cx.fillStyle = '#07090c'; // void past the threshold
-        cx.fillRect(Math.min(X(OUT_D), X(OX)), GOAL_Y0, OX - OUT_D, far - GOAL_Y0);
+        cx.fillRect(Math.min(X(OUT_D), X(OX)), gy0, OX - OUT_D, far - gy0);
         const tg = cx.createLinearGradient(X(0), 0, X(OUT_D), 0); // tunnel glows in the defending team's color, stronger toward the line
         tg.addColorStop(0, col + '10'); tg.addColorStop(1, col + '38');
         cx.fillStyle = tg;
         cx.beginPath();
-        cx.moveTo(X(0), GOAL_Y0); cx.lineTo(X(OUT_D), GOAL_Y0);
+        cx.moveTo(X(0), gy0); cx.lineTo(X(OUT_D), gy0);
         for (let i = fp.length - 1; i >= 0; i--) cx.lineTo(fp[i][0], fp[i][1]);
         cx.closePath(); cx.fill();
         cx.strokeStyle = EDGE; cx.lineWidth = 3; // ceiling and floor outlines
         cx.beginPath();
-        line(base, GOAL_Y0, X(OX), GOAL_Y0);
+        if (!STG.wallless)
+            line(base, GOAL_Y0, X(OX), GOAL_Y0);
         fp.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y))); cx.lineTo(X(OX), far);
         cx.stroke();
         // threshold line
@@ -31,7 +34,7 @@ function drawOutside() { // tunnels, threshold lines and hatchets, mirrored on b
         cx.save();
         cx.strokeStyle = col; cx.lineWidth = 4 + 6 * lf; cx.shadowColor = col; cx.shadowBlur = 14 + 26 * lf;
         cx.setLineDash(lf > 0.05 ? [] : [14, 8]);
-        cx.beginPath(); line(X(OUT_D), GOAL_Y0, X(OUT_D), far); cx.stroke();
+        cx.beginPath(); line(X(OUT_D), gy0, X(OUT_D), far); cx.stroke();
         cx.restore();
         // hatchet: the floor's 45-degree section, with a glowing plate on it facing up and out
         const A = padA(side), B = padB(side), pf = padFlash[side];
@@ -62,17 +65,18 @@ function drawArena() { // background, terrain, goals, net line
     cx.fillStyle = '#0b0e12'; // out of bounds
     cx.fillRect(-OX, 0, CW, H + PIT);
     cx.fillStyle = '#14181d';
-    cx.fillRect(0, 0, W, H);
+    cx.fillRect(0, 0, W, FLOOR_Y); // (down to the floor, which is deeper than H in the Trench stage)
     cx.fillStyle = 'rgba(' + sideRgb(0) + ',' + TINT + ')'; // each side is lightly tinted in its team color
-    cx.fillRect(0, 0, NETX, H);
+    cx.fillRect(0, 0, NETX, FLOOR_Y);
     cx.fillStyle = 'rgba(' + sideRgb(1) + ',' + TINT + ')';
-    cx.fillRect(NETX, 0, NETX, H);
+    cx.fillRect(NETX, 0, NETX, FLOOR_Y);
     drawOutside();
-    cx.fillStyle = TERRAIN;
-    cx.strokeStyle = EDGE;
+    const fillC = STG.ice ? '#17324a' : TERRAIN, edgeC = STG.ice ? '#a8ecff' : EDGE; // Ice: the platforms turn glassy blue
+    cx.fillStyle = fillC;
+    cx.strokeStyle = edgeC;
     cx.lineWidth = 3;
     const sl = sawY(0), sr = sawY(W); // each ramp lifts as one block (its pop weight is 1 over the whole ramp)
-    for (const pts of [[[0, GOAL_Y1 + sl], [RUN, H + sl], [RUN, H], [0, H]], [[W, GOAL_Y1 + sr], [W - RUN, H + sr], [W - RUN, H], [W, H]], PEAK]) {
+    for (const pts of [[[0, GOAL_Y1 + sl], [RUN, FLOOR_Y + sl], [RUN, FLOOR_Y], [0, FLOOR_Y]], [[W, GOAL_Y1 + sr], [W - RUN, FLOOR_Y + sr], [W - RUN, FLOOR_Y], [W, FLOOR_Y]], PEAK]) {
         cx.beginPath();
         pts.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y)));
         cx.closePath();
@@ -88,47 +92,76 @@ function drawArena() { // background, terrain, goals, net line
     }
     cx.beginPath(); // the floor between the ramps follows the quake
     for (let x = RUN; x <= W - RUN; x += 8)
-        x === RUN ? cx.moveTo(x, H + sawY(x)) : cx.lineTo(x, H + sawY(x));
-    cx.lineTo(W - RUN, H);
-    cx.lineTo(RUN, H);
+        x === RUN ? cx.moveTo(x, FLOOR_Y + sawY(x)) : cx.lineTo(x, FLOOR_Y + sawY(x));
+    cx.lineTo(W - RUN, FLOOR_Y);
+    cx.lineTo(RUN, FLOOR_Y);
     cx.closePath();
     cx.fill();
     cx.beginPath();
     for (let x = RUN; x <= W - RUN; x += 8)
-        x === RUN ? cx.moveTo(x, H + sawY(x)) : cx.lineTo(x, H + sawY(x));
+        x === RUN ? cx.moveTo(x, FLOOR_Y + sawY(x)) : cx.lineTo(x, FLOOR_Y + sawY(x));
     cx.stroke();
-    cx.fillStyle = TERRAIN; // the juts over the goals
-    cx.fillRect(0, 0, PL, GOAL_Y0);
-    cx.fillRect(W - PL, 0, PL, GOAL_Y0);
+    cx.fillStyle = TERRAIN; // the juts over the goals (Wallless has none). They are walls, not platforms, so Ice leaves them alone
+    if (!STG.wallless) {
+        cx.fillRect(0, 0, PL, GOAL_Y0);
+        cx.fillRect(W - PL, 0, PL, GOAL_Y0);
+    }
     drawKeyHints();
-    cx.fillStyle = 'rgba(' + sideRgb(0) + ',.35)'
-    cx.fillRect(0, GOAL_Y0, 10, GOAL_Y1 - GOAL_Y0);
-    cx.fillStyle = 'rgba(' + sideRgb(1) + ',.35)'
-    cx.fillRect(W - 10, GOAL_Y0, 10, GOAL_Y1 - GOAL_Y0);
-    cx.strokeStyle = EDGE;
+    cx.fillStyle = STG.enclosed ? TERRAIN : 'rgba(' + sideRgb(0) + ',.35)'; // the goal barrier (solid when Enclosed has sealed the goals)
+    const gTop = STG.wallless ? 0 : GOAL_Y0; // (Wallless: the goal mouth reaches the ceiling)
+    cx.fillRect(0, gTop, STG.enclosed ? 6 : 10, GOAL_Y1 - gTop);
+    cx.fillStyle = STG.enclosed ? TERRAIN : 'rgba(' + sideRgb(1) + ',.35)';
+    cx.fillRect(W - (STG.enclosed ? 6 : 10), gTop, STG.enclosed ? 6 : 10, GOAL_Y1 - gTop);
+    cx.strokeStyle = edgeC;
     cx.lineWidth = 6;
     cx.beginPath();
     line(0, 0, W, 0);
-    line(0, H, W, H);
-    line(0, GOAL_Y0, PL, GOAL_Y0); // goal juts
-    line(PL, 0, PL, GOAL_Y0);
-    line(W, GOAL_Y0, W - PL, GOAL_Y0);
-    line(W - PL, 0, W - PL, GOAL_Y0);
+    line(0, FLOOR_Y, W, FLOOR_Y);
     cx.stroke();
+    cx.strokeStyle = STG.bouncy ? '#ffb020' : EDGE; // the walls and ceiling glow like the hatchet while they bounce
+    cx.lineWidth = 6;
+    if (STG.bouncy) { cx.save(); cx.shadowColor = '#ffb020'; cx.shadowBlur = 14; }
+    cx.beginPath();
+    if (STG.bouncy)
+        line(0, 0, W, 0); // (the ceiling again, in the bounce colour)
+    for (const sg of LEDGES) // the goal juts, the seals over the goals, and the Midline Island, as the collision sees them
+        if (sg.wall)
+            line(sg[0], sg[1], sg[2], sg[3]);
+    cx.stroke();
+    if (STG.bouncy) cx.restore();
+    if (STG.island) { // the floating slabs
+        cx.fillStyle = fillC; cx.strokeStyle = edgeC; cx.lineWidth = 3;
+        for (const x0 of [NETX / 2, NETX + NETX / 2]) {
+            cx.beginPath(); cx.roundRect(x0 - ISLAND_LEN / 2, ISLAND_Y - ISLAND_H / 2, ISLAND_LEN, ISLAND_H, 4); cx.fill(); cx.stroke();
+        }
+    }
+    drawNet();
+}
+function drawNet() { // every piece of the net, as the collision has it (Broken Net: two pieces with a hole, Horizontal Net: two pieces across the arena, No Net: none)
+    const vertical = STG.net !== 'horizontal', cuts = [];
     cx.strokeStyle = 'rgba(255,255,255,.35)';
     cx.lineWidth = 3;
     cx.fillStyle = 'rgba(255,255,255,.07)'; // the gap at the top of the net: a faint lit doorway
-    cx.fillRect(NETX - 5, 0, 10, NET_GAP);
+    if (STG.net === 'horizontal')
+        cx.fillRect(NETX - NET_GAP_CLASSIC / 2, HORIZ_NET_Y - 5, NET_GAP_CLASSIC, 10);
+    else if (NETSEGS.length && NET_TOP > 0)
+        cx.fillRect(NETX - 5, 0, 10, NET_TOP);
     cx.setLineDash([6, 6]);
     cx.beginPath();
-    line(NETX, NET_GAP, NETX, H); // the net only exists below its gap
+    for (const s of NETSEGS) {
+        line(s[0], s[1], s[2], s[3]);
+        for (const [x, y] of [[s[0], s[1]], [s[2], s[3]]]) // a cap on every cut end (not where the net meets the ceiling, the floor or a wall), so the edge of the gap reads clearly
+            if (y > 0 && y < NET_BOT && x > 0 && x < W || (!vertical && x > 0 && x < W))
+                cuts.push([x, y]);
+    }
     cx.stroke();
     cx.setLineDash([]);
-    cx.strokeStyle = 'rgba(255,255,255,.75)'; // cap on the cut end, so the edge of the gap reads clearly
+    cx.strokeStyle = 'rgba(255,255,255,.75)';
     cx.lineWidth = 4;
     cx.lineCap = 'round';
     cx.beginPath();
-    line(NETX - 7, NET_GAP, NETX + 7, NET_GAP);
+    for (const [x, y] of cuts)
+        vertical ? line(x - 7, y, x + 7, y) : line(x, y - 7, x, y + 7);
     cx.stroke();
     cx.lineCap = 'butt';
 }
@@ -140,7 +173,7 @@ function drawQuakeFx() {
     if (q.t <= 0)
         return;
     const u = 1 - q.t / QUAKE_FX_T, s = q.s, hitSide = q.x < NETX ? 0 : 1, popSide = 1 - hitSide, fade = 1 - u;
-    const fy = x => H + sawY(x); // the floor's surface at x, following the quake
+    const fy = x => FLOOR_Y + sawY(x); // the floor's surface at x, following the quake
     const rnd = (i, k) => { const t = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return t - Math.floor(t); }; // fixed "random" numbers: no flicker between frames
     cx.save();
     cx.lineCap = 'round'; cx.lineJoin = 'round';
@@ -171,30 +204,33 @@ function drawQuakeFx() {
         const w = 2 + 2.5 * rnd(i, 7); cx.fillRect(-w / 2, -w / 2, w, w * 0.7); cx.restore();
     }
     // 3) the pulse: a bright streak racing along the floor from the hit to the end that pops
-    const tx = popSide === 1 ? W - 60 : 60, run = Math.min(1, u / 0.35), px = hx + (tx - hx) * run, dir = Math.sign(tx - hx) || 1;
+    const span = SAW_HALF - SAW_RAMP; // the zone that pops at full height
+    const tx = popSide === 1 ? W - Math.min(60, span / 2) : Math.min(60, span / 2), run = Math.min(1, u / 0.35), px = hx + (tx - hx) * run, dir = Math.sign(tx - hx) || 1;
     cx.shadowColor = '#fff2c0'; cx.shadowBlur = 10; cx.strokeStyle = '#fff6dc'; cx.lineWidth = 5 - 2.5 * u; cx.globalAlpha = Math.min(1, fade * 1.3) * (0.6 + 0.4 * s);
     cx.beginPath();
     for (let x = px, n = 0; n <= 16 && (x - hx) * dir >= 0; x -= dir * 8, n++)
         n === 0 ? cx.moveTo(x, fy(x) - 2) : cx.lineTo(x, fy(x) - 2);
     cx.stroke();
     // 4) the popping end: grit and dust streaming up off the raised floor, and a glow on its edge, once the pulse gets there
-    const arrive = Math.min(1, Math.max(0, (u - 0.25) / 0.2)), x0 = popSide === 1 ? W - SAW_HALF / 2 : 0, span = SAW_HALF / 2;
+    const arrive = Math.min(1, Math.max(0, (u - 0.25) / 0.2)), x0 = popSide === 1 ? W - span : 0, wide = span / 120; // the zone that pops at full height: Full Quake's is the whole flat floor, so it is wider and gets more grit
     if (arrive > 0) {
         const lift = Math.min(1, sawQ(popSide) / 14);
         cx.shadowBlur = 8; cx.strokeStyle = '#fff2c0'; cx.lineWidth = 3; cx.globalAlpha = arrive * Math.min(1, fade * 1.4) * (0.4 + 0.6 * lift);
         cx.beginPath(); for (let x = x0; x <= x0 + span; x += 8) x === x0 ? cx.moveTo(x, fy(x) - 3) : cx.lineTo(x, fy(x) - 3); cx.stroke();
         cx.shadowBlur = 0; cx.fillStyle = '#e8e0cc';
-        for (let i = 0; i < 6 + Math.round(8 * s); i++) {
+        for (let i = 0; i < Math.round((6 + 8 * s) * wide); i++) {
             const ph = (u * 1.6 + rnd(i, 8)) % 1, x = x0 + span * rnd(i, 9) + (rnd(i, 10) - 0.5) * 16 * ph, y = fy(x) - 4 - ph * (26 + 34 * s) * (0.5 + rnd(i, 11));
             cx.globalAlpha = arrive * Math.min(1, fade * 1.5) * (1 - ph) * 0.95;
             cx.beginPath(); cx.arc(x, y, 1.8 + 3 * ph * rnd(i, 12), 0, 7); cx.fill();
         }
         cx.strokeStyle = '#fff6dc'; cx.lineWidth = 2.2; // speed lines straight up off the raised end
-        for (let i = 0; i < 5; i++) {
-            const x = x0 + span * (0.1 + 0.8 * i / 4), ph = (u * 2 + i * 0.37) % 1, y = fy(x) - 8 - ph * 30 * (0.5 + s);
+        for (let i = 0, n = Math.max(5, Math.round(5 * wide)); i < n; i++) {
+            const x = x0 + span * (0.1 + 0.8 * i / (n - 1)), ph = (u * 2 + i * 0.37) % 1, y = fy(x) - 8 - ph * 30 * (0.5 + s);
             cx.globalAlpha = arrive * Math.min(1, fade * 1.5) * (1 - ph) * (0.35 + 0.5 * lift);
             cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y - 6 - 8 * s); cx.stroke();
         }
     }
     cx.restore();
 }
+
+

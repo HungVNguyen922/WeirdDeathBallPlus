@@ -58,6 +58,7 @@ function saveState() {
         padFlash: [...padFlash],
         pick: cloneData(pick), pickFixed,
         sidesSwapped, swapAt, swapOn, continuousOn, twoSpecials, swapBanner,
+        stageOn, stage: cloneData(stage), // the stage augments toggle, and where the loop is (the geometry is rebuilt from it in loadState)
         inMatch: players.map(p => p.id), // who is in the current match, in order
         players: allPlayers.map(p => (players.includes(p) ? player(p) : null)), // players that are not in the match are not sent: they are idle, and they were half of every 1v1 snapshot
         ball: body(ball),
@@ -91,6 +92,9 @@ function loadState(s) {
     swapAt = s.swapAt === undefined ? -1 : s.swapAt;
     swapOn = s.swapOn === undefined ? true : !!s.swapOn;
     continuousOn = !!s.continuousOn;
+    stageOn = !!s.stageOn;
+    Object.assign(stage, { i: STAGE_START, cd: 0, fx: 0, why: '', chain: 0, chainT: 0, joustT: 0, joustFired: false, seed: 0, n: 0 }, s.stage ? cloneData(s.stage) : {});
+    stageApply(false); // rebuild the arena for that stage (the balls and ropes below come from the snapshot itself)
     swapBanner = s.swapBanner === undefined ? 0 : s.swapBanner;
     twoSpecials = !!s.twoSpecials;
     if (s.pick)
@@ -196,6 +200,8 @@ function stateHash(s = saveState()) {
     walk(s);
     return h.toString(16).padStart(8, '0');
 }
+
+
 
 
 

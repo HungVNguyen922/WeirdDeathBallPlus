@@ -196,6 +196,7 @@ function newRound() {
     clearMines();
     clearStatics();
     clearProjectiles();
+    stageNewRound(); // every round starts on a random Normal stage (the Second Ball stage drops its extra ball here too); before the players and ball reset, since the floor and ball size depend on the stage
     ai.forEach((a, i) => aiReset(i)); // forget any look-ahead / plan from the last round
     players.forEach(p => p.reset()); 
     ball.reset(); 
@@ -205,9 +206,9 @@ function newRound() {
     events.onNewRound(); 
 }
 // Continuous play: the point is scored (and celebrated) but the round does not end. Whoever was killed comes back at their spawn with a second of protection, the ball goes back to the
-// notch on the middle peak (Ball.reset), and every decoy, portal, arrow, peg, mine and other placed thing carries on. The one exception is the point the sides swap on: that
-// is a full round break (pause, banner, clean board), because a half-swapped board cannot carry over.
-function continuousRespawn() {
+// notch on the middle peak (Ball.reset), and every decoy, portal, arrow, peg, mine and other placed thing carries on. The point the sides swap on gets a pause and a banner, but it is
+// not a clean board: swap = true respawns EVERYONE on their new sides (cooldowns kept), and everything placed on the field, the stage and the map cycle carry on.
+function continuousRespawn(swap = false) {
     for (const p of players) {
         if (p.tball === ball) { // let go of the old ball (someone holding a decoy keeps holding it)
             p.onBall = false;
@@ -215,12 +216,18 @@ function continuousRespawn() {
             p.rope = null;
             p.pending = null;
         }
-        if (!p.alive) {
+        if (swap && p.alive) { // the sides just traded: everyone goes back to their (mirrored) spawn, but keeps their cooldowns
+            const cd = { ...p.cd };
+            p.reset();
+            p.cd = cd;
+            p.invT = RESPAWN_INV_T;
+        } else if (!p.alive) {
             p.reset();
             p.invT = RESPAWN_INV_T;
         }
     }
     ball.reset(); // back on the middle peak, at rest
+    stageSyncBalls(true); // the Second Ball stage: a fresh extra ball
     ai.forEach((a, i) => aiReset(i)); // forget plans made for the old ball
     maybeOpenPick(); // a pick screen still opens after every PICK_EVERY-th point
     events.onNewRound();
@@ -237,6 +244,7 @@ function respawnInvTick() { // continuous play: spawn protection counts down (it
             p.invHold = 0;
 }
 function point(t, why) {
+    stageSyncBalls(true); // the Second Ball stage: whichever ball scored is out in a tunnel; a fresh one drops with the next round
     score[t]++;
     events.onPoint(t, why);
     over = score[t] >= goalOf(t);
@@ -270,6 +278,7 @@ function resetMatch() { // R key
     swapAt = -1;
     swapBanner = 0;
     allPlayers.forEach(p => { p.exploCarry = false; }); // a refund carries into the next ROUND, never into a new match
+    stageReset(); // a new match starts on the first Normal stage
     newRound();
     pick.on = false;
     pick.go = 0;
@@ -312,11 +321,12 @@ function barbedRopeKills() {
 }
 // True when the net stands between two players: they are on opposite sides of it, and the line joining their centres crosses it below the
 // gap at the top (NET_GAP). Above the gap there is nothing in the way, so touching there still counts.
-function netBetween(a, b) {
-    if ((a.x < NETX) === (b.x < NETX))
-        return false;
-    const t = (NETX - a.x) / (b.x - a.x);
-    return a.y + t * (b.y - a.y) > NET_GAP;
+function netBetween(a, b) { // (any piece of the net: Broken Net has a hole, Horizontal Net lies across the arena, No Net has nothing)
+    const ccw = (ax, ay, bx, by, cx2, cy2) => (cy2 - ay) * (bx - ax) > (by - ay) * (cx2 - ax);
+    for (const s of NETSEGS)
+        if (ccw(a.x, a.y, s[0], s[1], s[2], s[3]) !== ccw(b.x, b.y, s[0], s[1], s[2], s[3]) && ccw(a.x, a.y, b.x, b.y, s[0], s[1]) !== ccw(a.x, a.y, b.x, b.y, s[2], s[3]))
+            return true; // the line between the two players crosses this piece
+    return false;
 }
 function update() {
     sawStep();
@@ -359,9 +369,14 @@ function update() {
                     campaignAfterOver(); // next stage / retry / back to normal after the last
             }
             msg = '';
+            const keepField = continuousOn && !over && !campaignOn() && swapDue(); // a side change in continuous play: respawn, but do not clear the board or restart the map cycle
             maybeSwapSides(); // before newRound, so the players spawn on their new sides
-            newRound();
-            maybeOpenPick(); // before the first point and after every PICK_EVERY-th point
+            if (keepField)
+                continuousRespawn(true);
+            else
+                newRound();
+            if (!keepField)
+                maybeOpenPick(); // before the first point and after every PICK_EVERY-th point
         }
         return;
     }
@@ -375,6 +390,7 @@ function update() {
             p.step(ball);
             events.onBodyStep(p);
         }
+    stageTick(); // STAGE: cooldowns and the joust trigger
     barbedRopeKills(); // before the body collisions below, so a barbed rope wins over the "touching an enemy overcharges your grapple" rule
     for (let i = 0; i < players.length; i++) // players are solid: everyone bumps everyone (teammates too)
         for (let j = i + 1; j < players.length; j++)
@@ -389,6 +405,8 @@ function update() {
                 const avx = a.vx, avy = a.vy, bvx = b.vx, bvy = b.vy, hit = collide(a, b, PLAYER_M, PLAYER_M, PLAYER_BOUNCE);
                 crashPush(a.crashK, b, bvx, bvy); // Awakened: the push you give the other player is multiplied (both ways if both are awake)
                 crashPush(b.crashK, a, avx, avy);
+                if (a.team !== b.team && hit >= STAGE_HIT_V)
+                    stageAdvance('hit'); // STAGE: a hard collision with an opponent
                 if (hit > IMPACT_V0) { // each player's sparks fly off on their own side of the contact
                     const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d;
                     events.onImpact(a, a.x + nx * a.r, a.y + ny * a.r, -nx, -ny, hit);
@@ -406,8 +424,10 @@ function update() {
         ball.reset(); // sandbox: nothing is scored, the ball just goes back to the middle
         events.onNewRound();
     }
-    for (const d of [...decoys]) { // decoys: the same physics as the death ball, but they can never score (see the veils in ball.js)
-        d.step();
+    for (const d of [...decoys]) { // decoys: the same physics as the death ball, but they can never score (see the veils in ball.js). The Second Ball stage's extra ball is the exception: it scores
+        const dScorer = d.step();
+        if (d.second && dScorer !== null && !sandbox)
+            return point(sideSwap(dScorer), 'scores!');
         events.onBodyStep(d);
         if (d.pull)
             d.pull.t = Math.max(0, d.pull.t - DT);
@@ -425,13 +445,14 @@ function update() {
         for (const p of players)
             if (p.alive && !smogged(p)) { // (a smoker inside their cloud: decoys pass straight through, no kill and no bump)
                 if (p.team !== d.team && Math.hypot(p.x - d.x, p.y - d.y) < p.r + d.r) { // an opponent touching it: a crash shot, then dead (checked BEFORE collide(), which pushes them apart)
-                    const hit = crashShot(p, d);
+                    const fastV = Math.hypot(d.vx, d.vy), hit = crashShot(p, d);
                     if (hit > IMPACT_V0) {
                         const dx = d.x - p.x, dy = d.y - p.y, m = Math.hypot(dx, dy) || 1;
                         events.onImpact(p, p.x + dx / m * p.r, p.y + dy / m * p.r, dx / m, dy / m, hit);
                     }
-                    if (p.awakeT > 0 || p.invT > 0)
-                        continue; // Awakened (or just respawned in the campaign): unkillable, the crash bounces you off instead
+                    if (p.awakeT > 0 || p.invT > 0 || STG.safe)
+                        continue; // Awakened (or just respawned in the campaign, or the Safe Ball stage): unkillable, the crash bounces you off instead
+                    stageFastKill(fastV);
                     p.alive = false;
                     p.rope = null;
                     p.pending = null;
@@ -439,16 +460,16 @@ function update() {
                     p.tball = null;
                     continue;
                 }
-                const dvx = d.vx, dvy = d.vy, hit = collide(p, d, 1, BALL_M, DECOY_BOUNCE_PLAYER); // the owner and teammates just bump it, as before
+                const dvx = d.vx, dvy = d.vy, hit = collide(p, d, 1, d.m || BALL_M, DECOY_BOUNCE_PLAYER); // the owner and teammates just bump it, as before
                 crashPush(p.crashK, d, dvx, dvy);
                 if (hit > IMPACT_V0) {
                     const dx = d.x - p.x, dy = d.y - p.y, m = Math.hypot(dx, dy) || 1;
                     events.onImpact(p, p.x + dx / m * p.r, p.y + dy / m * p.r, dx / m, dy / m, hit);
                 }
             }
-        collide(ball, d, BALL_M, BALL_M, DECOY_BOUNCE_BALL);
+        collide(ball, d, ball.m, d.m, DECOY_BOUNCE_BALL);
         for (let j = i + 1; j < decoys.length; j++)
-            collide(d, decoys[j], BALL_M, BALL_M, DECOY_BOUNCE_BALL);
+            collide(d, decoys[j], d.m, decoys[j].m, DECOY_BOUNCE_BALL);
     }
     stepStatics(); // STATICS: placed things (ACCELERATOR lines slow whatever crosses them), after everything has moved
     stepSwaps(); // SWAP: casts and swaps (before the portals, so a swapped body that lands in a portal goes through it this same tick)
@@ -458,13 +479,14 @@ function update() {
     for (const p of players) if (!p.alive && p.clones.length) splitSurvive(p); // one place catches every kind of death
     for (const p of players) { // the Death Ball kills on any touch, but the player's momentum goes into it first (crash shot)
         if (p.alive && Math.hypot(p.x - ball.x, p.y - ball.y) < p.r + ball.r) {
-            const hit = crashShot(p, ball);
+            const fastV = Math.hypot(ball.vx, ball.vy), hit = crashShot(p, ball);
             if (hit > IMPACT_V0) {
                 const dx = ball.x - p.x, dy = ball.y - p.y, m = Math.hypot(dx, dy) || 1;
                 events.onImpact(p, p.x + dx / m * p.r, p.y + dy / m * p.r, dx / m, dy / m, hit);
             }
-            if (p.awakeT > 0 || p.invT > 0)
-                continue; // Awakened (or just respawned in the campaign): unkillable, the crash bounces you off instead
+            if (p.awakeT > 0 || p.invT > 0 || STG.safe)
+                continue; // Awakened (or just respawned in the campaign, or the Safe Ball stage): unkillable, the crash bounces you off instead
+            stageFastKill(fastV);
             p.alive = false;
             p.rope = null;
             p.onBall = false;
@@ -500,6 +522,8 @@ function update() {
     else if (!teamAlive(1))
         point(0, 'wipes out the other team!');
 }
+
+
 
 
 

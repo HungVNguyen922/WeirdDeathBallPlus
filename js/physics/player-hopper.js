@@ -13,11 +13,11 @@ mixin(Player, {
         const jl = PL + LEDGE_T + r, jr = W - PL - LEDGE_T - r, ju = GOAL_Y0 + LEDGE_T + r;
         const underJut = x <= PL || x >= W - PL; // a jut's flat underside is straight above us
         const upX = x > PL && x < jl ? jl : x < W - PL && x > jr ? jr : x; // beside a jut face but not under it: aim along the face, not into the corner
-        const netY = Math.max(y, NET_GAP + r + 2); // the net only exists below its gap
+        const netY = Math.max(y, NET_TOP + r + 2); // the net only exists below its top
         const target = {
             F: underJut ? { x, y: ju } : { x: upX, y: r },
-            C: { x, y: H - r },
-            JU: { x, y: H - r },
+            C: { x, y: FLOOR_Y - r },
+            JU: { x, y: FLOOR_Y - r },
             L: { x: NETX - r, y: netY },
             JL: { x: NETX - r, y: netY },
             R: { x: NETX + r, y: netY },
@@ -57,7 +57,7 @@ mixin(Player, {
         if (this.y - r <= 0.5) hits.push(['C', k.up]);
         if (this.x <= r + 0.5) hits.push(['L', k.l]);
         if (this.x >= W - r - 0.5) hits.push(['R', k.r]);
-        if (this.y + r > NET_GAP + 0.5 && Math.abs(this.x - NETX) <= r + 1.5)
+        if (netGuardHit(this.y, r) && Math.abs(this.x - NETX) <= r + 1.5)
             hits.push(this.x < NETX ? ['NL', k.r] : ['NR', k.l]);
         if (this.y <= GOAL_Y0 && this.x >= PL && this.x <= jl + 1.5) hits.push(['JL', k.l]);   // left jut, inner face (we are on its arena side)
         if (this.y <= GOAL_Y0 && this.x <= W - PL && this.x >= jr - 1.5) hits.push(['JR', k.r]); // right jut, inner face
@@ -67,3 +67,5 @@ mixin(Player, {
         this.clinging = !!pick && this.hopT <= 0 && (pick[1] || this.stickGrace > 0);
     },
 });
+
+

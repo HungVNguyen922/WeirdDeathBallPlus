@@ -67,18 +67,18 @@ function stepClone(c) { // a copy is a passive body: gravity, floor, slopes, led
     const o = sawY(c.x), vo = sawV(c.x);
     c.y -= o; c.vy -= vo;
     const tg = collideTerrain(c, 0, vo);
-    if (c.y + c.r > H) {
-        c.y = H - c.r;
+    if (c.y + c.r > FLOOR_Y) {
+        c.y = FLOOR_Y - c.r;
         if (c.vy > 0) c.vy = 0;
     }
-    const gf = tg || c.y + c.r >= H - 1.5;
+    const gf = tg || c.y + c.r >= FLOOR_Y - 1.5;
     c.y += o; c.vy += vo;
     const g2 = collideTerrain(c, 0, 0, LEDGES, LEDGE_T);
     collideTerrain(c, 0.2, 0, NETSEGS, NET_T);
     collideTerrain(c, 0, 0, stuckSegs, ARROW_HALF_W);
     delete c.hit;
     if (gf || g2)
-        c.vx *= 1 - GROUND_BRAKE * DT;
+        c.vx *= 1 - groundBrake() * DT;
     if (c.y - c.r < 0) { c.y = c.r; if (c.vy < 0) c.vy *= -0.05; }
     if (c.x < c.r) { c.x = c.r; if (c.vx < 0) c.vx *= -0.2; }
     if (c.x > W - c.r) { c.x = W - c.r; if (c.vx > 0) c.vx *= -0.2; }
@@ -133,3 +133,4 @@ function stepSplit() { // once per tick, after the bodies have moved
             }
     }
 }
+

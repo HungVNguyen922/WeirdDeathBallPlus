@@ -66,7 +66,7 @@ class Player {
         this.stunT = 0;
         this.hLast = 1; this.pL = false; this.pR = false;
         this.s = 1; this.r = SPLIT_BASE_R; this.clones = []; this.splitLock = 0;
-        this.y = H - this.r;
+        this.y = FLOOR_Y - this.r;
         this.vx = this.vy = 0;
         this.alive = true;
         this.rope = null;
@@ -184,11 +184,11 @@ class Player {
         // Constant acceleration toward the max speed (the demo shows a steady ramp, not a hard build-up curve).
         // Movement is halved for Hopper Special
         const mv = this.has('hopper') ? HOPPER_MOVE : 1;
-        const acc = RUN_ACC * mv * (this.grounded ? 1 : 0.55) * (dir * this.vx < 0 ? 1.4 : 1);;
-        if (dir && dir * this.vx < 330 * mv)
+        const acc = RUN_ACC * mv * (this.grounded ? (STG.ice ? ICE_ACC : 1) : 0.55) * (dir * this.vx < 0 ? 1.4 : 1); // (Ice: less grip on a platform)
+        if (dir && dir * this.vx < 330 * mv * (STG.ice && this.grounded ? ICE_RUN_V : 1))
             this.vx += dir * acc * DT;
         else if (!dir && this.grounded && !this.rope)
-            this.vx *= 1 - GROUND_BRAKE * DT; // no ground braking while tethered, so the rope bounce is not eaten
+            this.vx *= 1 - groundBrake() * DT; // no ground braking while tethered, so the rope bounce is not eaten
         this.tickTimers();
         this.fighterRecord();
         this.stepCasts(ball);
@@ -230,6 +230,8 @@ class Player {
         this.hopperEnd(k);
     }
 }
+
+
 
 
 

@@ -29,6 +29,7 @@ function drawScene() {
     drawHud(); // the score (and the online status under it) live on the floor, drawn in arena coordinates right after the arena they sit on
     drawMenuTile(); // the Menu tile on Blue's wall, under the weight key
     const hid = smokeBeginHide(); // Smoke Screen: everything from here to drawBoomerangs is cut out of the other team's cloud
+    const fogCut = fogBeginHide(); // Foggy stage: ...and out of everything beyond your own players' sight
     drawPegs();    drawAITags();
     drawCasts();
     drawWarps();
@@ -46,14 +47,18 @@ function drawScene() {
     drawClones();
     drawNames();
     drawBalls();
+    drawStageBallFx(); // Safe Ball: the green ring
     drawImpacts();
     drawProjectiles(); drawFighterMoves(); drawFighterInputs(); drawStuns();
+    fogEndHide(fogCut);
     smokeEndHide(hid);
     drawSmoke();
+    drawFog();
     drawPointFx();
     cx.restore();
     drawPickScreen(); // ...except the screens drawn over it, which have things to click on: the special-ability select grid, when one is open,
     drawSideChangeBanner(performance.now()); // the "SIDE CHANGE" banner, over everything except the menu
+    drawStageHud(); // the stage banner and status pill
     drawCampaignFx(); // the campaign's loadout draft and stage banner
     drawSpecialMenu(); // and the special menu
     cx.restore();
@@ -90,3 +95,4 @@ function draw() {
         quakeFx.t = qt;
     }
 }
+

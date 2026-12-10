@@ -2,7 +2,7 @@
 // Coordinates are ARENA coordinates (drawn inside render.js's translate), so the slab sits at y = H + something and spans x = 0..W between the goal ramps.
 // The bars are progress toward WIN points (they fill from the outer edge toward the middle). Under them, online, the connection status line.
 const hud = { shown: [0, 0], flash: [0, 0], line: [0, 0] }; // shown = smoothed fill (0..1); flash = brief glow after a point; line = threshold-line glow (read by arena.js)
-const HUD_TOP = H + 14; // top of the score plaque; the floor can only pop up (never down), so this stays clear of it
+const HUD_TOP = H + TRENCH_DEPTH + 14; // top of the score plaque; the floor can only pop up, or (in the Trench stage) drop by TRENCH_DEPTH, so this stays clear of it
 const HUD_BAR_W = 360, HUD_BAR_H = 30, HUD_BAR_X = 30; // bar size and its distance from the arena's side wall
 function barPath(x, y, w, h, side, sk) { // slanted inner end, like the health bars in a fighting game
     cx.beginPath();
@@ -99,3 +99,5 @@ function drawHud() {
     cx.fillStyle = teamColor(tr); cx.fillText(String(score[tr]), mid + 32, y + 43);
     drawNetStatus();
 }
+
+

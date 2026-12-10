@@ -224,7 +224,7 @@ mixin(Player, {
                 // arrow(s) pointed at the press, exactly like plinko.
                 if (!this.sim)
                     spawnDecoy(this, c.x, c.y);
-                this.pushOutOf(c.x, c.y, BALL_R, c);
+                this.pushOutOf(c.x, c.y, BALL_R * STG.ballScale, c);
                 this.cd.decoy = DECOY_COOLDOWN;
             } else if (c.type === 'arrow') {
                 if (!this.sim)
@@ -281,3 +281,4 @@ function smokeReach(p) {
 function smogged(p) { // true while p is a smoker standing inside their cloud (the rim is skipped, like the part of the cloud that hides things)
     return p.alive && p.smokeT > 0 && Math.hypot(p.x - p.smokeX, p.y - p.smokeY) <= Math.max(p.r, smokeReach(p) * 0.9);
 }
+

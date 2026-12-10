@@ -17,7 +17,21 @@ function roll(c, nx, ny) {
 // vo = speed of the floor frame the circle is in (0 for fixed geometry); c.hit records the real-world speed it struck an up-facing surface at.
 function collideTerrain(c, e, vo = 0, list = SEGS, t = 0) {
     let onGround = false;
-    for (const sg of list) {
+    // When two or more surfaces overlap the circle at once (a ball dropped into the notch between the two middle peaks), the DEEPEST one is solved first, so the result does not depend on
+    // the order the list happens to be in (it used to always shove the ball towards the right-hand peak).
+    let order = list;
+    if (list.length > 1) {
+        const hit = [];
+        for (const sg of list) {
+            const q = nearestOnSeg(sg, c.x, c.y), d0 = Math.hypot(c.x - q.x, c.y - q.y);
+            if (d0 < c.r + t)
+                hit.push([d0, sg]);
+        }
+        if (hit.length > 1)
+            hit.sort((a, b) => a[0] - b[0]);
+        order = hit.map(h => h[1]);
+    }
+    for (const sg of order) {
         const p = nearestOnSeg(sg, c.x, c.y), dx = c.x - p.x, dy = c.y - p.y, d = Math.hypot(dx, dy), R = c.r + t;
         if (d >= R || d === 0)
             continue;
@@ -28,8 +42,14 @@ function collideTerrain(c, e, vo = 0, list = SEGS, t = 0) {
         if (vn < 0) {
             if (ny < -0.5)
                 c.hit = Math.max(c.hit || 0, -(vn + vo * ny));
-            c.vx -= (1 + e) * vn * nx;
-            c.vy -= (1 + e) * vn * ny;
+            if (sg.wall && c.wallHit !== undefined)
+                c.wallHit |= c.x < NETX ? 1 : 2; // (a ball struck a goal wall: see counterCatch)
+            if (sg.wall && STG.bouncy) // BOUNCY stage: the walls throw things back like the hatchet does
+                wallBounce(c, nx, ny, vn);
+            else {
+                c.vx -= (1 + e) * vn * nx;
+                c.vy -= (1 + e) * vn * ny;
+            }
         }
         if (c.w !== undefined)
             roll(c, nx, ny);
@@ -38,6 +58,16 @@ function collideTerrain(c, e, vo = 0, list = SEGS, t = 0) {
     }
     return onGround;
 }
+// BOUNCY stage: a wall or the ceiling returns what hits it with the hatchet's gain (PAD_E x the speed it came in at, at most BOUNCY_MAX), along the surface normal (nx, ny); vn < 0 is the speed into it.
+// Balls also get the hatchet's temporary speed-cap boost (like pegBounce) so the throw is not clipped. Players use it for the ceiling and the side walls (player-collide.js).
+function wallBounce(c, nx, ny, vn) {
+    const out = Math.min(BOUNCY_MAX, -vn * PAD_E);
+    c.vx += (out - vn) * nx;
+    c.vy += (out - vn) * ny;
+    if (c.boost !== undefined)
+        c.boost = 1;
+}
+const groundBrake = () => (STG.ice ? ICE_BRAKE : GROUND_BRAKE); // ground friction: Ice makes every platform slippery
 // Is (x, y) inside the convex polygon? (either winding)
 function inConvex(poly, x, y) {
     let pos = false, neg = false;
@@ -139,7 +169,7 @@ function collide(a, b, ma, mb, e) {
 // depends on how hard and how squarely p hit, like a cue ball hitting an object ball. Hits that push the ball past its speed cap raise the cap briefly (like a hatchet
 // hit) so big shots are not clipped. Returns the impact speed (0 if they were not closing).
 function crashShot(p, b) {
-    const vx0 = b.vx, vy0 = b.vy, hit = collide(p, b, PLAYER_M, BALL_M, CRASH_E);
+    const vx0 = b.vx, vy0 = b.vy, hit = collide(p, b, PLAYER_M, b.m || BALL_M, CRASH_E);
     crashPush(p.crashK, b, vx0, vy0);
     const s = Math.hypot(b.vx, b.vy);
     if (s > BALL_VMAX)
@@ -180,3 +210,5 @@ function pegBounce(c, q) {
         c.boost = 1;
     return true;
 }
+
+

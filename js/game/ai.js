@@ -1055,13 +1055,13 @@ function aiBallAt(n, body = ball) { // where the free body will be n ticks from 
     return f.path[Math.max(0, Math.min(f.path.length - 1, aiTickN - f.stamp + n - 1))];
 }
 // Value of a ball future: advance the ball `delay` ticks, add a kick (kx, ky), play on. +260 kills an enemy, +300 scores for us, -400 scores on us, -1000 kills us, 0 nothing happens.
-function aiPushValue(me, b0, delay, kx, ky, cancel) {
+function aiPushValue(me, b0, delay, kx, ky, cancel, keep = 0) { // keep = the share of the ball's motion against the shove that survives the cancel (a weak marionette charge takes less off; 0 = it stops dead)
     const fx = snapshotFx(), atk = aiGoalSign(me), b = Object.assign(new Ball(), b0), self = aiEnemySnap(me);
     const foes = players.filter(q => q.team !== me.team && q.alive).map(aiEnemySnap);
     let v = 0;
     for (let n = 0; n < 150 + delay; n++) {
         if (n === delay && (kx || ky)) {
-            if (cancel) { const m = Math.hypot(kx, ky), ux = kx / m, uy = ky / m; if (ux && b.vx * ux < 0) b.vx = 0; if (uy && b.vy * uy < 0) b.vy = 0; } // (marionette cancels motion against the shove)
+            if (cancel) { const m = Math.hypot(kx, ky), ux = kx / m, uy = ky / m; if (ux && b.vx * ux < 0) b.vx *= keep; if (uy && b.vy * uy < 0) b.vy *= keep; } // (marionette cancels motion against the shove)
             b.vx += kx;
             b.vy += ky;
             const s = Math.hypot(b.vx, b.vy);
@@ -1090,6 +1090,12 @@ function aiPegHelps(me, x, y) { // does a peg at (x, y) stop a shot that would s
 
 // ---- MARIONETTE: shove the ball the way a rollout says is best (kill a holder, reverse a jumper's ball into their goal, deny a shot) ----
 const AI_MARIO_DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+// The shove grows with how long the special key is HELD (marionetteV in player-casts.js: a tap is only MARIONETTE_V_MIN, a hold of MARIONETTE_CHARGE_T s is the full MARIONETTE_V). So the computer holds
+// the key down for the charge it wants, then lets go. The rollouts below start the kick when the key comes up, i.e. `ticks` from now; a shove that arrives too late to matter simply scores badly.
+// A full hold is always tried; a shorter, weaker one too when something is about to happen (the ball is at us / their holder is on it).
+const AI_MARIO_HOLDS = [MARIONETTE_CHARGE_T, 0.55];
+const aiMarioKick = (dx, dy, hold) => { const m = Math.hypot(dx, dy), V = marionetteV(hold); return { kx: dx / m * V, ky: dy / m * V, keep: MARIONETTE_CANCEL_SCALES ? 1 - V / MARIONETTE_V : 0, ticks: Math.ceil(hold / DT) + 2 }; };
+const aiMarioValue = (me, dx, dy, hold) => { const q = aiMarioKick(dx, dy, hold); return aiPushValue(me, ball, q.ticks, q.kx, q.ky, true, q.keep); };
 // The campaign swarm: with two or more of my extra death balls out, shove them all along the arrow that sends the most of them through the other player (and doesn't wreck the real ball).
 function aiSwarmShove(me, A, k, foes) {
     const sw = decoys.filter(d => d.swarm && d.owner === me);
@@ -1103,7 +1109,7 @@ function aiSwarmShove(me, A, k, foes) {
         const m = Math.hypot(dx, dy), ux = dx / m, uy = dy / m;
         let hits = 0;
         for (const d of sw) {
-            const vx = (ux && d.vx * ux < 0 ? 0 : d.vx) + ux * MARIONETTE_V, vy = (uy && d.vy * uy < 0 ? 0 : d.vy) + uy * MARIONETTE_V;
+            const vx = (ux && d.vx * ux < 0 ? 0 : d.vx) + ux * MARIONETTE_V, vy = (uy && d.vy * uy < 0 ? 0 : d.vy) + uy * MARIONETTE_V; // (a full charge: she holds the key for it)
             let hit = false;
             for (let t = 0.1; t <= 1.6 && !hit; t += 0.1) {
                 const x = d.x + vx * t, y = d.y + vy * t + 0.5 * BALL_G * t * t;
@@ -1112,14 +1118,14 @@ function aiSwarmShove(me, A, k, foes) {
             if (hit)
                 hits++;
         }
-        if (hits && aiPushValue(me, ball, 2, ux * MARIONETTE_V, uy * MARIONETTE_V, true) >= v0 - 300 && (!best || hits > best.hits))
+        if (hits && aiMarioValue(me, dx, dy, MARIONETTE_CHARGE_T) >= v0 - 300 && (!best || hits > best.hits))
             best = { hits, dx, dy };
     }
     if (!best || best.hits < Math.max(2, Math.ceil(sw.length / 2)))
         return false;
     k.sp = true;
     k.l = best.dx < 0; k.r = best.dx > 0; k.up = best.dy < 0; k.dn = best.dy > 0;
-    A.sp = { id: 'mario', dx: best.dx, dy: best.dy };
+    A.sp = { id: 'mario', dx: best.dx, dy: best.dy, hold: MARIONETTE_CHARGE_T, t: 0 };
     return true;
 }
 function aiSpMarionette(me, A, k) {
@@ -1136,15 +1142,17 @@ function aiSpMarionette(me, A, k) {
         return; // (the rollouts are not free: only look when something is going on)
     const v0 = aiPushValue(me, ball, 0, 0, 0, false);
     let best = null;
-    for (const [dx, dy] of AI_MARIO_DIRS) {
-        if (me.ground && dy < 0) continue; // an up arrow on the floor would also jump
-        const m = Math.hypot(dx, dy), v = aiPushValue(me, ball, 2, dx / m * MARIONETTE_V, dy / m * MARIONETTE_V, true);
-        if (!best || v > best.v) best = { v, dx, dy };
-    }
+    const urgent = holder || threat || foes.some(q => Math.hypot(q.x - ball.x, q.y - ball.y) < 200);
+    for (const hold of urgent ? AI_MARIO_HOLDS : [MARIONETTE_CHARGE_T])
+        for (const [dx, dy] of AI_MARIO_DIRS) {
+            if (me.ground && dy < 0) continue; // an up arrow on the floor would also jump
+            const v = aiMarioValue(me, dx, dy, hold);
+            if (!best || v > best.v + (hold < best.hold ? 60 : 0)) best = { v, dx, dy, hold }; // (a full charge wins a near tie)
+        }
     if (best && ((best.v >= 200 && best.v - v0 >= 400 && best.v > 100) || (shot && best.v >= 240 && v0 < 100))) { // (the second case: it was going nowhere, and the shove puts it in their goal or on an enemy)
         k.sp = true;
         k.l = best.dx < 0; k.r = best.dx > 0; k.up = best.dy < 0; k.dn = best.dy > 0;
-        A.sp = { id: 'mario', dx: best.dx, dy: best.dy }; // next tick: let go with the arrows still held = fire
+        A.sp = { id: 'mario', dx: best.dx, dy: best.dy, hold: best.hold, t: 0 }; // keep the key down for the charge (aiSpecialRun), then let go with the arrows still held = fire
     }
 }
 
@@ -2212,10 +2220,16 @@ function aiInvadeEager(me, tgt) {
 
 function aiSpecialRun(me, A, k) {
     const S = A.sp;
-    if (S.id === 'mario') { // let go with the arrows still held: the shove fires
-        k.l = S.dx < 0; k.r = S.dx > 0; k.up = S.dy < 0; k.dn = S.dy > 0; k.sp = false;
-        A.sp = null;
-        A.spCool = 0.4;
+    if (S.id === 'mario') { // hold the key (arrows held on the shove's line) for the charge, then let go with the arrows still held: the shove fires
+        k.l = S.dx < 0; k.r = S.dx > 0; k.up = S.dy < 0; k.dn = S.dy > 0;
+        S.t += DT;
+        if (S.t < S.hold + DT && me.cd.marionette <= 0 && !me.onBall && !me.rope && !me.pending)
+            k.sp = true; // still charging
+        else {
+            k.sp = false;
+            A.sp = null;
+            A.spCool = 0.4;
+        }
     } else if (S.id === 'dca')
         aiDcaRun(me, A, k, S);
     else if (S.id === 'arrow')

@@ -39,7 +39,7 @@ function boomBlocked(x, y, r) {
             if (Math.hypot(x - q.x, y - q.y) < r + t)
                 return true;
         }
-    return (y + r > H && x > 0 && x < W) || y < r || x < r || x > W - r;
+    return (y + r > FLOOR_Y && x > 0 && x < W) || y < r || x < r || x > W - r;
 }
 // Push a boomerang out of the terrain. Returns true if it touched anything.
 function boomTerrain(b) {
@@ -51,8 +51,8 @@ function boomTerrain(b) {
             hit = true;
     }
     delete b.hit; // collideTerrain leaves a field behind that nothing needs
-    if (b.y + b.r > H && b.x > 0 && b.x < W) { // the flat floor between the ramps
-        b.y = H - b.r;
+    if (b.y + b.r > FLOOR_Y && b.x > 0 && b.x < W) { // the flat floor between the ramps
+        b.y = FLOOR_Y - b.r;
         if (b.vy > 0)
             b.vy = 0;
         hit = true;
@@ -93,9 +93,9 @@ function boomBump(b) {
     for (const p of players)
         if (p.alive && !smogged(p) && p !== b.owner && (BOOMERANG_SOLID_TEAMMATES || p.team !== b.team))
             boomHit(b, p, PLAYER_M);
-    boomHit(b, ball, BALL_M);
+    boomHit(b, ball, ball.m);
     for (const d of decoys)
-        boomHit(b, d, BALL_M);
+        boomHit(b, d, d.m || BALL_M);
     boomBlocks(b);
 }
 
@@ -144,3 +144,4 @@ PROJ_TYPES.boomerang = {
     },
 };
 const boomCount = p => projectiles.reduce((n, b) => n + (b.type === 'boomerang' && b.owner === p ? 1 : 0), 0);
+
