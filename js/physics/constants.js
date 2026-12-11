@@ -464,16 +464,16 @@ const PONG_FLICK_MAX_MULT = 2;  // BALL_FLICK_MAX is multiplied by this while Po
 const MINE_CAST = 0;            // s to plant one
 const MINE_DRAW_R = PL;         // dome radius (u) of a single mine. Raise it for bigger mines
 const MINE_DRAW_STACK = 1.5;    // extra radius per additional mine in a stack
-const MINE_MAX = 5;            // most mines one player can have out (a stack of 3 counts as 3)
+const MINE_MAX = 10;           // most mines one player can have out (a stack of 3 counts as 3)
 const MINE_REACH = 2 * PL;      // a surface must be this close to your centre to start planting
 const MINE_LEASH = 5 * PL;      // drift further than this from the spot while planting and the plant is cancelled
 const MINE_STACK_R = 2 * PL;    // a new mine this close to one of your own joins it
-const MINE_STACK_FACTOR = 1.2   // the explosion gets multiplicatively stronger for each mine in the stack.
+const MINE_STACK_FACTOR = 1.7;  // EXPONENTIAL stacking: a stack of n kicks MINE_STACK_FACTOR^(n-1) times one mine (1, 1.7, 2.9, 4.9, 8.3, 14 ...). A single mine is far weaker than Explode, 3 about match it, and from 4-5 up it beats it
 const MINE_R = 2 * PL;          // blast radius: from the mine to the edge of the body
 const MINE_KICK_MIN = 150;      // u/s per mine at the very edge of the blast
 const MINE_KICK_MAX = 500;      // u/s per mine dead centre
 const MINE_FALLOFF = 1.2;       // shape between edge and centre (1 = linear, higher = stays weak until really close)
-const MINE_KICK_CAP = 3600;     // most one blast can give one body, however many mines are near it
+const MINE_KICK_CAP = 6000;     // most one blast can give one body, however many mines are near it
 const MINE_COOLDOWN = 4;        // s after planting or blasting before the key can plant again
 const MINE_FX = 0.5;            // s the blast ring is drawn (display only)
 
@@ -547,7 +547,20 @@ const REEL_PLAYER_ACC = 3000
 const REEL_PLAYER_V = 650
 
 // --- The ability table: reads every cooldown above, so it has to stay below them ------------------------------------------------------------------------------------
-const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, pong: { cd: PONG_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)
+// ---- DANCER (physics/player-dancer.js): hold the special and draw a route with a cursor, release to ride it. See that file for the full rules. ----
+const DANCER_COOLDOWN = 6;     // s, from the moment the dance ends
+const DANCE_CURSOR_V = 420;    // u/s: how fast the cursor flies
+const DANCE_SAMPLE = 8;        // u: the cursor lays a route point every this far
+const DANCE_MAX_LEN = 2200;    // u: longest route (reaching it sends you off at once)
+const DANCE_MAX_NODES = 300;   // most route points (keeps snapshots small)
+const DANCE_PLAN_T = 3.5;      // s: longest you can spend drawing (then you go)
+const DANCE_MIN_LEN = 20;      // u: a route shorter than this (with no portal jump) is a free cancel
+const DANCE_V = 360;           // u/s: the dance's own speed
+const DANCE_VMIN = 140;        // u/s: a rope dragging you backwards can slow the dance no further than this
+const DANCE_VMAX = 1400;       // u/s: ...and speed it up no further than this
+const DANCE_RELAX = 0.9;       // 1/s: how fast a boost (or a drag) fades back to DANCE_V
+
+const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, pong: { cd: PONG_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN }, dancer: { cd: DANCER_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)
 
 // =====================================================================================================================================================================
 // 11  MATCH

@@ -21,6 +21,8 @@ function swapBodies(self) {
         if (q !== self && q.alive)
             out.push(q);
     out.push(ball);
+    for (const c of typeof splitClones === 'function' ? splitClones() : []) // a Split copy (yours or theirs) can be swapped with, at once
+        out.push(c);
     for (const d of decoys)
         if (!d.dead)
             out.push(d);
@@ -67,8 +69,8 @@ function doSwap(p, b) {
         b.hitV = 0;
     }
     // What the renderer needs to fly a ghost of each body between the two spots (plain data, so it travels in snapshots): what b is, its size and colour.
-    const kind = b instanceof Player ? 'player' : b.type === 'block' ? 'block' : 'stuck' in b ? 'arrow' : 'phase' in b ? 'boomerang' : 'ball';
-    p.swapFx = { t: SWAP_FX, ax, ay, bx, by, pr: p.r, bk: kind, br: b.r || 8, bcol: kind === 'player' ? b.color : kind === 'arrow' || kind === 'boomerang' || kind === 'block' ? (b.team === 0 ? '#42a5f5' : '#ef5350') : null, bang: kind === 'block' ? b.th : b.ang === undefined ? 0 : b.ang, bid: kind === 'player' ? b.id : -1, bpts: kind === 'block' ? b.pts : null };
+    const kind = b instanceof Player || b.own !== undefined ? 'player' : b.type === 'block' ? 'block' : 'stuck' in b ? 'arrow' : 'phase' in b ? 'boomerang' : 'ball';
+    p.swapFx = { t: SWAP_FX, ax, ay, bx, by, pr: p.r, bk: kind, br: b.r || 8, bcol: kind === 'player' ? (b.own !== undefined ? allPlayers[b.own].color : b.color) : kind === 'arrow' || kind === 'boomerang' || kind === 'block' ? (b.team === 0 ? '#42a5f5' : '#ef5350') : null, bang: kind === 'block' ? b.th : b.ang === undefined ? 0 : b.ang, bid: kind === 'player' ? (b.own !== undefined ? b.own : b.id) : -1, bpts: kind === 'block' ? b.pts : null };
 }
 function clearSwaps() { // new round
     for (const p of allPlayers) {
@@ -114,3 +116,5 @@ function stepSwaps() { // once per tick, after the bodies have moved
         p.swapHeld = held;
     }
 }
+
+

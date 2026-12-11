@@ -3,7 +3,7 @@
 // Tuning numbers live in constants.js (MINE_*).
 //
 // HOW IT PLAYS: press the special key and a mine is planted on the nearest surface 1 s later (nothing floats: no surface within MINE_REACH of you means nothing happens). Up to MINE_MAX
-// mines per player. Mines planted within MINE_STACK_R of one of your own join it: a stack of n is one mine that counts n times. Hold the special key and press WEIGHT to blow them all up:
+// mines per player. Mines planted within MINE_STACK_R of one of your own join it: a stack of n is one mine that counts n times (and kicks exponentially harder). Hold the special key and press WEIGHT to blow them all up:
 // every player, the death ball, every decoy and every arrow within MINE_R of a mine is pushed away from it, n times as hard for a stack, and the pushes of all your nearby mines add up.
 const mines = []; // { id, x, y, lift, nx, ny, n, owner, team, flash }  y is the surface point WITHOUT the seesaw offset; lift says which part of the seesaw carries it; (nx, ny) points out of the surface
 let mineSeq = 0;  // last mine id handed out (saved, so a rollback hands out the same ids)
@@ -91,13 +91,13 @@ function detonateMines(p) {
         if (isArrow && q.immune > 0)
             continue;
         let kx = 0, ky = 0;
-        for (const m of mine) { // every mine pushes it away from itself; a stack of n pushes n times as hard
+        for (const m of mine) { // every mine pushes it away from itself; a stack of n pushes MINE_STACK_FACTOR^(n-1) times as hard
             const my = mineY(m), dx = q.x - m.x, dy = q.y - my, d = Math.hypot(dx, dy), reach = MINE_R + qr;
             if (d > reach)
                 continue;
             const nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : -1; // (exactly on top of it: straight up)
             const power = Math.pow(1 - Math.min(1, d / reach), MINE_FALLOFF);
-            const k = (m.n * MINE_STACK_FACTOR) * (MINE_KICK_MIN + (MINE_KICK_MAX - MINE_KICK_MIN) * power);
+            const k = Math.pow(MINE_STACK_FACTOR, m.n - 1) * (MINE_KICK_MIN + (MINE_KICK_MAX - MINE_KICK_MIN) * power);
             kx += nx * k;
             ky += ny * k;
         }
@@ -118,7 +118,7 @@ function detonateMines(p) {
         if (q.boost !== undefined) { // a ball already flying fast: lift its speed cap for a moment so the push is not clipped (same as Explode)
             const s = Math.hypot(q.vx, q.vy);
             if (s > BALL_VMAX)
-                q.boost = Math.max(q.boost, Math.min(1, (s - BALL_VMAX) / (PAD_MAX - BALL_VMAX)));
+                liftBallCap(q, s);
         }
     }
     for (let i = mines.length - 1; i >= 0; i--)

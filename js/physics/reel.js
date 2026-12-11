@@ -23,7 +23,7 @@
 // THE VICTIM STEERS: their arrow keys add a push along the arc (the part of the arrow that points along the circle round you), so they can pump the swing, brake it or reverse it,
 // and weight makes them heavy, which hauls YOU toward them instead of them toward you. Nothing about it is fatal: the point is to carry them into the death ball, a decoy or an arrow.
 // A hook on a player breaks when: you let go, the grapple meter runs out, they die, they go Awakened, or the rope is stretched absurdly far (a portal / warp / swap).
-const REEL_FOE_TEAMMATES = false;   // can the hook take teammates too?
+const REEL_FOE_TEAMMATES = true;    // can the hook take teammates too?
 const REEL_FOE_BIAS = 0.6;          // x: a player's distance counts this much when the grapple picks its nearest target (< 1 = players win over the floor / ball if they are in reach)
 const REEL_FOE_SHARE = 0.8;         // how much of the rope's correction the VICTIM takes (the rest moves you): high = you are the anchor and they swing around you
 const REEL_FOE_SHARE_HEAVY = 0.5;   // the same while the victim holds WEIGHT: now you are dragged as much as they are
@@ -152,7 +152,7 @@ mixin(Player, {
             b.vy += uy * add;
             const s = Math.hypot(b.vx, b.vy);
             if (s > BALL_VMAX && b.boost !== undefined) // a big shot lifts the ball's speed cap for a moment, like a hatchet hit
-                b.boost = Math.max(b.boost, Math.min(1, (s - BALL_VMAX) / (PAD_MAX - BALL_VMAX)));
+                liftBallCap(b, s);
         } else if (vr > want && Math.abs(vt) > REEL_SWIRL_MIN_V) { // moving out faster than the rope pays out: turn the excess into sideways speed instead of letting the leash eat it
             const excess = vr - want, dr = excess * Math.min(1, REEL_SWIRL * DT), vr2 = vr - dr;
             const vt2 = Math.sign(vt) * Math.sqrt(vt * vt + vr * vr - vr2 * vr2); // same speed, rotated toward the tangent (the way it was already circling)
@@ -179,3 +179,5 @@ mixin(Player, {
         }
     },
 });
+
+

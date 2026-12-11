@@ -2,6 +2,7 @@
 // Your active body is the Player itself (p.s = its share of full size, p.r its radius). The other bodies are p.clones: [{ x, y, vx, vy, s, r }], plain data, so they save / load / interpolate like everything else.
 // The sizes of all your bodies always add up to 1. Load after mines.js, before game/rules.js (which calls stepSplit() and splitSurvive()).
 const splitR = s => SPLIT_BASE_R * Math.sqrt(s); // s = share of full AREA
+const splitClones = () => players.flatMap(q => q.alive && q.clones ? q.clones : []); // every living player's Split copies (portals and swaps treat them as bodies)
 const playerReach = p => RANGE * Math.pow(p.s === undefined ? 1 : p.s, SPLIT_RANGE_POW); // a player's grapple range, shrunk by splitting
 
 function adoptBody(p, c) { // the player's active body becomes c
@@ -22,7 +23,7 @@ function splitMake(p) {
     if (p.ground)
         p.y += old - r; // keep your feet where they were
     // the copy is left behind, on the opposite side and thrown backwards; you (the active body) go the way you aimed
-    p.clones.push({ x: p.x - ux * r, y: p.y - uy * r, vx: p.vx - ux * SPLIT_KICK, vy: p.vy - uy * SPLIT_KICK - SPLIT_HOP, s, r, lock: SPLIT_LOCK });
+    p.clones.push({ x: p.x - ux * r, y: p.y - uy * r, vx: p.vx - ux * SPLIT_KICK, vy: p.vy - uy * SPLIT_KICK - SPLIT_HOP, s, r, lock: SPLIT_LOCK, own: p.id });
     p.x += ux * r;
     p.y += uy * r;
     p.vx += ux * SPLIT_KICK;
@@ -35,7 +36,7 @@ function splitSwitch(p) { // weight + special: take control of the next copy; yo
     if (!p.clones.length)
         return false;
     const c = p.clones.shift();
-    p.clones.push({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, s: p.s, r: p.r, lock: SPLIT_SWITCH_LOCK });
+    p.clones.push({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, s: p.s, r: p.r, lock: SPLIT_SWITCH_LOCK, own: p.id });
     adoptBody(p, c);
     p.splitLock = SPLIT_SWITCH_LOCK;
     return true;

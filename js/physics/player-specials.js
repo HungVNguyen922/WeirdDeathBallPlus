@@ -62,7 +62,7 @@ mixin(Player, {
             if (q.boost !== undefined) { // a ball already flying fast: lift its speed cap for a moment (like a crash shot or a hatchet hit) so the push is not clipped
                 const s = Math.hypot(q.vx, q.vy);
                 if (s > BALL_VMAX)
-                    q.boost = Math.max(q.boost, Math.min(1, (s - BALL_VMAX) / (PAD_MAX - BALL_VMAX)));
+                    liftBallCap(q, s);
             }
         };
         for (const q of players)
@@ -103,6 +103,8 @@ mixin(Player, {
         this.netSide = this.x < NETX ? 0 : 1;
     },
 });
+
+
 
 
 

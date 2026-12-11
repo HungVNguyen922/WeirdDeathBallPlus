@@ -17,7 +17,7 @@ const PICK_DESC = { // two short lines under the highlighted special
     swap: ['Hold, turn the cone, release: trade', 'places. Weight = furthest. Players', 'get a 2 s warning first.'],
     smoke: ['A cloud hides you, keys too, and', 'projectiles pass through you inside it.'],
     portal: ['Hold, turn with the arrows,', 'release. Two linked portals.'],
-    pong: ['Ball spin x3 and its curve bends', 'hard. Hold weight: reverses it.'],
+    pong: ['Ball spin x5 and its curve bends', 'hard. Hold weight: reverses it.'],
     mines: ['Plant mines on surfaces (1 s).', 'Hold special + weight: blast.'],
     accelerator: ['Press to drop nodes. Lines link', 'every node; crossing one speeds', 'you up, and the ball you held.'],
     split: ['Halve yourself, leave a copy.', 'Touch a copy to merge back.', 'Weight + key: swap bodies.'],
@@ -240,3 +240,5 @@ function drawPickScreen() {
     if (pick.go > 0) drawGetReadyBanner(tm);
     cx.restore();
 }
+
+

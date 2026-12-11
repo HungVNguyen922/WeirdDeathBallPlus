@@ -72,7 +72,7 @@ function batStep(p, c, ball) {
         if (b.boost !== undefined) { // balls: big hits raise the speed cap briefly, like a hatchet hit
             const sp2 = Math.hypot(b.vx, b.vy);
             if (sp2 > BALL_VMAX)
-                b.boost = Math.max(b.boost, Math.min(1, (sp2 - BALL_VMAX) / (PAD_MAX - BALL_VMAX)));
+                liftBallCap(b, sp2);
         }
         if (b === ball)
             b.pull = { t: BAT_FX, ux, uy, col: p.color }; // streak (only the death ball's timer is stepped in rules.js, so decoys get none)
@@ -82,3 +82,5 @@ function batStep(p, c, ball) {
         }
     }
 }
+
+

@@ -173,7 +173,7 @@ function crashShot(p, b) {
     crashPush(p.crashK, b, vx0, vy0);
     const s = Math.hypot(b.vx, b.vy);
     if (s > BALL_VMAX)
-        b.boost = Math.max(b.boost, Math.min(1, (s - BALL_VMAX) / (PAD_MAX - BALL_VMAX)));
+        liftBallCap(b, s);
     return hit;
 }
 // Awakened crash: scale the speed body b just gained from a collision (it was moving at vx0, vy0 before) by the crasher's k, so the push it gets from them is k times as hard.
@@ -186,7 +186,7 @@ function crashPush(k, b, vx0, vy0) {
     if (b.boost !== undefined) {
         const s = Math.hypot(b.vx, b.vy);
         if (s > BALL_VMAX)
-            b.boost = Math.max(b.boost, Math.min(1, (s - BALL_VMAX) / (PAD_MAX - BALL_VMAX)));
+            liftBallCap(b, s);
     }
 }
 // Plinko peg: same bounce as the hatchet. Every contact launches the thing off the peg along the contact normal with PAD_E x its

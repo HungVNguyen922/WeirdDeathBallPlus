@@ -72,7 +72,7 @@ function arrowStrike(a) {
                     const s = a.owner.arrowSend;
                     b.vx = (foe.x - b.x) / fd * s;
                     b.vy = (foe.y - b.y) / fd * s;
-                    b.boost = Math.max(b.boost, Math.min(1, Math.max(0, s - BALL_VMAX) / (PAD_MAX - BALL_VMAX)));
+                    liftBallCap(b, s);
                     return true;
                 }
             }
@@ -80,7 +80,7 @@ function arrowStrike(a) {
             b.vy += a.vy * ARROW_BALL_K;
             const s = Math.hypot(b.vx, b.vy);
             if (s > BALL_VMAX) // big hits raise the ball's speed cap briefly, like a hatchet hit
-                b.boost = Math.max(b.boost, Math.min(1, (s - BALL_VMAX) / (PAD_MAX - BALL_VMAX)));
+                liftBallCap(b, s);
             return true;
         }
     return false;

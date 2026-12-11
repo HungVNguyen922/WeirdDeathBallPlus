@@ -109,7 +109,7 @@ PROJ_TYPES.fireball = {
         if (b.boost !== undefined) {
             const s = Math.hypot(b.vx, b.vy);
             if (s > BALL_VMAX)
-                b.boost = Math.max(b.boost, Math.min(1, (s - BALL_VMAX) / (PAD_MAX - BALL_VMAX)));
+                liftBallCap(b, s);
         }
         if (f.owner && !f.owner.sim) {
             const sp = Math.hypot(b.vx, b.vy) || 1;
@@ -259,7 +259,7 @@ function fighterHits(p, m, mv, ball) {
         if (isBall) { // (was `if (ball)`, which is always true and would write NaN into a player's boost)
             const s = Math.hypot(b.vx, b.vy);
             if (s > BALL_VMAX)
-                b.boost = Math.max(b.boost, Math.min(1, (s - BALL_VMAX) / (PAD_MAX - BALL_VMAX)));
+                liftBallCap(b, s);
         }
         if (!p.sim && !seen) { // the effect only fires on the first contact
             const sp = Math.hypot(nvx, nvy) || 1, cd = Math.min(box.r, d);
@@ -374,3 +374,4 @@ mixin(Player, {
         }
     },
 });
+

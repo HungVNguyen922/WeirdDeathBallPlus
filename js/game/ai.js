@@ -31,7 +31,7 @@ const AI_RESCUE_MARGIN = 7;              // a rescue grab only has to keep this 
 const AI_DASH_USE = 0.35;                 // chance that a latch is allowed to use the dash shot at all (0 = never dashes, 1 = old behaviour). The rest of the time it shoots with the rope alone.
 const AI_THREAT = 50; // dodge when the ball would get this close (u; touching is 30)
 const AI_SPECIALS = true;                  // false = the AI only ever uses Dash, like before
-const AI_SPECIAL_POOL = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke'];
+const AI_SPECIAL_POOL = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke', 'pong', 'mines', 'split', 'accelerator', 'builder'];
 const AI_BAT_SEE = 300;                    // u: only look at the death ball for a swing when it is this close (the rollouts are not free)
 const AI_BAT_MELEE = 50;                   // u: an enemy this far beyond the bat's reach is still looked at for a melee swing (they may walk into it)
 const AI_BARB_HOLD = 1.1;                  // s: how long a barbwire that is out is held (its cooldown is 2x the time it was out)
@@ -2297,7 +2297,9 @@ function aiSpHopper(me, A, k) {
     // OPENING: holding the ball at the net as the round starts
     if (me.onBall && me.tball === ball && A.hclRound !== rnd && Math.abs(me.x - NETX) < AI_HOP_CLIMB_NEAR && Math.abs(ball.x - NETX) < AI_HOP_CLIMB_NEAR && Math.hypot(ball.vx, ball.vy) < 250 && (me.x - NETX) * s < 40) {
         A.hclRound = rnd;
-        A.sp = { id: 'hclimb', t: 0 };
+        const pl = aiHclPlan(me);
+        if (pl)
+            A.sp = { id: 'hclimb', t: 0, T1: pl.T1, push: pl.push, T2: AI_HCL_T2, hs: { t: 0, dashT: null, plan: pl.plan, noDash: true } };
         return;
     }
     if (me.cd.hopper > 0 || me.onBall || me.rope || me.pending || !me.ground || me.clinging)
@@ -2359,13 +2361,78 @@ function aiHopRun(me, A, k, S) {
     k.r = tx > me.x;
     k.l = tx < me.x;
 }
-function aiHclimbRun(me, A, k, S) { // the opening: into the net and up it, the rope on the ball drags it up with us
-    S.t += DT;
+// THE OPENING NET CLIMB. Walking up the net with the ball on the rope is only worth it if it does not get us killed (the ball whips round behind us faster than we can steer once we are
+// up there), so the plan is rolled forward first: climb for T1 s, then swing the ball with one of the usual tethered plans for T2 s. Only a plan that stays clear of the ball the whole way
+// (and does not give the goal away) is played, the best-looking one; if none does, we do not climb at all and the usual tethered play carries on.
+const AI_HCL_T1 = [0.1, 0.35, 0.8];
+const AI_HCL_PUSH = [1, 0];                // the net angle: 1 = push into the net while climbing, 0 = just climb (no push, the rope's pull decides)   // s of climbing before the swing
+const AI_HCL_PLANS = ['sling', 'loopO', 'hold'];
+const AI_HCL_T2 = 1.2;                     // s of swinging up there
+function aiHclKeys(me, b, S, k) {
     const s = aiSide(me);
-    if (S.t > 2.5 || !me.onBall || me.tball !== ball || me.y < NET_TOP + me.r + 8 || (me.x - NETX) * s > 40) { A.sp = null; A.spCool = 0.3; return; }
-    k.r = s > 0;
-    k.l = s < 0;
-    k.up = true;
+    if (S.t < S.T1) {
+        k.z = true;                            // keep the rope on
+        k.r = S.push && s > 0;
+        k.l = S.push && s < 0;
+        k.up = true;
+    } else
+        aiHeldKeys(me, b, S.hs, k);
+}
+const AI_HCL_MARGIN = 8;                  // u: the ball has to stay this much further off than touching all the way (the real ball never matches the rollout exactly: an enemy on the rope, a tick of lag)
+const AI_HCL_JIT = [[0, 0], [30, 0], [-30, 0]]; // the ball starts a little off in each trial: a plan has to survive all of them (in testing the real ball drifts ~30 u off the rolled one within a second, e.g. an enemy on the rope; 18 was not enough)
+function aiHclPlan(me) {
+    const fx = snapshotFx(); // (a rolled ball nudges the pegs and the saw: put them back)
+    try { return aiHclPlanRun(me); } finally { restoreFx(fx); }
+}
+function aiHclPlanRun(me) {
+    let best = null;
+    const s = aiSide(me), V0 = aiSimNew(me);
+    for (const T1 of AI_HCL_T1)
+      for (const push of AI_HCL_PUSH)
+        for (const plan of AI_HCL_PLANS) {
+            let ok = true, goal = 0, end = null;
+            for (const [jx, jy] of AI_HCL_JIT) {
+                const S = { T1, push, T2: AI_HCL_T2, t: 0, hs: { t: 0, dashT: null, plan, noDash: true } }, V = aiSimFork(V0);
+                V.b.x += jx;
+                V.b.y += jy;
+                for (let i = 0, n = Math.round((T1 + AI_HCL_T2) / DT); i < n && ok; i++) {
+                    const k = aiNoKeys();
+                    aiHclKeys(V.me, V.b, S, k);
+                    S.t += DT;
+                    const sc = aiSimStep(V, k);
+                    if (V.me.alive === false || aiGap(V) < V.me.r + V.b.r + AI_HCL_MARGIN)
+                        ok = false;
+                    else if (sc !== null) {
+                        goal = sc === me.team ? 1 : -1;
+                        if (goal < 0)
+                            ok = false;
+                        break;
+                    }
+                }
+                if (!ok)
+                    break;
+                if (!end)
+                    end = V;
+            }
+            if (!ok)
+                continue;
+            const v = goal * 400 - (end.b.x - NETX) * s + (end.b.y < end.me.y ? 30 : 0); // a goal for us; else the ball ending up on their side (and above us)
+            if (!best || v > best.v)
+                best = { v, T1, push, plan };
+        }
+    return best;
+}
+function aiHclimbRun(me, A, k, S) {
+    S.t += DT;
+    if (S.t > S.T1 + S.T2 || !me.onBall || me.tball !== ball) { A.sp = null; A.spCool = 0.3; return; }
+    const dx = me.x - ball.x, dy = me.y - ball.y, g = Math.hypot(dx, dy) || 1, closing = ((ball.vx - me.vx) * dx + (ball.vy - me.vy) * dy) / g;
+    if (g < me.r + ball.r + 70 && closing > 200) { // the real ball is not the rolled one: it is about to get us. Let go of the rope now (and carry on with the usual play)
+        k.z = false;
+        A.sp = null;
+        A.spCool = 0.3;
+        return;
+    }
+    aiHclKeys(me, ball, S, k);
 }
 function aiSpBoomerang(me, A, k) {
     if (me.cd.boomerang > 0 || me.onBall || me.casts.length || (typeof boomCount === 'function' && boomCount(me) > 0))
@@ -2415,31 +2482,54 @@ function aiSpSmoke(me, A, k) {
 function aiSpPortal(me, A, k) {
     if (me.casts.length || me.pcast || me.onBall || me.rope || me.pending)
         return;
-    const s = aiSide(me), mine = portals.filter(q => q.owner === me), away = (me.x - NETX) * s > 80;
+    const s = aiSide(me), mine = portals.filter(q => q.owner === me), away = (me.x - NETX) * s > 80, home = (me.x - NETX) * s < -60;
     if (mine.length >= 2) { // a pair: if we are over the net, walk into the one on their half and come out at home
         const far = mine.find(q => (q.x - NETX) * s > 0);
-        if (away && far && me.ground && Math.abs(far.x - me.x) < AI_PORTAL_WALK && A.retCool <= 0 && (aiForecast(ball).end !== -aiGoalSign(me) || true))
+        if (away && far && me.ground && Math.abs(far.x - me.x) < AI_PORTAL_WALK && A.retCool <= 0)
             A.sp = { id: 'pwalk', t: 0, pid: far.id };
         return;
     }
     if (me.cd.portal > 0 || !me.ground)
         return;
-    const homeX = NETX - s * NETX * 0.5;
-    if (mine.length === 0 && (me.x - NETX) * s < -60 && Math.abs(me.x - homeX) < 150 && !aiDodge(me, ball, me.r, W - me.r))
-        A.sp = { id: 'portal', t: 0 };       // the home portal
-    else if (mine.length === 1 && away && !aiFoes(me).some(q => Math.hypot(q.x - me.x, q.y - me.y) < 140) && (mine[0].x - NETX) * s < 0)
-        A.sp = { id: 'portal', t: 0 };       // the portal on their side: our way back
+    // DEFENCE: the ball is going to score on us and passes right by where we stand: put a portal on ourselves (we are the one standing in its way) and step back out of it; the ball goes in and
+    // comes out of the other end. Needs the other end to exist already (so it is the second one).
+    if (mine.length === 1) {
+        const f = aiForecast(ball);
+        if (f.end === -aiGoalSign(me) && f.path.length > 20) {
+            const hit = f.path.findIndex((q, i) => i * DT > 0.2 && i * DT < 1.2 && Math.hypot(q.x - me.x, q.y - me.y) < PORTAL_R + ball.r + 20);
+            if (hit >= 0 && Math.hypot(ball.vx, ball.vy) > 300 && Math.hypot(ball.x - mine[0].x, ball.y - mine[0].y) > 120) {
+                A.sp = { id: 'portal', t: 0, back: Math.sign(me.x - ball.x) || s };
+                return;
+            }
+        }
+    }
+    const homeX = NETX - s * NETX * 0.5, calm = !aiFoes(me).some(q => Math.hypot(q.x - me.x, q.y - me.y) < 140) && !aiDodge(me, ball, me.r, W - me.r);
+    if (!calm)
+        return;
+    if (mine.length === 0) {
+        if ((home && Math.abs(me.x - homeX) < 200) || away)
+            A.sp = { id: 'portal', t: 0 };     // the first one: at home, or (if we are already over there) on their side
+    } else if ((mine[0].x - NETX) * s < 0 ? away : home) { // the second goes on the other side of the net from the first
+        A.sp = { id: 'portal', t: 0 };
+    } else if (home && Math.abs(me.x - mine[0].x) > 260 && Math.hypot(ball.vx, ball.vy) < 600) { // not over there (yet): a pair on our own half, one at each end of it, so a shot can be caught and sent out the other
+        A.sp = { id: 'portal', t: 0 };
+    }
 }
 function aiPortalRun(me, A, k, S) {
     S.t += DT;
     if (S.t < 0.05)
         k.sp = true;                           // hold: anchors it where we stand, pointing up
-    else {
+    else if (S.back && S.t < 0.35) {           // (a portal put on ourselves to catch a shot: step out of it)
+        k.sp = false;
+        k.r = S.back > 0;
+        k.l = S.back < 0;
+    } else {
         k.sp = false;
         A.sp = null;
         A.spCool = 1;
     }
-    k.l = k.r = false;
+    if (!S.back)
+        k.l = k.r = false;
 }
 function aiPwalkRun(me, A, k, S) {
     S.t += DT;
@@ -2494,6 +2584,201 @@ function aiSwapRun(me, A, k, S) {
         A.spCool = 1;
     }
 }
+
+// ================= SWERVE (id 'pong') / MINES / SPLIT / ACCELERATOR / BUILDER =================
+// SWERVE : press once the ball is in flight and spinning: x5 spin and an instant bend. The AI rolls the shot forward as it is, swerved, and swerved with weight (the other way round), and
+//          presses (with weight when that is the better curve) if the swerve wins by enough. A weighted swerve drops an overhand onto the enemy, a plain one an underhand.
+// MINES  : plant (a) a stack on our own goal (an emergency save, and exponential: 4+ beat Explode), (b) a few on our own side of the net. Blow them (special + weight) when they push the ball
+//          somewhere better, or throw an enemy off their spot.
+// SPLIT  : one split, the big half staying home (so its grapple reach stays usable); switch to the copy when it is better placed for the ball, or to dodge a ball that would kill us.
+// ACCELERATOR: nodes alternate between low (floor) and high (near the ceiling) close together, so a shot crossing the gap crosses a line ("screen").
+// BUILDER: blocks thrown at an enemy who is close (zoning / body-blocking) and into the path of a ball that is coming at our goal.
+const AI_SWERVE_GAIN = 150;                // a swerve must beat the plain shot by this much (rollout units)
+const AI_SWERVE_MIN_V = 250;               // u/s: slower balls are not worth it
+const AI_SWERVE_MIN_W = 1.5;               // rad/s of spin the ball needs (no spin: x5 of nothing)
+const AI_MINE_GOAL_N = 4;                  // mines stacked on our goal
+const AI_MINE_GOAL_X = 90;                 // u from our goal wall
+const AI_MINE_NET_N = 2;                   // mines near the net on our side
+const AI_MINE_GAIN = 200;                  // a blast must be worth this much to the ball's fate
+const AI_ACC_PAIR = 380;                   // u: a node should be this close (sideways) to the one before it
+const AI_ACC_HIGH = 230;                   // y above which a node counts as a high one
+const AI_BLD_RANGE = 520;                  // u: an enemy this close gets a block
+const aiOwnGoalX = me => (aiSide(me) > 0 ? 0 : W);
+function aiSwerveBall(b0, rev) { // what a Swerve cast does to the ball (physics/player-casts.js 'pong')
+    const b = aiBallCopy(b0), wm = ballWMax({ wBoost: 1 });
+    b.w = Math.max(-wm, Math.min(wm, b.w * (rev ? -PONG_SPIN_MULT : PONG_SPIN_MULT)));
+    b.wBoost = 1;
+    const turn = Math.sign(b.w) * PONG_TURN * Math.min(1, Math.abs(b.w) / BALL_W_MAX), c = Math.cos(turn), sn = Math.sin(turn), vx = b.vx, vy = b.vy;
+    b.vx = vx * c - vy * sn;
+    b.vy = vx * sn + vy * c;
+    return b;
+}
+function aiSpPong(me, A, k) {
+    if (me.cd.pong > 0 || me.onBall || me.casts.length || Math.abs(ball.w) < AI_SWERVE_MIN_W || Math.hypot(ball.vx, ball.vy) < AI_SWERVE_MIN_V || players.some(q => q.onBall && q.tball === ball))
+        return;
+    const atk = aiGoalSign(me), foes = aiFoes(me);
+    if (!foes.length || Math.sign(ball.vx) !== atk)
+        return;                                // only a shot on its way to their end
+    const sn = foes.map(aiEnemySnap), v0 = aiRollWorld(atk, aiEnemySnap(me), aiBallCopy(ball), sn.map(e => ({ ...e })));
+    let best = null;
+    for (const rev of [false, true]) {
+        const v = aiRollWorld(atk, aiEnemySnap(me), aiSwerveBall(ball, rev), sn.map(e => ({ ...e })));
+        if (v - v0 >= AI_SWERVE_GAIN && v > 100 && (!best || v > best.v))
+            best = { v, rev };
+    }
+    if (best) {
+        k.sp = true;
+        k.x = best.rev;
+        A.spCool = 0.6;
+    }
+}
+function aiMineKick(me, q) { // the push all of our mines would give body q (the same formula as detonateMines)
+    let kx = 0, ky = 0;
+    for (const m of mines)
+        if (m.owner === me) {
+            const my = mineY(m), dx = q.x - m.x, dy = q.y - my, d = Math.hypot(dx, dy), reach = MINE_R + (q.r || 0);
+            if (d > reach)
+                continue;
+            const nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : -1, power = Math.pow(1 - Math.min(1, d / reach), MINE_FALLOFF), kk = Math.pow(MINE_STACK_FACTOR, m.n - 1) * (MINE_KICK_MIN + (MINE_KICK_MAX - MINE_KICK_MIN) * power);
+            kx += nx * kk;
+            ky += ny * kk;
+        }
+    const km = Math.hypot(kx, ky);
+    return km > MINE_KICK_CAP ? { kx: kx * MINE_KICK_CAP / km, ky: ky * MINE_KICK_CAP / km, km: MINE_KICK_CAP } : { kx, ky, km };
+}
+function aiSpMines(me, A, k) {
+    if (me.casts.length)
+        return;
+    const n = mineCount(me), foes = aiFoes(me), s = aiSide(me), atk = aiGoalSign(me);
+    A.mineHit = Math.max(0, (A.mineHit || 0) - 2 * DT);
+    if (n) { // BLAST?
+        const kb = aiMineKick(me, ball);
+        let fire = false;
+        if (kb.km > 300 && !(me.onBall && me.tball === ball)) {
+            const sn = foes.map(aiEnemySnap), b1 = aiBallCopy(ball);
+            b1.vx += kb.kx;
+            b1.vy += kb.ky;
+            const v0 = aiRollWorld(atk, aiEnemySnap(me), aiBallCopy(ball), sn.map(e => ({ ...e }))), v1 = aiRollWorld(atk, aiEnemySnap(me), b1, sn.map(e => ({ ...e })));
+            fire = v1 - v0 >= AI_MINE_GAIN && v1 > -150;
+        }
+        if (!fire && aiMineKick(me, me).km < 120)  // an enemy thrown out of their spot (we are not caught in it ourselves)
+            fire = foes.some(q => { const ke = aiMineKick(me, q); return ke.km > 900 && !q.onBall; }) && (A.mineHit || 0) <= 0;
+        if (fire) {
+            A.sp = { id: 'mboom', t: 0 };
+            return;
+        }
+    }
+    if (me.cd.mines > 0 || n >= MINE_MAX || !me.ground || me.onBall || me.rope || me.pending || aiUrgent(me))
+        return;
+    const own = aiOwnGoalX(me), ballFar = Math.hypot(ball.x - me.x, ball.y - me.y) > 450 && Math.hypot(ball.vx, ball.vy) < 700;
+    if (!ballFar)
+        return;
+    const atGoal = mines.filter(m => m.owner === me && Math.abs(m.x - own) < 190).reduce((a, m) => a + m.n, 0), atNet = mines.filter(m => m.owner === me && Math.abs(m.x - NETX) < 160).reduce((a, m) => a + m.n, 0);
+    let tx = null;
+    if (atGoal < AI_MINE_GOAL_N)
+        tx = own + (own === 0 ? 1 : -1) * AI_MINE_GOAL_X;
+    else if (atNet < AI_MINE_NET_N && (ball.x - NETX) * s > 0) // the ball is on their side: a safe moment to go to our end of the net
+        tx = NETX - s * 70;
+    if (tx === null)
+        return;
+    const sf = nearestSurface(me.x, me.y);
+    if (Math.abs(me.x - tx) < 55 && sf && sf.d <= MINE_REACH) {
+        k.sp = true;
+        A.spCool = 0.3;
+    } else if (Math.abs(me.x - tx) < 650 && (ball.x - NETX) * s > -40)
+        A.sp = { id: 'mwalk', t: 0, tx };      // walk over to the spot (only while the ball is not on our side)
+}
+function aiMwalkRun(me, A, k, S) {
+    S.t += DT;
+    if (S.t > 3 || me.onBall || Math.abs(me.x - S.tx) < 40 || !me.ground || (ball.x - NETX) * aiSide(me) < -80 || aiUrgent(me)) { A.sp = null; A.spCool = 0.2; return; }
+    k.r = S.tx > me.x;
+    k.l = S.tx < me.x;
+}
+function aiMboomRun(me, A, k, S) { // hold the special key, then press weight on top of it: every mine goes off
+    S.t += DT;
+    k.sp = true;
+    k.x = S.t > 0.02 && S.t < 0.04;
+    if (S.t >= 0.05) { A.sp = null; A.spCool = 1; A.mineHit = 3; }
+}
+function aiSpSplit(me, A, k) {
+    if (me.casts.length || me.onBall || !me.clones)
+        return;
+    const f = aiForecast(ball), s = aiSide(me), atk = aiGoalSign(me);
+    // DODGE: the ball is about to get us and there is a copy to carry on as (the old body is left to be destroyed)
+    const bv = Math.hypot(ball.vx, ball.vy), dx = me.x - ball.x, dy = me.y - ball.y, d = Math.hypot(dx, dy);
+    if (me.clones.length && me.splitLock <= 0 && d < me.r + ball.r + 170 && bv > 500 && (ball.vx * dx + ball.vy * dy) / (bv * Math.max(d, 1)) > 0.8) {
+        k.sp = true; k.x = true; A.spCool = 0.5;
+        return;
+    }
+    // TAKE OVER: a copy that is far better placed to deal with a ball coming at our goal
+    if (me.clones.length && me.splitLock <= 0 && f.end === -atk && d > 350) {
+        const c = me.clones.reduce((a, q) => (Math.hypot(q.x - ball.x, q.y - ball.y) < Math.hypot(a.x - ball.x, a.y - ball.y) ? q : a));
+        if (Math.hypot(c.x - ball.x, c.y - ball.y) < d - 250 && c.lock <= 0) {
+            k.sp = true; k.x = true; A.spCool = 0.8;
+            return;
+        }
+    }
+    // SPLIT: one split only (the halves stay as big as they can: the grapple reach shrinks with the size). The copy is left behind on our half; we go on over the net.
+    if (me.cd.split > 0 || me.clones.length || !me.ground || me.s < 1 - 1e-6 || aiUrgent(me) || aiFoes(me).some(q => Math.hypot(q.x - me.x, q.y - me.y) < 320))
+        return;
+    if ((me.x - NETX) * s > -40 && (me.x - NETX) * s < 260) { // near the net, on our side: set the copy up at home
+        k.r = s > 0;
+        k.l = s < 0;
+        k.up = true;                           // (the way we hold is the way the active half goes)
+        k.sp = true;
+        A.spCool = 0.5;
+    }
+}
+function aiSpAccelerator(me, A, k) {
+    if (me.cd.accelerator > 0 || me.casts.length || me.onBall || me.rope || me.pending || aiUrgent(me) || !me.alive)
+        return;
+    const mine = statics.filter(q => q.type === 'accelerator' && q.owner === me).sort((a, b) => b.id - a.id), last = mine[0];
+    const fl = aiFloorY(me.x), low = me.y > fl - 70 && me.ground, high = me.y < AI_ACC_HIGH;
+    if (!last) { // the first node: low, on our side of the net
+        if (low && (me.x - NETX) * aiSide(me) < -80) { k.sp = true; A.spCool = 0.4; }
+        return;
+    }
+    const wantHigh = last.y > AI_ACC_HIGH, sameSide = (last.x - NETX) * (me.x - NETX) > 0;
+    if (sameSide && Math.abs(me.x - last.x) < AI_ACC_PAIR && Math.abs(me.x - last.x) > 60 && ((wantHigh && high) || (!wantHigh && low))) {
+        k.sp = true;
+        A.spCool = 0.4;
+    } else if (mine.length >= ACCELERATOR_MAX && (!sameSide || Math.abs(me.x - last.x) > 3 * AI_ACC_PAIR) && low) { // a screen on this side is done: start the next one here
+        k.sp = true;
+        A.spCool = 0.4;
+    }
+}
+function aiSpBuilder(me, A, k) {
+    if (me.cd.builder > 0 || me.casts.length || me.onBall || me.rope || me.pending)
+        return;
+    const s = aiSide(me), foes = aiFoes(me), atk = aiGoalSign(me);
+    // a ball coming at our goal, close: put something in its way
+    const f = aiForecast(ball);
+    if (f.end === -atk && Math.hypot(ball.x - me.x, ball.y - me.y) < 330 && Math.hypot(ball.vx, ball.vy) > 350 && Math.abs(ball.x - aiOwnGoalX(me)) < NETX) {
+        const dx = ball.x - me.x, dy = ball.y - me.y;
+        k.r = dx > 30; k.l = dx < -30; k.up = dy < -60 && Math.abs(dx) < 80; k.dn = false; k.x = false;
+        k.sp = true;
+        A.spCool = 0.8;
+        return;
+    }
+    let tgt = null;
+    for (const q of foes) {
+        const dx = q.x - me.x, dy = q.y - me.y;
+        if (Math.abs(dx) > AI_BLD_RANGE || Math.abs(dx) < 60 || netBetween(me, q) || Math.abs(dy) > 240)
+            continue;
+        if (!tgt || Math.abs(dx) < Math.abs(tgt.x - me.x))
+            tgt = q;
+    }
+    if (!tgt)
+        return;
+    const dx = tgt.x - me.x, ground = tgt.y > aiFloorY(tgt.x) - 60;
+    k.r = dx > 0;
+    k.l = dx < 0;
+    k.up = !ground;                            // up: a flat slab aimed at someone in the air; level: a square
+    k.dn = false;
+    k.x = ground && Math.abs(dx) < 300;        // weight + sideways: a ramp (a wedge) to shove them into the air... square otherwise
+    k.sp = true;
+    A.spCool = 1.2;
+}
 function aiSpecialRun(me, A, k) {
     const S = A.sp;
     if (S.id === 'mario') { // hold the key (arrows held on the shove's line) for the charge, then let go with the arrows still held: the shove fires
@@ -2516,6 +2801,10 @@ function aiSpecialRun(me, A, k) {
         aiPwalkRun(me, A, k, S);
     else if (S.id === 'swap')
         aiSwapRun(me, A, k, S);
+    else if (S.id === 'mwalk')
+        aiMwalkRun(me, A, k, S);
+    else if (S.id === 'mboom')
+        aiMboomRun(me, A, k, S);
     else if (S.id === 'dca')
         aiDcaRun(me, A, k, S);
     else if (S.id === 'arrow')
@@ -2589,7 +2878,12 @@ function aiSpecialOne(me, A, k, slotId, slot) {
         boomerang: aiSpBoomerang,
         portal: aiSpPortal,
         swap: aiSpSwap,
-        smoke: aiSpSmoke
+        smoke: aiSpSmoke,
+        pong: aiSpPong,
+        mines: aiSpMines,
+        split: aiSpSplit,
+        accelerator: aiSpAccelerator,
+        builder: aiSpBuilder
     }[id];
 
     if (f) {

@@ -105,7 +105,7 @@ function placePortal(p, c) {
         portals.splice(portals.indexOf(mine[0]), 1); // the oldest closes
     const q = { id: ++portalSeq, x: c.x, y: c.y, ang: c.ang, owner: p, team: p.team, flash: 1 };
     portals.push(q);
-    for (const b of [...players, ball, ...decoys, ...projectiles]) // whatever is already inside it is ignored until it leaves
+    for (const b of [...players, ball, ...decoys, ...projectiles, ...(typeof splitClones === 'function' ? splitClones() : [])]) // whatever is already inside it is ignored until it leaves
         if (b.alive !== false && Math.hypot(b.x - q.x, b.y - q.y) < PORTAL_R + (b.r || 0))
             b.pLock = q.id;
     p.cd.portal = PORTAL_COOLDOWN; // (player.js ticks every entry of p.cd down, and reset() fills it from the ABILITY table)
@@ -130,7 +130,7 @@ function portalCasts() {
 function stepPortals() { // once per tick, after the bodies have moved
     for (const q of portals)
         q.flash = Math.max(0, (q.flash || 0) - DT / PORTAL_FX);
-    const once = [...players.filter(p => p.alive), ball, ...decoys]; // everything that moves in one step per tick
+    const once = [...players.filter(p => p.alive), ball, ...decoys, ...(typeof splitClones === 'function' ? splitClones() : [])]; // everything that moves in one step per tick (a Split copy goes through like anything else)
     for (const b of once)
         portalPass(b);
     portalCasts();
@@ -150,3 +150,5 @@ function stepPortals() { // once per tick, after the bodies have moved
             p.tball = null;
         }
 }
+
+
