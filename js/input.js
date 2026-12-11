@@ -39,6 +39,19 @@ function setAI(i, on) {
 }
 for (const i of [0, 1, 2, 3])
     document.getElementById('ai' + i).addEventListener('click', () => { setAI(i, !ai[i].on); cv.focus(); });
+// ---- AI level 1..10 (game/ai.js: reaction lag, how often it uses its special, whether it hunts counter boosts). One slider for every computer player; remembered between visits ----
+{
+    const sl = document.getElementById('ailevel'), lab = document.getElementById('ailevelv');
+    const show = () => { lab.textContent = aiLevel; sl.value = aiLevel; };
+    try { const v = parseInt(localStorage.getItem('wdb.ailevel'), 10); if (v >= 1 && v <= 10) setAILevel(v); } catch (e) { /* storage blocked: stay at 10 */ }
+    show();
+    sl.addEventListener('input', () => {
+        setAILevel(+sl.value);
+        show();
+        try { localStorage.setItem('wdb.ailevel', String(aiLevel)); } catch (e) { /* not remembered */ }
+    });
+    sl.addEventListener('change', () => cv.focus());
+}
 // ---- 1v1 / 2v2 toggle: the teammates (ids 2 and 3) start as computer players; switch them to Human to play them ----
 function setTeams(size) {
     if (net.on) // NET: online matches are 1v1 for now
@@ -145,3 +158,5 @@ cv.addEventListener('click', e => {
     }
 });
 cv.addEventListener('click', () => cv.focus()); // so keys go to the game after a click
+
+

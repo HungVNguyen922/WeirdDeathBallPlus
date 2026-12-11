@@ -6,7 +6,8 @@
 // WHO IS SPED UP: when something crosses one of YOUR lines it gains ACCELERATOR_BOOST of its velocity, once per crossing, if it is
 //   - you (and, with ACCELERATOR_BOOST_TEAMMATES, your teammates), or
 //   - the death ball or a decoy that you were the LAST to grapple (ball.lastGrab, set in Player.attach and kept after you let go, until somebody else grapples it or the round resets).
-// Enemies, other people's balls and projectiles are not touched. Boosts stack per crossing; the ball's own speed cap (BALL_VMAX) still applies.
+//   - any projectile you fired (arrows, boomerangs, ...).
+// Enemies, other people's balls and other people's projectiles are not touched. Boosts stack per crossing; the ball's own speed cap (BALL_VMAX) still applies.
 //
 // CROSSING: no extra state is kept. Where a body was a tick ago is rebuilt from its velocity (x - vx * DT), and a body crosses a line when that short move cuts it. That is exact for
 // free flight and close enough around bounces; a teleport (warp, portal, swap) moves the body without a matching velocity, so it is never counted as a crossing.
@@ -15,12 +16,14 @@ function placeAcceleratorNode(p) {
     return placeStatic('accelerator', p, p.x, p.y);
 }
 function acceleratorBoosts(b, s) { // does a line of s's owner speed b up?
-    return b === s.owner || b.lastGrab === s.owner.id || (b.type === 'block' && b.owner === s.owner) || (ACCELERATOR_BOOST_TEAMMATES && b instanceof Player && b.team === s.team);
+    return b === s.owner || b.lastGrab === s.owner.id || (b.type === 'block' && b.owner === s.owner) || (b.owner === s.owner && b.type !== 'block' && projectiles.includes(b)) || (ACCELERATOR_BOOST_TEAMMATES && b instanceof Player && b.team === s.team);
 }
 function acceleratorBoost(b) {
     const k = 1 + ACCELERATOR_BOOST;
     b.vx *= k;
     b.vy *= k;
+    if (b.sp > 0)
+        b.sp *= k; // a boomerang flies at a fixed speed (b.sp) and rebuilds its velocity from it every tick
 }
 STATIC_TYPES.accelerator = {
     max: ACCELERATOR_MAX, life: ACCELERATOR_LIFE, fx: 0.3,
@@ -41,3 +44,5 @@ STATIC_TYPES.accelerator = {
         }
     },
 };
+
+

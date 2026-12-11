@@ -31,7 +31,7 @@ const AI_RESCUE_MARGIN = 7;              // a rescue grab only has to keep this 
 const AI_DASH_USE = 0.35;                 // chance that a latch is allowed to use the dash shot at all (0 = never dashes, 1 = old behaviour). The rest of the time it shoots with the rope alone.
 const AI_THREAT = 50; // dodge when the ball would get this close (u; touching is 30)
 const AI_SPECIALS = true;                  // false = the AI only ever uses Dash, like before
-const AI_SPECIAL_POOL = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode'];
+const AI_SPECIAL_POOL = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke'];
 const AI_BAT_SEE = 300;                    // u: only look at the death ball for a swing when it is this close (the rollouts are not free)
 const AI_BAT_MELEE = 50;                   // u: an enemy this far beyond the bat's reach is still looked at for a melee swing (they may walk into it)
 const AI_BARB_HOLD = 1.1;                  // s: how long a barbwire that is out is held (its cooldown is 2x the time it was out)
@@ -56,11 +56,48 @@ const AI_COMMIT_V = 120;                   // a rope-only (no dash) latch whose 
 const AI_OVERHAND_TAPS = [2, 3, 4, 0];     // the overhand setup: stand behind the ball and hop over it with a weighted grapple-jump (these tap counts, in this order); a plain jump only as the last resort
 const AI_OVERHAND_BONUS = 40;              // a loopO whose release scores or hits beats an equally good dash shot: it is the more reliable shot and needs no dash
 const AI_STICK = 24;                       // bonus for staying with the current plan when there is no dash to commit us (the dash holder keeps the old +6: spending the dash is its commitment)
+let AI_COUNTER_ON = true;
+const AI_COUNTER = true;                   // lean into the Aerial Counter Boost: go and meet a shot an opponent has just let go of, grab it in the air, and shoot it with the boost
+const AI_COUNTER_BONUS = 80;               // a boosted release that scores or hits beats the other plans by this much
+const AI_COUNTER_HOLD_PEN = 40;            // a plan that only holds / drops / drags the ball while the boost is charged loses this much (the boost is for shooting)
+const AI_COUNTER_REACH = 150;              // u: how close to the ball's path we try to be to meet it
+// ---- DIFFICULTY: levels 1 (slow, sloppy) to 10 (full strength: how it always played). One setting for every computer player (the menu's AI level slider), not used in the campaign (each boss has its own lvl) ----
+// reaction lag: the AI acts on what it decided this many ticks ago, which spoils the timing of its planned jumps and releases (aiLag). specials: the chance it gets round to using one when it
+// could. counters: from this level on it goes looking for Aerial Counter Boosts.
+let aiLevel = 10;
+const AI_LEVEL_LAG = [60, 44, 32, 24, 17, 12, 8, 5, 2, 0];
+const AI_LEVEL_SPECIAL = [0, 0.1, 0.25, 0.4, 0.55, 0.7, 0.8, 0.9, 0.96, 1];
+const AI_LEVEL_COUNTER = 5;
+const aiLevelIdx = () => Math.max(0, Math.min(9, Math.round(aiLevel) - 1));
+const aiCampaign = () => typeof campaign !== 'undefined' && campaign.on;
+function setAILevel(n) { aiLevel = Math.max(1, Math.min(10, Math.round(n) || 10)); }
+function aiCounterable(me, b) { // is this ball a shot an opponent just let go of that I could still grab out of the air as a counter?
+    if (!AI_COUNTER || !AI_COUNTER_ON || b !== ball || (!aiCampaign() && aiLevel < AI_LEVEL_COUNTER))
+        return false;
+    const from = b.relId >= 0 ? allPlayers[b.relId] : null;
+    return !!from && from.team !== me.team && b.relId === b.lastGrab && Math.hypot(b.vx, b.vy) >= COUNTER_MIN_V + 40 && me.counterOpen(b);
+}
+function aiCounterArrival(me) { // when does a counterable shot come within a jump's reach of where we stand? { t, y, x } or null
+    const f = aiForecast(ball), s = aiSide(me);
+    for (let n = 0; n < f.path.length; n++) {
+        const q = f.path[n];
+        if ((q.x - NETX) * s > 60)
+            continue;                          // still on their side
+        if (Math.abs(q.x - me.x) < AI_COUNTER_REACH && q.y > aiFloorY(q.x) - 230 && q.y < aiFloorY(q.x) - 30)
+            return { t: (n + 1) * DT, y: q.y, x: q.x };
+    }
+    return null;
+}
 const ai = [0, 1, 2, 3].map(() => ({ on: false, plan: null, t: 0, age: 0, noGrab: 0, held: false, rescueHold: null }));
 function aiReset(i) {
     Object.assign(ai[i], { plan: null, t: 0, age: 0, noGrab: 0, held: false, hs: null, E: null, job: null, cool: 0, jcool: 0, fails: 0, idle: 0, stand: undefined, threat: false, X: null, crossFail: 0, rescueHold: null, airT: 0, airOk: false, V: null, invCool: 0, invIdle: 0, sp: null, spCool: 0, spT: 0, R: null, retCool: 0, retFail: 0 });
-    if (AI_SPECIALS && ai[i].on && !pickFixed)
+    if (AI_SPECIALS && ai[i].on && !pickFixed) {
         allPlayers[i].special = aiPickSpecial(allPlayers[i]);
+        if (twoSpecials && !(typeof campaign !== 'undefined' && campaign.on)) { // the second key: a different one from the pool
+            const rest = AI_SPECIAL_POOL.filter(id => id !== allPlayers[i].special);
+            allPlayers[i].special2 = rest[Math.floor(Math.random() * rest.length)];
+        }
+    }
 }
 function aiPickSpecial(p) { if (typeof campaign !== 'undefined' && campaign.on && p.id === 1) return campaignStage().special; /* the campaign boss has the ability of its stage */ return AI_SPECIALS ? AI_SPECIAL_POOL[Math.floor(Math.random() * AI_SPECIAL_POOL.length)] : 'dash'; }
 function snapshotFx() { return { sv: saw.v, st: saw.t, qf: { ...quakeFx }, hp: [...padFlash], pf: pegs.map(q => [q.flash, q.hits, q.nx, q.ny]) }; }
@@ -71,6 +108,14 @@ function restoreFx(s) {
     padFlash[0] = s.hp[0];
     padFlash[1] = s.hp[1];
     pegs.forEach((q, n) => { if (s.pf[n]) [q.flash, q.hits, q.nx, q.ny] = s.pf[n]; });
+}
+// A fresh Ball with another body's state. Ball's mass (m / tm / ti) are getters, but a grappled block carries its own tm / ti as plain fields: copying those would throw.
+function aiBallCopy(src) {
+    const b = new Ball();
+    for (const key of Object.keys(src))
+        if (!(key in Ball.prototype && Object.getOwnPropertyDescriptor(Ball.prototype, key).get))
+            b[key] = src[key];
+    return b;
 }
 function aiClone(p) {
     const c = Object.assign(Object.create(Player.prototype), p);
@@ -476,7 +521,7 @@ function aiCanReceive(R, x, relT) {
 }
 // Uncached: if this body is left alone, does it score, and in how many ticks? { end: -1 / 0 / +1, steps }
 function aiRollEnd(body) {
-    const b = Object.assign(new Ball(), body);
+    const b = aiBallCopy(body);
     for (let i = 0; i < AI_FC_STEPS; i++) {
         const sc = b.step();
         if (sc !== null || aiInGoal(b))
@@ -510,7 +555,7 @@ function aiForecast(body = AIB) {
             return f;                          // still on the predicted path (and not yet due for a refresh, or another body already used this tick's refresh)
     }
     aiFcDoneTick = aiTickN;
-    const b = Object.assign(new Ball(), body), path = [];
+    const b = aiBallCopy(body), path = [];
     let end = 0;                               // -1 = into the left goal, +1 = into the right goal, 0 = neither within the look-ahead
     for (let i = 0; i < AI_FC_STEPS; i++) {
         const sc = b.step();
@@ -728,9 +773,9 @@ function* aiCrossJob(me0, frozen, out, pre = AI_PRE) {
 
 // ---- look-ahead jobs ----
 function aiSimNew(me0) {
-    const b = Object.assign(new Ball(), AIB), me = aiClone(me0), foes = [];
+    const b = aiBallCopy(AIB), me = aiClone(me0), foes = [];
     if (me.tball)
-        me.tball = me.tball === AIB ? b : Object.assign(new Ball(), me.tball);
+        me.tball = me.tball === AIB ? b : aiBallCopy(me.tball);
     for (const q of players)                   // an enemy tethered to the ball too (tug of war): their rope matters, keys frozen
         if (q !== me0 && q.team !== me0.team && q.alive && q.onBall && q.tball === AIB) {
             const f = aiClone(q);
@@ -740,7 +785,7 @@ function aiSimNew(me0) {
     return { me, b, foes };
 }
 function aiSimFork(S) {
-    const b = Object.assign(new Ball(), S.b), me = aiClone(S.me);
+    const b = aiBallCopy(S.b), me = aiClone(S.me);
     if (S.me.tball)
         me.tball = b;
     return { me, b, foes: S.foes.map(f => { const c = aiClone(f); c.tball = b; return c; }) };
@@ -1013,6 +1058,12 @@ function* aiHeldJob(me0, hs0, out) { // the best held plan from here (after the 
         if (minY < AI_CEIL_MARGIN)
             v -= (AI_CEIL_MARGIN - minY) * AI_CEIL_PEN; // a plan that flings us up into the ceiling (fast ball + rope) ends with us and the ball in the same corner
         if (AI_LOW && minY < AI_ALT_SOFT) v -= (AI_ALT_SOFT - minY) * AI_ALT_PEN; // stay low: coming down from a high float is where shots get through
+        if (me0.counterT > 0) { // the Aerial Counter Boost is charged: the release is boosted (it is in the look-ahead already), so shoot it rather than sit on it
+            if (v >= 90 && /^(shoot|sling|loop)/.test(plan))
+                v += AI_COUNTER_BONUS;
+            else if (/^(hold|drop|pull|push)/.test(plan))
+                v -= AI_COUNTER_HOLD_PEN;
+        }
         if (plan === 'loopO' && v >= 90)
             v += AI_OVERHAND_BONUS;            // the overhand shot works in the look-ahead (its release scores or hits): prefer it to the other shots
         vals[plan + (wv ? '+w' : '') + (pd ? '+p' + pd : '')] = v;
@@ -1056,7 +1107,7 @@ function aiBallAt(n, body = ball) { // where the free body will be n ticks from 
 }
 // Value of a ball future: advance the ball `delay` ticks, add a kick (kx, ky), play on. +260 kills an enemy, +300 scores for us, -400 scores on us, -1000 kills us, 0 nothing happens.
 function aiPushValue(me, b0, delay, kx, ky, cancel, keep = 0) { // keep = the share of the ball's motion against the shove that survives the cancel (a weak marionette charge takes less off; 0 = it stops dead)
-    const fx = snapshotFx(), atk = aiGoalSign(me), b = Object.assign(new Ball(), b0), self = aiEnemySnap(me);
+    const fx = snapshotFx(), atk = aiGoalSign(me), b = aiBallCopy(b0), self = aiEnemySnap(me);
     const foes = players.filter(q => q.team !== me.team && q.alive).map(aiEnemySnap);
     let v = 0;
     for (let n = 0; n < 150 + delay; n++) {
@@ -1226,14 +1277,14 @@ function aiRicochetFind(me) {
     if (!foes.length)
         return null;
     const atk = aiGoalSign(me), fo = foes.reduce((m, q) => (!m || Math.hypot(q.x - ball.x, q.y - ball.y) < Math.hypot(m.x - ball.x, m.y - ball.y) ? q : m), null);
-    const path = [], b = Object.assign(new Ball(), ball), fx = snapshotFx();
+    const path = [], b = aiBallCopy(ball), fx = snapshotFx();
     for (let n = 0; n < 150; n++) {            // where the ball goes if nothing changes
         path.push({ x: b.x, y: b.y });
         if (b.step() !== null || aiInGoal(b))
             break;
     }
     restoreFx(fx);
-    const v0 = aiRollWorld(atk, aiEnemySnap(me), Object.assign(new Ball(), ball), foes.map(aiEnemySnap));
+    const v0 = aiRollWorld(atk, aiEnemySnap(me), aiBallCopy(ball), foes.map(aiEnemySnap));
     let best = null;
     const spots = [];                          // where a peg could go: right where we are (in the air too: the peg appears where the cast began), or on the floor within a short walk
     spots.push({ x: me.x, y: me.y, dx: 0 });
@@ -1257,7 +1308,7 @@ function aiRicochetFind(me) {
             const peg = { x: px, y: py, vx: 0, vy: 0, r: PEG_R, team: me.team, owner: me, flash: 0, life: PEG_LIFE };
             pegs.push(peg);
             let v;
-            try { v = aiRollWorld(atk, { x: sx, y: sy, vx: 0, vy: 0, r: me.r, up: false }, Object.assign(new Ball(), ball), foes.map(aiEnemySnap)); }
+            try { v = aiRollWorld(atk, { x: sx, y: sy, vx: 0, vy: 0, r: me.r, up: false }, aiBallCopy(ball), foes.map(aiEnemySnap)); }
             finally { pegs.pop(); }
             if (v - v0 >= AI_RIC_MIN_GAIN && v <= 0 && v0 <= -400)
                 v = aiRicReturn(peg, fo, sx, sy, me); // not a goal or a hit, but a shot that was going to hurt us now comes back at them: worth something (0 to 120)
@@ -1269,7 +1320,7 @@ function aiRicochetFind(me) {
 }
 // the ball comes off the peg fast and heading at the player (within about 30 degrees of the line to them): 60 to 120 (0 if it also hits us, or the peg does nothing)
 function aiRicReturn(peg, fo, sx, sy, me) {
-    const b = Object.assign(new Ball(), ball), fx = snapshotFx();
+    const b = aiBallCopy(ball), fx = snapshotFx();
     pegs.push(peg);
     let out = 0, pv = Math.hypot(b.vx, b.vy);
     try {
@@ -1374,7 +1425,7 @@ function aiDcaSend(me, T, x, y) { // an arrow hits body T at (x, y): is the ball
         if (q.team !== me.team && q.alive) { const d = Math.hypot(q.x - x, q.y - y); if (d < fd) { fd = d; f0 = q; } }
     if (!f0)
         return false;
-    const S = me.arrowSend || 700, fx = snapshotFx(), b = Object.assign(new Ball(), T), e = aiEnemySnap(f0);
+    const S = me.arrowSend || 700, fx = snapshotFx(), b = aiBallCopy(T), e = aiEnemySnap(f0);
     b.x = x; b.y = y; b.vx = (f0.x - x) / (fd || 1) * S; b.vy = (f0.y - y) / (fd || 1) * S;
     let ok = false;
     for (let n = 0; n < 80 && !ok; n++) {
@@ -1597,7 +1648,7 @@ function aiSweepAim(me, c, force) { // the best of the eight swings: { ang, hits
         const ang = Math.atan2(dy, dx), q = Math.cos(ang - bear);
         let hits = 0;
         for (const b of bodies)
-            if (aiBatHitTick(me, c, ang, Object.assign(new Ball(), b), x => x.step()) >= 0)
+            if (aiBatHitTick(me, c, ang, aiBallCopy(b), x => x.step()) >= 0)
                 hits++;
         const sc = hits * 2 + q;
         if (hits && (force || (q > 0.3 && (hits >= 2 || q > 0.7))) && (!best || sc > best.sc))
@@ -1662,7 +1713,7 @@ function aiBatHitTick(me, c0, ang, body, stepBody) {
 }
 // What a swing aimed at ang does to the death ball: { hit: does the swing reach it, v: the value of the ball's future after it (aiRollWorld) }
 function aiBatBallValue(me, c0, ang) {
-    const fx = snapshotFx(), b = Object.assign(new Ball(), ball), p = aiBatProxy(me), c = aiBatCast(c0, ang), self = aiEnemySnap(me), foes = aiFoes(me).map(aiEnemySnap);
+    const fx = snapshotFx(), b = aiBallCopy(ball), p = aiBatProxy(me), c = aiBatCast(c0, ang), self = aiEnemySnap(me), foes = aiFoes(me).map(aiEnemySnap);
     let hit = false;
     for (let n = 0; n < Math.round(BAT_T / DT) + 2 && !hit; n++) {
         batStep(p, c, b);
@@ -1915,8 +1966,8 @@ function aiBlastKick(me, q) {
 }
 // Value of blasting now against not blasting: { v0, v1 }. b0 = the ball, foes = snapshots of the enemies.
 function aiExplodeValueFor(me, b0, foes) {
-    const atk = aiGoalSign(me), v0 = aiRollWorld(atk, aiEnemySnap(me), Object.assign(new Ball(), b0), foes.map(e => ({ ...e })));
-    const b = Object.assign(new Ball(), b0), sn = foes.map(e => ({ ...e }));
+    const atk = aiGoalSign(me), v0 = aiRollWorld(atk, aiEnemySnap(me), aiBallCopy(b0), foes.map(e => ({ ...e })));
+    const b = aiBallCopy(b0), sn = foes.map(e => ({ ...e }));
     const kb = aiBlastKick(me, b);
     if (kb) {
         b.vx += kb[0];
@@ -2090,7 +2141,7 @@ function* aiSlamJob(me0, frozen, out) {
                 break;
             if (Math.hypot(V.me.x - V.b.x, V.me.y - V.b.y) < V.me.r + V.b.r) {
                 crashShot(V.me, V.b);          // the real crash maths: awake, so we live and it is hit x3
-                const v = aiRollWorld(atk, null, Object.assign(new Ball(), V.b), fl);
+                const v = aiRollWorld(atk, null, aiBallCopy(V.b), fl);
                 if (v >= AI_SLAM_MIN) {
                     out.ok = true;
                     out.taps = st.taps;
@@ -2218,6 +2269,231 @@ function aiInvadeEager(me, tgt) {
 }
 
 
+
+// ================= HOPPER / BOOMERANG / PORTAL / SWAP / SMOKE =================
+// HOPPER   (passive: push into a wall, the net or the ceiling and you cling and crawl along it at HOPPER_CRAWL; the hop flies to the opposite surface.)
+//          OPENING: tethered to the ball at the net on a fresh round, run into the net and climb it: the rope hauls the ball up the net, which wins the early joust.
+//          RECOVER: invading and need to be home: hop to the ceiling, crawl home along it (1000 u/s), let go over our half.
+//          DROP:    an enemy on the floor within reach: hop to the ceiling, crawl over them, let go and fall on them (a crash that can also change the stage / overcharge them).
+// BOOMERANG: aimed sideways at an enemy near the floor WITH weight, the volley arcs down into the floor and sweeps them up; against an enemy up high or holding the ball, without weight it arcs up to disrupt.
+// PORTAL   : one on our half (placed at home) and one on theirs (placed while invading): walking into the far one drops us straight back home. See aiSpPortal.
+// SWAP     : swap with the ball when it is about to score on us and the swap puts it somewhere harmless; swap with an enemy who is hogging the ball on their half.
+// SMOKE    : just before an enemy projectile hits us, when invading an enemy who has the ball next to them, and while swinging a shot.
+const AI_HOP_HOME = 0.5;                   // the crawl home stops this fraction of NETX from our goal line... measured from the net: 0.5 = the middle of our half
+const AI_HOP_DROP_REACH = 760;             // u: an enemy this close (sideways) on the floor is worth a ceiling drop
+const AI_HOP_CLIMB_NEAR = 150;             // u: close enough to the net (and the ball) at the start of a round for the opening climb
+const AI_BOOM_RANGE = 650;                 // u: an enemy this far off gets a volley
+const AI_BOOM_MIN = 100;                   // u: nearer than this the volley is wasted on the spot
+const AI_BOOM_LOW = 110;                   // an enemy within this of the floor counts as on the ground (sweep) rather than up high (disrupt)
+const AI_SMOKE_PROJ = 320;                 // u: an enemy arrow / boomerang this close and flying at us makes us smoke
+const AI_SWAP_HOG = 1.5;                   // s an enemy must have held the ball on their half before we swap with them
+const AI_SWAP_AIM_T = 2.2;                 // s: give up aiming a swap after this long
+const AI_PORTAL_WALK = 420;                // u: walk to our far portal from this close
+const aiRound = () => score[0] + score[1];
+function aiSpHopper(me, A, k) {
+    if (me.hopT > 0 || me.casts.length)
+        return;
+    const s = aiSide(me), rnd = aiRound();
+    // OPENING: holding the ball at the net as the round starts
+    if (me.onBall && me.tball === ball && A.hclRound !== rnd && Math.abs(me.x - NETX) < AI_HOP_CLIMB_NEAR && Math.abs(ball.x - NETX) < AI_HOP_CLIMB_NEAR && Math.hypot(ball.vx, ball.vy) < 250 && (me.x - NETX) * s < 40) {
+        A.hclRound = rnd;
+        A.sp = { id: 'hclimb', t: 0 };
+        return;
+    }
+    if (me.cd.hopper > 0 || me.onBall || me.rope || me.pending || !me.ground || me.clinging)
+        return;
+    const foes = aiFoes(me);
+    if (!foes.length)
+        return;
+    const away = (me.x - NETX) * s > 40;
+    const held = foes.some(q => q.onBall && q.tball === ball), ballHome = (ball.x - NETX) * s < 40;
+    // DROP: an enemy standing on the floor close by, on our side of the net (or the net gap is open above us), and not about to shoot (they have no ball)
+    const prey = foes.filter(q => !netBetween(me, q) && Math.abs(q.x - me.x) < AI_HOP_DROP_REACH && Math.abs(q.x - me.x) > 60 && q.y > aiFloorY(q.x) - 70 && !q.onBall).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
+    if (prey && (away || A.hopDrop > 0) && !aiDodge(me, ball, me.r, W - me.r)) {
+        A.sp = { id: 'hop', mode: 'drop', tgt: prey.id, t: 0, stage: 0 };
+        return;
+    }
+    // RECOVER: over the net and the ball (or the enemy's hold on it) is our problem
+    if (away && (held || (ballHome && aiUrgent(me)) || (ballHome && Math.hypot(ball.vx, ball.vy) > 200)) && A.retCool <= 0) {
+        A.sp = { id: 'hop', mode: 'rec', t: 0, stage: 0 };
+        return;
+    }
+}
+function aiHopRun(me, A, k, S) {
+    S.t += DT;
+    const s = aiSide(me);
+    if (S.t > 4 || !me.has('hopper') || me.onBall) { A.sp = null; A.spCool = 0.5; return; }
+    if (S.stage === 0) { // start the hop (from the floor it flies to the ceiling)
+        if (me.hopT > 0 || me.clinging) { S.stage = 1; return; }
+        if (me.cd.hopper > 0 || !me.ground) { A.sp = null; A.spCool = 0.5; return; }
+        k.sp = S.t < 0.05;
+        if (S.t > 0.3) { A.sp = null; A.spCool = 0.5; }
+        return;
+    }
+    if (me.hopT > 0)
+        return;                                // flying
+    if (!me.clinging || me.surf !== 'C') {     // landed somewhere that is not the ceiling, or fell
+        A.sp = null;
+        A.spCool = 1;
+        return;
+    }
+    k.up = true;                               // stay stuck
+    k.l = k.r = false;
+    let tx, done = false;
+    if (S.mode === 'rec') {
+        tx = NETX - s * NETX * AI_HOP_HOME;
+        done = Math.abs(me.x - tx) < 40 || (me.x - NETX) * s < -NETX * 0.35;
+    } else {
+        const q = allPlayers[S.tgt];
+        if (!q || !q.alive) { A.sp = null; A.spCool = 1; k.up = false; k.dn = true; return; }
+        tx = q.x + q.vx * 0.22;
+        done = Math.abs(me.x - tx) < 22;
+    }
+    if (done || S.t > 3.2) {
+        k.up = false;
+        k.dn = true;                           // let go and fall (a crash for a drop, home for a recovery)
+        A.sp = null;
+        A.spCool = 1.5;
+        return;
+    }
+    k.r = tx > me.x;
+    k.l = tx < me.x;
+}
+function aiHclimbRun(me, A, k, S) { // the opening: into the net and up it, the rope on the ball drags it up with us
+    S.t += DT;
+    const s = aiSide(me);
+    if (S.t > 2.5 || !me.onBall || me.tball !== ball || me.y < NET_TOP + me.r + 8 || (me.x - NETX) * s > 40) { A.sp = null; A.spCool = 0.3; return; }
+    k.r = s > 0;
+    k.l = s < 0;
+    k.up = true;
+}
+function aiSpBoomerang(me, A, k) {
+    if (me.cd.boomerang > 0 || me.onBall || me.casts.length || (typeof boomCount === 'function' && boomCount(me) > 0))
+        return;
+    let best = null;
+    for (const q of aiFoes(me)) {
+        const dx = q.x - me.x, dy = q.y - me.y, d = Math.abs(dx), fl = aiFloorY(q.x);
+        if (d > AI_BOOM_RANGE || d < AI_BOOM_MIN || netBetween(me, q))
+            continue;
+        const low = q.y > fl - AI_BOOM_LOW && Math.abs(dy) < 130 && !q.onBall;
+        const up = !low && (q.onBall || q.y < fl - 150) && d < AI_BOOM_RANGE * 0.8;
+        if (!low && !up)
+            continue;
+        const pr = low ? 2 : 1;
+        if (!best || pr > best.pr || (pr === best.pr && d < best.d))
+            best = { pr, d, dir: Math.sign(dx), low };
+    }
+    if (!best)
+        return;
+    k.l = best.dir < 0;
+    k.r = best.dir > 0;
+    k.up = k.dn = false;
+    k.x = best.low;                            // weight arcs the volley down into the floor (a sweep); without it they arc up
+    k.sp = true;
+    A.spCool = 0.6;
+}
+function aiSpSmoke(me, A, k) {
+    if (me.cd.smoke > 0 || me.smokeT > 0)
+        return;
+    const s = aiSide(me), foes = aiFoes(me);
+    let go = false;
+    for (const pr of projectiles) { // an enemy arrow or boomerang flying at us
+        if (pr.team === me.team || pr.stuck || (pr.type !== 'arrow' && pr.type !== 'boomerang'))
+            continue;
+        const dx = me.x - pr.x, dy = me.y - pr.y, d = Math.hypot(dx, dy), sp = Math.hypot(pr.vx, pr.vy);
+        if (d < AI_SMOKE_PROJ && sp > 100 && (pr.vx * dx + pr.vy * dy) / (sp * Math.max(d, 1)) > 0.7) { go = true; break; }
+    }
+    if (!go && (me.x - NETX) * s > 0 && foes.some(q => Math.hypot(q.x - me.x, q.y - me.y) < 420 && Math.hypot(q.x - ball.x, q.y - ball.y) < 320))
+        go = true;                             // invading, with the ball by them: they cannot see what they are about to walk into
+    if (!go && me.onBall && A.hs && /^(shoot|sling|loop)/.test(A.hs.plan || '') && A.hs.t > 0.2 && Math.hypot(ball.vx, ball.vy) > 200)
+        go = true;                             // hide the angle and timing of our shot
+    if (go) {
+        k.sp = true;
+        A.spCool = 0.5;
+    }
+}
+function aiSpPortal(me, A, k) {
+    if (me.casts.length || me.pcast || me.onBall || me.rope || me.pending)
+        return;
+    const s = aiSide(me), mine = portals.filter(q => q.owner === me), away = (me.x - NETX) * s > 80;
+    if (mine.length >= 2) { // a pair: if we are over the net, walk into the one on their half and come out at home
+        const far = mine.find(q => (q.x - NETX) * s > 0);
+        if (away && far && me.ground && Math.abs(far.x - me.x) < AI_PORTAL_WALK && A.retCool <= 0 && (aiForecast(ball).end !== -aiGoalSign(me) || true))
+            A.sp = { id: 'pwalk', t: 0, pid: far.id };
+        return;
+    }
+    if (me.cd.portal > 0 || !me.ground)
+        return;
+    const homeX = NETX - s * NETX * 0.5;
+    if (mine.length === 0 && (me.x - NETX) * s < -60 && Math.abs(me.x - homeX) < 150 && !aiDodge(me, ball, me.r, W - me.r))
+        A.sp = { id: 'portal', t: 0 };       // the home portal
+    else if (mine.length === 1 && away && !aiFoes(me).some(q => Math.hypot(q.x - me.x, q.y - me.y) < 140) && (mine[0].x - NETX) * s < 0)
+        A.sp = { id: 'portal', t: 0 };       // the portal on their side: our way back
+}
+function aiPortalRun(me, A, k, S) {
+    S.t += DT;
+    if (S.t < 0.05)
+        k.sp = true;                           // hold: anchors it where we stand, pointing up
+    else {
+        k.sp = false;
+        A.sp = null;
+        A.spCool = 1;
+    }
+    k.l = k.r = false;
+}
+function aiPwalkRun(me, A, k, S) {
+    S.t += DT;
+    const q = portals.find(o => o.id === S.pid);
+    if (!q || S.t > 3 || (me.x - NETX) * aiSide(me) < 0 || !me.ground) { A.sp = null; A.spCool = 1; return; }
+    const dx = q.x - me.x;
+    k.l = dx < -4;
+    k.r = dx > 4;
+    k.up = k.dn = false;
+}
+function aiSpSwap(me, A, k) {
+    if (me.cd.swap > 0 || me.casts.length || me.scast || me.pcast || me.swapTo >= 0)
+        return;
+    const s = aiSide(me), foes = aiFoes(me), holder = foes.find(q => q.onBall && q.tball === ball);
+    A.eHold = holder ? (A.eHold || 0) + 2 * DT : 0; // (this runs every other tick)
+    // SAVE: the ball is about to score on us and would not if it were where we are
+    const f = aiForecast(ball), threat = f.end === -aiGoalSign(me) && f.path.length * DT < 1.3 && Math.hypot(ball.x - me.x, ball.y - me.y) > 220;
+    if (threat) {
+        const v0 = aiPushValue(me, ball, 0, 0, 0, false), v1 = aiPushValue(me, { ...ball, x: me.x, y: me.y }, 0, 0, 0, false);
+        if (v0 <= -300 && v1 > v0 + 300 && v1 > -200) {
+            A.sp = { id: 'swap', tgt: 'ball', t: 0, dir: 0 };
+            return;
+        }
+    }
+    // STEAL: an enemy sitting on the ball on their half, not about to shoot it at us
+    if (holder && A.eHold > AI_SWAP_HOG && (ball.x - NETX) * s > 80 && Math.hypot(ball.vx, ball.vy) < 350 && !threat && me.ground && aiCanGrip(me) && !holder.casts.length) {
+        A.sp = { id: 'swap', tgt: holder.id, t: 0, dir: 0 };
+        A.eHold = 0;
+    }
+}
+function aiSwapRun(me, A, k, S) {
+    S.t += DT;
+    const tgt = S.tgt === 'ball' ? ball : allPlayers[S.tgt];
+    if (!tgt || tgt.alive === false || S.t > AI_SWAP_AIM_T) { A.sp = null; A.spCool = 0.5; return; }
+    k.sp = true;                               // hold: the cone opens
+    const sc = me.scast;
+    if (!sc)
+        return;
+    const want = Math.atan2(tgt.y - me.y, tgt.x - me.x), diff = wrapAng(want - sc.ang);
+    if (Math.abs(diff) > 0.1) {
+        if (!S.dir)
+            S.dir = diff > 0 ? 1 : -1;         // pick the way round once (pressing the other arrow could count as a double tap, which snaps the aim)
+        if (S.dir * diff < 0 && Math.abs(diff) < 0.5) { A.sp = null; A.spCool = 0.5; k.sp = false; return; } // overshot: let it go
+        k.r = S.dir > 0;
+        k.l = S.dir < 0;
+        return;
+    }
+    k.l = k.r = false;
+    if (swapPick(me, sc.ang, false) === tgt) {
+        k.sp = false;                          // let go: swap
+        A.sp = null;
+        A.spCool = 1;
+    }
+}
 function aiSpecialRun(me, A, k) {
     const S = A.sp;
     if (S.id === 'mario') { // hold the key (arrows held on the shove's line) for the charge, then let go with the arrows still held: the shove fires
@@ -2230,7 +2506,17 @@ function aiSpecialRun(me, A, k) {
             A.sp = null;
             A.spCool = 0.4;
         }
-    } else if (S.id === 'dca')
+    } else if (S.id === 'hop')
+        aiHopRun(me, A, k, S);
+    else if (S.id === 'hclimb')
+        aiHclimbRun(me, A, k, S);
+    else if (S.id === 'portal')
+        aiPortalRun(me, A, k, S);
+    else if (S.id === 'pwalk')
+        aiPwalkRun(me, A, k, S);
+    else if (S.id === 'swap')
+        aiSwapRun(me, A, k, S);
+    else if (S.id === 'dca')
         aiDcaRun(me, A, k, S);
     else if (S.id === 'arrow')
         aiArrowRun(me, A, k, S);
@@ -2247,6 +2533,8 @@ function aiSpecialRun(me, A, k) {
     else
         A.sp = null;
 }
+// A player with two specials (the two-specials toggle) has two keys: sp and sp2. The first slot is played as it always was; the second slot gets the same chance through a view of the keys
+// where 'sp' means 'sp2' (so every special's code, which presses sp, works from either key). A multi-tick plan remembers which slot started it (A.spSlot). Not in the campaign (bosses have their own plans).
 function aiSpecial(me, A, k) {
     A.spCool = Math.max(0, (A.spCool || 0) - DT);
     if (me.stunT > 0) { A.sp = null; return; }
@@ -2254,17 +2542,34 @@ function aiSpecial(me, A, k) {
         aiAwakeRun(me, A, k);
     else if (A.aw)
         A.aw = null;
-    if (A.sp) { aiSpecialRun(me, A, k); return; }
-    const id = A.combo === 'decoyArrow' && me.has('decoy') && me.has('arrow') ? 'decoyArrow' : A.combo === 'transmit' && me.has('explode') && me.has('warp') ? 'transmit' : A.combo === 'sweep' && me.has('marionette') && me.has('bat') ? 'sweep' : me.slots()[0][1]; // (a campaign boss with both plays them as one plan)
+    const sl = me.slots(), k2 = sl.length > 1 && !aiCampaign() && !A.combo && sl[1][0] === 'sp2' ? new Proxy(k, { get: (t, q) => q === 'sp' ? t.sp2 : t[q], set: (t, q, v) => { t[q === 'sp' ? 'sp2' : q] = v; return true; } }) : null;
+    if (A.sp) { aiSpecialRun(me, A, A.spSlot === 1 && k2 ? k2 : k); return; }
+    aiSpecialOne(me, A, k, sl[0][1], 0);
+    if (k2 && !A.sp && !k.sp && !k.sp2 && sl[1][1] !== sl[0][1])
+        aiSpecialOne(me, A, k2, sl[1][1], 1);
+}
+function aiSpecialOne(me, A, k, slotId, slot) {
+    const id0 = slotId;
+    const id = A.combo === 'decoyArrow' && me.has('decoy') && me.has('arrow') ? 'decoyArrow' : A.combo === 'transmit' && me.has('explode') && me.has('warp') ? 'transmit' : A.combo === 'sweep' && me.has('marionette') && me.has('bat') ? 'sweep' : id0; // (a campaign boss with both plays them as one plan)
     const busy = (A.E || A.X || A.V) && id !== 'explode' && id !== 'transmit' && id !== 'sweep' && id !== 'bat' && id !== 'plinko'; // a committed jump is in flight; a look-ahead is not. (A blast or a swing may go off mid-jump: that is what the jump is for)
     if (id === 'dash' && !A.sp && (A.spCool <= 0 || A.evHot) && aiDashEvade(me, A, k)) { // a dash that gets us out of the ball's way beats any plan we were in the middle of
         A.job = null;
         return;
     }
-    if (A.spCool > 0 || busy || (A.spT = (A.spT || 0) - 1) > 0)
+    if (slot === 0 && !A.sp && !aiCampaign() && aiLevel < 10) { // a lower level gets round to its special less often: now and then it just does not think of it for a while
+        A.lvT = Math.max(0, (A.lvT || 0) - DT);
+        if (A.lvT > 0)
+            return;
+        if (Math.random() > AI_LEVEL_SPECIAL[aiLevelIdx()]) {
+            A.lvT = 0.3 + 2 * (1 - AI_LEVEL_SPECIAL[aiLevelIdx()]);
+            return;
+        }
+    }
+    const tk = slot ? 'spT2' : 'spT';
+    if (A.spCool > 0 || busy || (A[tk] = (A[tk] || 0) - 1) > 0)
         return;
 
-    A.spT = 2;
+    A[tk] = 2;
 
     const f = {
         dash: aiSpDash,
@@ -2279,12 +2584,19 @@ function aiSpecial(me, A, k) {
         explode: aiSpExplode,
         decoyArrow: aiSpDecoyArrow,
         transmit: aiSpTransmit,
-        sweep: aiSpSweep
+        sweep: aiSpSweep,
+        hopper: aiSpHopper,
+        boomerang: aiSpBoomerang,
+        portal: aiSpPortal,
+        swap: aiSpSwap,
+        smoke: aiSpSmoke
     }[id];
 
     if (f) {
         const before = A.sp;
         f(me, A, k);
+        if (A.sp !== before)
+            A.spSlot = slot;
         if ((A.sp !== before || k.sp) && !(A.sp && A.sp.keep))
             A.job = null; // a special was started: drop the look-ahead (not for one that just charges up in the background)
     }
@@ -2503,7 +2815,7 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
         }
     }
     // a shot coming at us: schedule a jump so that we are up over its path when it arrives
-    const grip = aiCanGrip(me), arr = grip && me.ground && (A.cool <= 0 || b !== A.heldBody) && (A.jcool || 0) <= 0 ? aiArrival(me) : null; // (the sulking cooldown after a throw only applies to the body we just threw) // (no grip, no grab: with the grapple spent or locked out we only keep clear)
+    const grip = aiCanGrip(me), ready = grip && me.ground && (A.cool <= 0 || b !== A.heldBody) && (A.jcool || 0) <= 0, cnt = ready && aiCounterable(me, b), arr = ready ? (aiArrival(me) || (cnt ? aiCounterArrival(me) : null)) : null; // (the sulking cooldown after a throw only applies to the body we just threw) // (no grip, no grab: with the grapple spent or locked out we only keep clear)
     const urgent = arr ? aiUrgent(me) : false; // a shot at our goal is worth a try even when it is nearly on us (a rescue grab only needs ~0.1 s of warning); otherwise a jump needs 0.3 s
     if (arr && arr.t > (urgent ? 0.1 : 0.3) && arr.t < 1.9) {
         // launch as early as the reaction time allows, then later: the look-ahead takes the first (earliest) one that latches the ball and holds it. 2 or 4 grapple-jump taps are the usual winners;
@@ -2525,7 +2837,7 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
         return;
     }
     // the approach: run at the ball on t[2, 4, 0]he side we are already on, stopping a stand-off short of it (the jump check below picks the moment to go)
-    let tx = null;
+    let tx = null, cnt0 = null;
     // An enemy holding the ball over our half can swing it down steeply: it lands, loses its bounce and rolls to our goal faster than we can start running (we accelerate slowly). So while they hold
     // it we do not wait under it: we drop back towards our goal, where a ball rolling along the floor at us can be hopped and grabbed.
     const held = grip && heldNear && !me.onBall;
@@ -2534,6 +2846,9 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
         tx = Math.max(lo, Math.min(hi, NETX - s * NETX * AI_HELD_FRAC));
         if (!me.ground && me.y < aiFloorY(me.x) - 70 && !aiDodge(me, ball, lo, hi))
             k.x = true;                        // up in the air near the net (a contest that did not land): weight it, drop to the floor fast and get running (the weight key makes us fall quicker)
+    }
+    else if (grip && !arr && aiCounterable(me, b) && (cnt0 = aiCounterArrival(me))) { // an opponent's shot is on its way over: stand under where it will pass, ready to jump and grab it out of the air
+        tx = Math.max(lo, Math.min(hi, cnt0.x));
     }
     else if (AI_CONTEST && grip && mine && !arr && aiUrgent(me)) { // the ball is going in and no jump is planned: go and stand where it will be, do not wait on the midline
         const f = aiForecast(), p = f.path.length ? f.path[Math.min(f.path.length - 1, Math.max(0, aiTickN - f.stamp) + 45)] : b;
@@ -2576,7 +2891,7 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
     }
     // In the air with the ball about to be where we come down (a slow ball creeping under us, or one rolling at our landing spot): we cannot steer out of it for ever, and the grapple only
     // grabs the nearest thing, so if the ball is that, grab it NOW and let the held plans (which look ahead for a safe release) decide what to do with it.
-    if (!me.ground && grip && (A.cool <= 0 || b !== A.heldBody) && mine && (b === ball ? dodgeBall : aiUrgent(me))) {
+    if (!me.ground && grip && (A.cool <= 0 || b !== A.heldBody) && (mine || (b.x - NETX) * s < 160) && (b === ball ? (dodgeBall || aiCounterable(me, b)) : aiUrgent(me))) { // (an opponent's shot in reach while we are already up: take it as an Aerial Counter, the boost makes the grab worth it)
         const gd = Math.hypot(dx, b.y - me.y);
         if (gd < RANGE - 15 && gd > me.r + b.r + 6) {
             const near = aiNearest(me, b);
@@ -2708,7 +3023,7 @@ function aiDrive(i) {
 // spoils the timing of its planned jumps and releases: the campaign uses it to make the early bosses beatable. The queue is dropped whenever the level changes.
 const AI_LAG_MAX = 14;
 function aiLag(A, k) {
-    const lag = Math.round((1 - Math.max(0, Math.min(1, A.lvl === undefined ? 1 : A.lvl))) * AI_LAG_MAX);
+    const lag = aiCampaign() ? Math.round((1 - Math.max(0, Math.min(1, A.lvl === undefined ? 1 : A.lvl))) * AI_LAG_MAX) : AI_LEVEL_LAG[aiLevelIdx()]; // (the campaign's bosses have their own level; everything else uses the menu's AI level)
     if (!lag) {
         A.kq = null;
         return k;

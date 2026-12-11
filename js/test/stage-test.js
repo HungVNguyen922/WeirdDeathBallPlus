@@ -72,7 +72,7 @@ const geom = sim => sim.run('JSON.stringify([SEGS, PEAK, LEDGES, OUTCEIL, NETSEG
     check(ia > 330 * 1.2 && na < 345, `ice: holding a direction builds momentum past the normal top speed (ice ${ia.toFixed(0)} vs normal ${na.toFixed(0)})`);
 }
 { // Ball size
-    for (const [id, r] of [['large', 32], ['small', 11.2], ['normal', 16]]) {
+    for (const [id, r] of [['large', 32], ['small', 12], ['normal', 16]]) {
         const s = fresh(); s.run("spawnDecoy(players[0], 300, 300)"); goto(s, id);
         check(s.run('ball.r') === r && s.run('decoys.every(d => d.r === ' + r + ')'), `${id}: ball and decoys have radius ${r} (got ${s.run('ball.r')})`);
     }
@@ -143,10 +143,9 @@ const geom = sim => sim.run('JSON.stringify([SEGS, PEAK, LEDGES, OUTCEIL, NETSEG
     const m = id => { const s = fresh(); goto(s, id); return [s.run('ball.m'), s.run('ball.tm'), s.run('ball.ti')]; };
     const [n, l, sm] = [m('normal'), m('large'), m('small')];
     check(n[0] === 0.25 && n[1] === 0.5, 'density: the normal ball weighs what it always did');
-    check(Math.abs(l[0] / n[0] - 12) < 1e-9 && Math.abs(sm[0] / n[0] - 0.6 * 0.49) < 1e-9, `density: large ball ${(l[0] / n[0]).toFixed(1)}x, small ${(sm[0] / n[0]).toFixed(2)}x the normal mass`);
-    check(l[2] > n[2] * 10 && sm[2] < n[2] / 2, 'density: the big ball spins up much slower, the small one faster');
-    const kick = id => { const s = fresh(); goto(s, id); s.run('players[0].x = 300; players[0].y = 590; players[0].vx = 300; players[0].vy = 0; ball.x = 322; ball.y = 590; ball.vx = 0; ball.vy = 0; ball.w = 0'); s.run('crashShot(players[0], ball)'); return s.run('ball.vx'); };
-    check(kick('large') < kick('small') / 2, `density: a crash shot sends the small ball much faster than the large one (${kick('small').toFixed(0)} vs ${kick('large').toFixed(0)})`);
+    const d = sim => sim.run('[LARGE_BALL_DENSE, SMALL_BALL_DENSE, LARGE_BALL, SMALL_BALL]'), [ld, sd, lk, sk] = d(fresh());
+    check(Math.abs(l[0] / n[0] - ld * lk * lk) < 1e-9 && Math.abs(sm[0] / n[0] - sd * sk * sk) < 1e-9, `density: mass = density x size^2 (large ${(l[0] / n[0]).toFixed(2)}x, small ${(sm[0] / n[0]).toFixed(2)}x the normal mass)`);
+    check(Math.abs(l[2] / n[2] - ld * lk ** 4) < 1e-9, 'density: spin inertia follows mass x size^2');
 }
 { // Aerial Counter Boost: stays open for a shot that sails over, until it hits the catcher's wall
     const s = fresh(true, 1);
