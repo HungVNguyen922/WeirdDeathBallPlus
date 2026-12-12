@@ -16,7 +16,7 @@ const SPECIALS = [
     { id: 'portal', name: 'PORTAL', icon: 'portal' },
     { id: 'swap', name: 'SWAP', icon: 'swap' },
     { id: 'smoke', name: 'SMOKE', icon: 'smoke' },
-    { id: 'pong', name: 'SWERVE', icon: 'pong' },
+    { id: 'swerve', name: 'SWERVE', icon: 'swerve' },
     { id: 'mines', name: 'MINES', icon: 'mines' },
     { id: 'split', name: 'SPLIT', icon: 'split' },
     { id: 'accelerator', name: 'ACCELERATOR', icon: 'accelerator' },

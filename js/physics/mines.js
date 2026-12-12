@@ -78,9 +78,27 @@ function placeMine(p, c) {
     return true;
 }
 
-// Blow up all of p's mines. Returns true if any went off.
-function detonateMines(p) {
-    const mine = mines.filter(m => m.owner === p);
+// CAMPAIGN 2, stage 3 ('freeMines'): the player may pick WHICH of their mines go off. Hold an arrow key with the blast and only the mines lying that way from you (within MINE_AIM_COS of the key's direction)
+// explode; no arrow held = every mine, as always. (null = all of them.) The base game never asks: campaignFreeMines() is false outside that stage.
+const MINE_AIM_COS = 0.5; // cos of the cone's half-angle: 60 degrees either side of the arrow
+function mineSelectionAt(p, hx, hy) { // the mines the arrow (hx, hy) would pick from where p stands
+    const hm = Math.hypot(hx, hy);
+    return mines.filter(m => {
+        if (m.owner !== p)
+            return false;
+        const dx = m.x - p.x, dy = mineY(m) - p.y, d = Math.hypot(dx, dy);
+        return d < 1e-6 || (dx * hx + dy * hy) / (d * hm) >= MINE_AIM_COS;
+    });
+}
+function mineSelection(p) {
+    if (typeof campaignFreeMines !== 'function' || !campaignFreeMines())
+        return null;
+    const k = p.keys, hx = (k.r ? 1 : 0) - (k.l ? 1 : 0), hy = (k.dn ? 1 : 0) - (k.up ? 1 : 0);
+    return hx || hy ? mineSelectionAt(p, hx, hy) : null;
+}
+// Blow up p's mines (all of them, or just `sel`). Returns true if any went off.
+function detonateMines(p, sel = null) {
+    const mine = mines.filter(m => m.owner === p && (!sel || sel.includes(m)));
     if (!mine.length)
         return false;
     const hits = [];
@@ -122,7 +140,7 @@ function detonateMines(p) {
         }
     }
     for (let i = mines.length - 1; i >= 0; i--)
-        if (mines[i].owner === p)
+        if (mine.includes(mines[i]))
             mines.splice(i, 1);
     return true;
 }
@@ -133,11 +151,11 @@ function stepMines() { // once per tick, after the bodies have moved
     for (const p of players) {
         const wt = !!p.keys.x, press = wt && !p.minePrevX, held = p.slots().some(([key, id]) => id === 'mines' && p.keys[key]);
         p.minePrevX = wt;
-        if (p.alive && held && press && detonateMines(p)) {
+        const sel = held && press ? mineSelection(p) : null;
+        if (p.alive && held && press && !(sel && !sel.length) && detonateMines(p, sel)) { // (an arrow that points at none of your mines blows nothing up)
             for (const c of p.casts.filter(c => c.type === 'mine'))
                 p.endCast(c); // a plant that was in progress is dropped
             p.cd.mines = MINE_COOLDOWN;
         }
     }
 }
-

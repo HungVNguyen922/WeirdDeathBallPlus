@@ -7,7 +7,8 @@ const K = loadSim(), C = n => K.run(n);
 const MAX = C('ACCELERATOR_MAX'), BOOST = C('ACCELERATOR_BOOST'), CD = C('ACCELERATOR_COOLDOWN'), MATES = C('ACCELERATOR_BOOST_TEAMMATES');
 const P = (sim, e, i = 0) => sim.run(`players[${i}].` + e);
 const ticks = (sim, s) => { for (let i = 0; i < Math.round(s * 120); i++) sim.tick(); };
-const tap = sim => { sim.run('players[0].keys.sp = true'); sim.tick(); sim.run('players[0].keys.sp = false'); sim.tick(); };
+const CAST = C('ACCELERATOR_CAST');
+const tap = sim => { sim.run('players[0].keys.sp = true'); sim.tick(); sim.run('players[0].keys.sp = false'); ticks(sim, CAST + 0.05); }; // (a press starts the cast; the node drops CAST s later)
 const at = (sim, x, y) => sim.run(`players[0].netSide = 0; players[0].x = ${x}; players[0].y = ${y}; players[0].vx = players[0].vy = 0`);
 const place = (sim, x, y) => { at(sim, x, y); tap(sim); ticks(sim, CD + 0.1); };
 const nodes = sim => sim.run("statics.filter(s => s.type === 'accelerator').map(s => [s.x, s.y, s.id])");
@@ -36,7 +37,7 @@ console.log('\nplacing nodes');
     at(sim, 300, 200); tap(sim);
     const n = nodes(sim);
     check(n.length === 1 && near(n[0][0], 300, 0.01) && near(n[0][1], 200, 0.01), 'the first press drops a node where you stand');
-    check(P(sim, 'cd.accelerator') > CD - 0.05 && P(sim, 'cd.accelerator') <= CD, `the cooldown starts (${P(sim, 'cd.accelerator').toFixed(2)} s)`);
+    check(P(sim, 'cd.accelerator') > CD - 0.15 && P(sim, 'cd.accelerator') <= CD, `the cooldown starts (${P(sim, 'cd.accelerator').toFixed(2)} s)`);
     at(sim, 400, 200); tap(sim);
     check(nodes(sim).length === 1, 'pressing during the cooldown does nothing');
     ticks(sim, CD + 0.1);

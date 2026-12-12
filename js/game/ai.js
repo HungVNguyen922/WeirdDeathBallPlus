@@ -177,8 +177,8 @@ function aiFlight(b, team) {
         if (y < r) { y = r; if (vy < 0) vy = 0; }
         if (x > W + OUT_D)
             return true;                       // through the threshold line
-        if (x > W - PL - r && y < roof)
-            return false;                      // hit the jut above the goal
+        if (x > W - PL - r && y < roof && !STG.wallless)
+            return false;                      // hit the jut above the goal (a wall-less arena has none: the goal mouth runs up to the ceiling)
         if (x < 0 || (vx < 30 && n > 20))
             return false;                      // going the wrong way / stalled
         if (x > W)
@@ -226,7 +226,7 @@ function aiBallHit(b, me) {
                 if (e.y >= ef) { e.y = ef; e.vy = 0; e.vx = 0; e.air = false; }
             }
             if (Math.hypot(x - e.x, y - e.y) < r + e.r) {
-                let v = e.air ? 150 : 90;
+                let v = e.air ? 150 + ((ai[me.id] && ai[me.id].kill) || 0) : 90; // (a campaign boss with `kill`: a player who has been knocked up is a target worth more than a goal)
                 if (vy > 0.8 * Math.abs(vx))
                     v += 30;                   // steep
                 else if (rolling && !e.air && Math.abs(vx) > 300)
@@ -535,7 +535,7 @@ function aiRollEnd(body) {
 // coming at my goal, and when does it get here" the AI therefore steps a copy of the real ball forward (nobody touching it) and reads the answer off that. Shared by all AIs, and redone only
 // every few ticks (or when the ball is hit / bounces off its predicted path).
 // Inside a goal mouth (past the line, between the posts): it will score, so the forecast calls it a goal as soon as that happens (the real score only comes when it has rolled to the back of the alcove).
-const aiInGoal = b => (b.x < -8 || b.x > W + 8) && b.y > GOAL_Y0 && b.y < GOAL_Y1;
+const aiInGoal = b => (b.x < -8 || b.x > W + 8) && (STG.wallless || b.y > GOAL_Y0) && b.y < GOAL_Y1; // (wall-less: no jut, so a ball above the usual opening is in the goal too)
 const AI_FC_STEPS = 300, AI_FC_EVERY = 20; // (re-forecast a body every 20 ticks at most, and at most one body per tick; a body that leaves its predicted path is re-done at once)
 let aiFcDoneTick = -1;
 let aiTickN = 0, aiLastI = 99;
@@ -800,7 +800,7 @@ function aiSimStep(S, k) { // one physics step; returns the scoring team if the 
 }
 const aiGap = S => Math.hypot(S.me.x - S.b.x, S.me.y - S.b.y);
 const AI_DEAD_PAD = 6;                     // u: a look-ahead calls it a death when the gap is this much more than touching. (Dying costs a boss her cooldowns, so she would rather concede a goal than shave a ball: the real game never matches the look-ahead to the last u)
-const aiDead = S => aiGap(S) < S.me.r + S.b.r + AI_DEAD_PAD;
+const aiDead = S => aiGap(S) < S.me.r + S.b.r + AI_DEAD_PAD || (STG.deadly && !campaignFloorSafe(S.me) && campaignOnFloor(S.me)); // (campaign 2, stage 5: the floor kills, so a plan that ends on it is a death too)
 
 function* aiJumpJob(me0, frozen, delays, modes, out, styles = [0], robust = false, rescue = false) { // do we latch onto the ball, without touching it, if we jump after one of these delays (in ticks, most likely first)?
     const W = aiSimNew(me0), snaps = {}, asc = [...delays].sort((p, q) => p - q); // the waiting copy: walks on with `frozen` keys for AI_PRE ticks, then stands still
@@ -2164,7 +2164,7 @@ function aiSpAwakened(me, A, k) {
     const foes = aiFoes(me);
     if (!foes.length)
         return;
-    const near = foes.some(q => Math.hypot(q.x - me.x, q.y - me.y) < AI_AWAKE_SEE), loose = Math.hypot(ball.x - me.x, ball.y - me.y) < 320 && !players.some(q => q.onBall && q.tball === ball);
+    const near = foes.some(q => Math.hypot(q.x - me.x, q.y - me.y) < (A.stomp ? 1200 : AI_AWAKE_SEE)), loose = Math.hypot(ball.x - me.x, ball.y - me.y) < 320 && !players.some(q => q.onBall && q.tball === ball);
     if (near || loose) {
         k.sp = true;
         A.spCool = 0.5;
@@ -2435,29 +2435,42 @@ function aiHclimbRun(me, A, k, S) {
     aiHclKeys(me, ball, S, k);
 }
 function aiSpBoomerang(me, A, k) {
-    if (me.cd.boomerang > 0 || me.onBall || me.casts.length || (typeof boomCount === 'function' && boomCount(me) > 0))
+    const spam = !!A.boomSpam;                 // campaign 2, stage 2: she keeps the floor swept, and goes for a player who has been knocked up
+    if (me.cd.boomerang > 0 || me.onBall || me.casts.length || (typeof boomCount === 'function' && boomCount(me) > (spam ? BOOMERANG_MAX - BOOMERANG_VOLLEY : 0)))
         return;
     let best = null;
     for (const q of aiFoes(me)) {
         const dx = q.x - me.x, dy = q.y - me.y, d = Math.abs(dx), fl = aiFloorY(q.x);
-        if (d > AI_BOOM_RANGE || d < AI_BOOM_MIN || netBetween(me, q))
+        if (d > AI_BOOM_RANGE * (spam ? 1.5 : 1) || d < AI_BOOM_MIN || (!spam && netBetween(me, q)))
             continue;
         const low = q.y > fl - AI_BOOM_LOW && Math.abs(dy) < 130 && !q.onBall;
+        const knocked = spam && !low && !q.onBall && !q.ground && !q.rope && !q.pending && Math.hypot(dx, dy) < AI_BOOM_RANGE * 1.2; // up in the air with nothing to hold on to
         const up = !low && (q.onBall || q.y < fl - 150) && d < AI_BOOM_RANGE * 0.8;
-        if (!low && !up)
+        if (!low && !up && !knocked)
             continue;
-        const pr = low ? 2 : 1;
+        const pr = knocked ? 3 : low ? 2 : 1;
         if (!best || pr > best.pr || (pr === best.pr && d < best.d))
-            best = { pr, d, dir: Math.sign(dx), low };
+            best = { pr, d, dx, dy, dir: Math.sign(dx), low, knocked };
+    }
+    if (!best && spam) {                       // nobody in reach: sweep the floor toward them anyway, so they never get a free landing
+        const q = aiFoes(me)[0];
+        if (q && Math.abs(q.x - me.x) > AI_BOOM_MIN)
+            best = { pr: 0, d: Math.abs(q.x - me.x), dx: q.x - me.x, dy: 0, dir: Math.sign(q.x - me.x), low: true, knocked: false };
     }
     if (!best)
         return;
     k.l = best.dir < 0;
     k.r = best.dir > 0;
     k.up = k.dn = false;
+    if (best.knocked) {                        // aimed at the knocked-up player (the volley is a fan along the arrows held)
+        k.l = best.dx < -40;
+        k.r = best.dx > 40;
+        k.up = best.dy < -60;
+        k.dn = best.dy > 60;
+    }
     k.x = best.low;                            // weight arcs the volley down into the floor (a sweep); without it they arc up
     k.sp = true;
-    A.spCool = 0.6;
+    A.spCool = spam ? 0.25 : 0.6;
 }
 function aiSpSmoke(me, A, k) {
     if (me.cd.smoke > 0 || me.smokeT > 0)
@@ -2632,10 +2645,10 @@ function aiSpPong(me, A, k) {
         A.spCool = 0.6;
     }
 }
-function aiMineKick(me, q) { // the push all of our mines would give body q (the same formula as detonateMines)
+function aiMineKick(me, q, sel = null) { // the push all of our mines (or just `sel`) would give body q (the same formula as detonateMines)
     let kx = 0, ky = 0;
     for (const m of mines)
-        if (m.owner === me) {
+        if (m.owner === me && (!sel || sel.includes(m))) {
             const my = mineY(m), dx = q.x - m.x, dy = q.y - my, d = Math.hypot(dx, dy), reach = MINE_R + (q.r || 0);
             if (d > reach)
                 continue;
@@ -2646,25 +2659,51 @@ function aiMineKick(me, q) { // the push all of our mines would give body q (the
     const km = Math.hypot(kx, ky);
     return km > MINE_KICK_CAP ? { kx: kx * MINE_KICK_CAP / km, ky: ky * MINE_KICK_CAP / km, km: MINE_KICK_CAP } : { kx, ky, km };
 }
+function aiMineSets(me) { // the blasts open to us: all of our mines (no arrow), and, where the stage lets her pick (freeMines), the mines each arrow would pick: [{ sel, dir }]
+    const all = [{ sel: null, dir: null }];
+    if (typeof campaignFreeMines !== 'function' || !campaignFreeMines())
+        return all;
+    const seen = new Set([mines.filter(m => m.owner === me).map(m => m.id).join()]);
+    for (const [hx, hy] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) {
+        const sel = mineSelectionAt(me, hx, hy), key = sel.map(m => m.id).join();
+        if (sel.length && !seen.has(key)) {
+            seen.add(key);
+            all.push({ sel, dir: { l: hx < 0, r: hx > 0, up: hy < 0, dn: hy > 0 } });
+        }
+    }
+    return all;
+}
 function aiSpMines(me, A, k) {
     if (me.casts.length)
         return;
     const n = mineCount(me), foes = aiFoes(me), s = aiSide(me), atk = aiGoalSign(me);
     A.mineHit = Math.max(0, (A.mineHit || 0) - 2 * DT);
-    if (n) { // BLAST?
-        const kb = aiMineKick(me, ball);
-        let fire = false;
-        if (kb.km > 300 && !(me.onBall && me.tball === ball)) {
-            const sn = foes.map(aiEnemySnap), b1 = aiBallCopy(ball);
-            b1.vx += kb.kx;
-            b1.vy += kb.ky;
-            const v0 = aiRollWorld(atk, aiEnemySnap(me), aiBallCopy(ball), sn.map(e => ({ ...e }))), v1 = aiRollWorld(atk, aiEnemySnap(me), b1, sn.map(e => ({ ...e })));
-            fire = v1 - v0 >= AI_MINE_GAIN && v1 > -150;
-        }
-        if (!fire && aiMineKick(me, me).km < 120)  // an enemy thrown out of their spot (we are not caught in it ourselves)
-            fire = foes.some(q => { const ke = aiMineKick(me, q); return ke.km > 900 && !q.onBall; }) && (A.mineHit || 0) <= 0;
+    if (n) { // BLAST?  (stage 3 of campaign 2: she may also pick WHICH mines go off, by holding an arrow: every cone is tried, and the best one is fired)
+        const sets = aiMineSets(me);
+        let fire = null, v0 = null;
+        const sn = foes.map(aiEnemySnap);
+        if (!(me.onBall && me.tball === ball))
+            for (const st of sets) {
+                const kb = aiMineKick(me, ball, st.sel);
+                if (kb.km <= 300)
+                    continue;
+                const b1 = aiBallCopy(ball);
+                b1.vx += kb.kx;
+                b1.vy += kb.ky;
+                if (v0 === null)
+                    v0 = aiRollWorld(atk, aiEnemySnap(me), aiBallCopy(ball), sn.map(e => ({ ...e })));
+                const v1 = aiRollWorld(atk, aiEnemySnap(me), b1, sn.map(e => ({ ...e })));
+                if (v1 - v0 >= AI_MINE_GAIN && v1 > -150 && (!fire || v1 - v0 > fire.gain))
+                    fire = { st, gain: v1 - v0 };
+            }
+        if (!fire && (A.mineHit || 0) <= 0)    // an enemy thrown out of their spot (we are not caught in it ourselves)
+            for (const st of sets)
+                if (aiMineKick(me, me, st.sel).km < 120 && foes.some(q => aiMineKick(me, q, st.sel).km > 900 && !q.onBall)) {
+                    fire = { st, gain: 0 };
+                    break;
+                }
         if (fire) {
-            A.sp = { id: 'mboom', t: 0 };
+            A.sp = { id: 'mboom', t: 0, dir: fire.st.dir };
             return;
         }
     }
@@ -2675,7 +2714,9 @@ function aiSpMines(me, A, k) {
         return;
     const atGoal = mines.filter(m => m.owner === me && Math.abs(m.x - own) < 190).reduce((a, m) => a + m.n, 0), atNet = mines.filter(m => m.owner === me && Math.abs(m.x - NETX) < 160).reduce((a, m) => a + m.n, 0);
     let tx = null;
-    if (atGoal < AI_MINE_GOAL_N)
+    if (A.mineNet && atNet < AI_MINE_NET_N + 3 && (ball.x - NETX) * s > -40) // (stage 3: the net is her anvil: mines there turn a shot round, so they come first, and more of them)
+        tx = NETX - s * 70;
+    else if (atGoal < (A.mineNet ? 2 : AI_MINE_GOAL_N))
         tx = own + (own === 0 ? 1 : -1) * AI_MINE_GOAL_X;
     else if (atNet < AI_MINE_NET_N && (ball.x - NETX) * s > 0) // the ball is on their side: a safe moment to go to our end of the net
         tx = NETX - s * 70;
@@ -2697,6 +2738,12 @@ function aiMwalkRun(me, A, k, S) {
 function aiMboomRun(me, A, k, S) { // hold the special key, then press weight on top of it: every mine goes off
     S.t += DT;
     k.sp = true;
+    if (S.dir) {                               // (a picked blast: the arrows are held through the press)
+        k.l = S.dir.l;
+        k.r = S.dir.r;
+        k.up = S.dir.up;
+        k.dn = S.dir.dn;
+    }
     k.x = S.t > 0.02 && S.t < 0.04;
     if (S.t >= 0.05) { A.sp = null; A.spCool = 1; A.mineHit = 3; }
 }
@@ -2779,6 +2826,159 @@ function aiSpBuilder(me, A, k) {
     k.sp = true;
     A.spCool = 1.2;
 }
+
+// ================= CAMPAIGN 2 COMBOS =================
+// PORTAL + SWAP (stage 5, combo 'portalSwap'): on her island she opens a pair of portals a step apart: the first pointing DOWN (an exit into the dead ground), the second pointing up, which she then stands in.
+// When you are somewhere safe for her to land (not near the floor), she Swaps with you: you arrive inside the portal she is standing in and come out of the other one heading down at the floor.
+// (physics: stepSwaps runs before stepPortals, so a swapped body that lands in a portal goes through it that same tick.)  PERCH (A.perch, aiPerchGuard): she stays on her island, never walking off its edge.
+const AI_PS_OFF = 34;                      // u either side of the island's middle where her two portals go (a portal is 32 u across: they must not overlap)
+function aiIsland(me) { // the island on her half
+    const cx = NETX - aiSide(me) * NETX / 2;
+    return { cx, half: ISLAND_LEN / 2 - LEDGE_T - 4, standY: ISLAND_Y - (ISLAND_H / 2 - LEDGE_T) - LEDGE_T - me.r };
+}
+const aiOnIsland = (me, isl) => me.ground && Math.abs(me.y - isl.standY) < 8 && Math.abs(me.x - isl.cx) <= isl.half + 6;
+function aiSpPortalSwap(me, A, k) {
+    if (me.casts.length || me.pcast || me.scast || me.onBall || me.rope || me.pending || me.swapTo >= 0)
+        return;
+    const isl = aiIsland(me), mine = portals.filter(q => q.owner === me), on = aiOnIsland(me, isl);
+    if (mine.length < 2) {                     // SET UP: the exit X (pointing down) at the right end of the island, then the entry E (pointing up) at the left end, which she stays standing in. (A portal is 32 u across and the island 96 long, so the two discs cover all of it:
+        // stepping into E sends her out of X, down into the floor; stepping into X sends her out of E, harmlessly, and she comes to rest inside E: that is how she gets back to it.)
+        if (!on)
+            return;
+        const tx = isl.cx + (mine.length === 0 ? AI_PS_OFF : -AI_PS_OFF);
+        if (Math.abs(me.x - tx) > 6 || Math.abs(me.vx) > 40)
+            A.sp = { id: 'pstep', t: 0, tx };
+        else if (me.cd.portal > 0)
+            A.sp = { id: 'phold', t: 0 };      // (the first portal's cooldown: wait where she is)
+        else
+            A.sp = { id: 'pplace', t: 0, down: mine.length === 0 };
+        return;
+    }
+    if (me.cd.swap > 0)
+        return;
+    const E = mine[mine.length - 1]; // (the exit, pointing down; and the entry, pointing up)
+    const foe = aiFoes(me).find(q => q.alive && !(q.invT > 0) && q.y < FLOOR_Y - 220 && Math.hypot(q.x - me.x, q.y - me.y) < SWAP_RANGE * 0.9); // (a swap needs no line of sight: the net does not matter)
+    if (!foe)
+        return;
+    if (Math.hypot(me.x - E.x, me.y - E.y) < PORTAL_R && me.ground)
+        A.sp = { id: 'swap', tgt: foe.id, t: 0, dir: 0, s2: true };
+
+}
+function aiPplaceRun(me, A, k, S) { // hold the portal key; for the exit, double-tap DOWN to snap it that way; let go to open it
+    S.t += DT;
+    const T = S.down ? 0.16 : 0.05;
+    k.sp = S.t < T;
+    if (S.down) {
+        k.dn = (S.t > 0.02 && S.t < 0.05) || (S.t > 0.08 && S.t < 0.11);
+        k.l = k.r = false;
+    }
+    if (S.t >= T + DT * 2) { A.sp = null; A.spCool = 0.5; }
+}
+function aiPholdRun(me, A, k, S) {
+    S.t += DT;
+    if (S.t > 0.3 || me.cd.portal <= 0) { A.sp = null; A.spCool = 0.05; }
+}
+function aiPstepRun(me, A, k, S) {          // walk along the island to x = S.tx
+    S.t += DT;
+    const dx = S.tx - me.x;
+    if (S.t > 3 || (Math.abs(dx) < 5 && Math.abs(me.vx) < 30 && !S.into) || !me.ground) { A.sp = null; A.spCool = 0.1; return; }
+    const want = Math.max(-55, Math.min(55, dx * 1.8));  // (a proportional walk: the island is only 96 u long, and a player has momentum)
+    k.r = me.vx < want - 6;
+    k.l = me.vx > want + 6;
+}
+function aiPortalKeepOut(me, k) { // never walk INTO her own entry portal (it leads down into the floor): only the exit is safe to step into
+    const mine = portals.filter(q => q.owner === me);
+    if (mine.length < 2)
+        return;
+    const E = mine[mine.length - 1];
+    if (Math.hypot(me.x - E.x, me.y - E.y) < PORTAL_R)
+        return;                                // (already inside it: she stays put there)
+    if (k.r && E.x > me.x && E.x - me.x < PORTAL_R + 20)
+        k.r = false;
+    if (k.l && E.x < me.x && me.x - E.x < PORTAL_R + 20)
+        k.l = false;
+}
+function aiPerchGuard(me, A, k) { // stay on her island
+    if (A.sp && (A.sp.id === 'swap' || A.sp.id === 'pplace'))
+        return;                                // (these use the arrow keys to AIM, not to walk): never walk off its edge, and if she is below it (or on the ground away from it) grapple-jump straight back up to it
+    const isl = aiIsland(me);
+    if (me.onBall)
+        return;
+    aiPortalKeepOut(me, k);
+    const pair = portals.filter(q => q.owner === me);
+    if (pair.length >= 2 && Math.hypot(me.x - pair[pair.length - 1].x, me.y - pair[pair.length - 1].y) < PORTAL_R && !A.sp && !A.floorSafe) {
+        k.l = k.r = k.up = k.z = false;        // armed and standing in her entry (unless the floor cannot hurt her): any step or hop out of it ends with her falling back in, and out of the exit, into the floor. She holds still.
+        return;
+    }
+    const mineP = portals.filter(q => q.owner === me), hub = mineP.length >= 2 ? mineP[mineP.length - 1].x : isl.cx; // (once the pair is up she waits inside the entry)
+    const on = aiOnIsland(me, isl), above = me.y <= isl.standY + 6 && Math.abs(me.x - isl.cx) < isl.half + 40;
+    if (on || (above && !me.rope)) {
+        if (k.r && me.x > isl.cx + isl.half - 14)
+            k.r = false;                       // (a jump from the island comes back down on it)
+        if (k.l && me.x < isl.cx - isl.half + 14)
+            k.l = false;
+        if (on && Math.hypot(ball.x - me.x, ball.y - me.y) > 230 && aiPathMin(me, ball, 0, false, me.r, W - me.r) > me.r + ball.r + 70) {
+            k.up = false;                      // nothing to go for and nothing coming: she keeps her feet on the island (a jump off it can end on the floor)
+            k.z = false;
+        }
+        if (on && !k.l && !k.r && !k.up && !k.z && Math.abs(me.x - hub) > 24 && !A.sp && mineP.length < 2) {
+            k.r = me.x < hub;
+            k.l = me.x > hub;
+        }
+        return;
+    }
+    if (!me.rope && (me.pending || me.ground || me.y > isl.standY + 60)) { // the way back up: toward the island with a grapple jump
+        A.sp = null;
+        const dx = isl.cx - me.x;
+        k.l = dx < -10;
+        k.r = dx > 10;
+        k.up = true;
+        A.pgT = (A.pgT || 0) + 1;
+        k.z = !!me.pending || A.pgT % 16 < 12; // (hold it while the hook is still flying: letting go cancels it; then let go and throw again)
+        k.x = false;
+    }
+}
+// ACCELERATOR + BUILDER (stage 6, combo 'stepBuild'): she lays her accelerator screens, PUMPS speed with weighted grapple steps (grapple-with-weight one way, let go and re-grapple the floor so the rubber band swings her the other way,
+// then the other side), and keeps firing Builder blocks at you and at the ball.
+const AI_STEP_T = 0.42;                    // s per step of the pump
+function aiSpStepBuild(me, A, k) {
+    if (me.onBall || me.rope || me.pending)
+        return;
+    aiSpAccelerator(me, A, k);                 // (key sp)
+    if (!k.sp)
+        aiSpBuilderAim(me, A, aiK2(k));        // (key sp2)
+    if (!A.sp && !k.sp && !k.sp2 && me.ground && !aiUrgent(me) && (ball.x - NETX) * aiSide(me) < 0 && Math.abs(me.x - NETX) > 120)
+        A.sp = { id: 'step', t: 0, dir: Math.sign(NETX - me.x) || 1, n: 0 };   // (only while the ball is on her half, and away from the net)
+}
+function aiStepRun(me, A, k, S) {
+    S.t += DT;
+    const ph = S.t % (2 * AI_STEP_T), dir = ph < AI_STEP_T ? S.dir : -S.dir;
+    if (S.t > 4 || me.onBall || aiUrgent(me) || (ball.x - NETX) * aiSide(me) > 60) { A.sp = null; A.spCool = 0.6; return; }
+    k.r = dir > 0;
+    k.l = dir < 0;
+    k.x = true;                                // weight
+    k.z = ph % AI_STEP_T < AI_STEP_T * 0.8;    // grapple, let go for a moment, grapple again
+}
+function aiSpBuilderAim(me, A, k) { // Builder for the boss of stage 6: blocks at you when you are in reach, and at the ball when it is loose on her half
+    if (me.cd.builder > 0 || me.casts.length)
+        return;
+    const foe = aiFoes(me)[0];
+    let tgt = null;
+    if (foe && Math.abs(foe.x - me.x) < AI_BLD_RANGE * 1.6 && !netBetween(me, foe))
+        tgt = foe;
+    else if (!aiFoes(me).some(q => q.onBall) && (ball.x - NETX) * aiSide(me) < 100 && Math.hypot(ball.x - me.x, ball.y - me.y) > 150)
+        tgt = ball;
+    if (!tgt)
+        return;
+    const dx = tgt.x - me.x, dy = tgt.y - me.y;
+    k.r = dx > 40;
+    k.l = dx < -40;
+    k.up = dy < -80;
+    k.dn = false;
+    k.x = tgt !== ball && dy > -60 && Math.abs(dx) < 300;
+    k.sp = true;
+    A.spCool = 0.7;
+}
 function aiSpecialRun(me, A, k) {
     const S = A.sp;
     if (S.id === 'mario') { // hold the key (arrows held on the shove's line) for the charge, then let go with the arrows still held: the shove fires
@@ -2791,7 +2991,15 @@ function aiSpecialRun(me, A, k) {
             A.sp = null;
             A.spCool = 0.4;
         }
-    } else if (S.id === 'hop')
+    } else if (S.id === 'pplace')
+        aiPplaceRun(me, A, k, S);
+    else if (S.id === 'pstep')
+        aiPstepRun(me, A, k, S);
+    else if (S.id === 'phold')
+        aiPholdRun(me, A, k, S);
+    else if (S.id === 'step')
+        aiStepRun(me, A, k, S);
+    else if (S.id === 'hop')
         aiHopRun(me, A, k, S);
     else if (S.id === 'hclimb')
         aiHclimbRun(me, A, k, S);
@@ -2824,6 +3032,7 @@ function aiSpecialRun(me, A, k) {
 }
 // A player with two specials (the two-specials toggle) has two keys: sp and sp2. The first slot is played as it always was; the second slot gets the same chance through a view of the keys
 // where 'sp' means 'sp2' (so every special's code, which presses sp, works from either key). A multi-tick plan remembers which slot started it (A.spSlot). Not in the campaign (bosses have their own plans).
+const aiK2 = k => new Proxy(k, { get: (t, q) => q === 'sp' ? t.sp2 : t[q], set: (t, q, v) => { t[q === 'sp' ? 'sp2' : q] = v; return true; } }); // the second special's view of the keys: 'sp' means 'sp2'
 function aiSpecial(me, A, k) {
     A.spCool = Math.max(0, (A.spCool || 0) - DT);
     if (me.stunT > 0) { A.sp = null; return; }
@@ -2831,16 +3040,16 @@ function aiSpecial(me, A, k) {
         aiAwakeRun(me, A, k);
     else if (A.aw)
         A.aw = null;
-    const sl = me.slots(), k2 = sl.length > 1 && !aiCampaign() && !A.combo && sl[1][0] === 'sp2' ? new Proxy(k, { get: (t, q) => q === 'sp' ? t.sp2 : t[q], set: (t, q, v) => { t[q === 'sp' ? 'sp2' : q] = v; return true; } }) : null;
-    if (A.sp) { aiSpecialRun(me, A, A.spSlot === 1 && k2 ? k2 : k); return; }
+    const sl = me.slots(), k2 = sl.length > 1 && (!aiCampaign() || A.duo) && !A.combo && sl[1][0] === 'sp2' ? aiK2(k) : null; // (a campaign 2 boss with `duo` plays both of her specials like a two-special player; a boss with a `combo` plays them as one plan)
+    if (A.sp) { aiSpecialRun(me, A, A.spSlot === 1 && k2 ? k2 : A.sp.s2 ? aiK2(k) : k); return; }
     aiSpecialOne(me, A, k, sl[0][1], 0);
     if (k2 && !A.sp && !k.sp && !k.sp2 && sl[1][1] !== sl[0][1])
         aiSpecialOne(me, A, k2, sl[1][1], 1);
 }
 function aiSpecialOne(me, A, k, slotId, slot) {
     const id0 = slotId;
-    const id = A.combo === 'decoyArrow' && me.has('decoy') && me.has('arrow') ? 'decoyArrow' : A.combo === 'transmit' && me.has('explode') && me.has('warp') ? 'transmit' : A.combo === 'sweep' && me.has('marionette') && me.has('bat') ? 'sweep' : id0; // (a campaign boss with both plays them as one plan)
-    const busy = (A.E || A.X || A.V) && id !== 'explode' && id !== 'transmit' && id !== 'sweep' && id !== 'bat' && id !== 'plinko'; // a committed jump is in flight; a look-ahead is not. (A blast or a swing may go off mid-jump: that is what the jump is for)
+    const id = A.combo === 'decoyArrow' && me.has('decoy') && me.has('arrow') ? 'decoyArrow' : A.combo === 'transmit' && me.has('explode') && me.has('warp') ? 'transmit' : A.combo === 'sweep' && me.has('marionette') && me.has('bat') ? 'sweep' : A.combo === 'portalSwap' && me.has('portal') && me.has('swap') ? 'portalSwap' : A.combo === 'stepBuild' && me.has('accelerator') && me.has('builder') ? 'stepBuild' : id0; // (a campaign boss with both plays them as one plan)
+    const busy = (A.E || A.X || A.V) && id !== 'explode' && id !== 'transmit' && id !== 'sweep' && id !== 'bat' && id !== 'plinko' && id !== 'portalSwap' && id !== 'stepBuild'; // a committed jump is in flight; a look-ahead is not. (A blast or a swing may go off mid-jump: that is what the jump is for)
     if (id === 'dash' && !A.sp && (A.spCool <= 0 || A.evHot) && aiDashEvade(me, A, k)) { // a dash that gets us out of the ball's way beats any plan we were in the middle of
         A.job = null;
         return;
@@ -2883,7 +3092,9 @@ function aiSpecialOne(me, A, k, slotId, slot) {
         mines: aiSpMines,
         split: aiSpSplit,
         accelerator: aiSpAccelerator,
-        builder: aiSpBuilder
+        builder: aiSpBuilder,
+        portalSwap: aiSpPortalSwap,
+        stepBuild: aiSpStepBuild
     }[id];
 
     if (f) {
@@ -3310,6 +3521,8 @@ function aiDrive(i) {
         aiFree(i, me, A, k);
     }
     if (AI_SPECIALS) aiSpecial(me, A, k);
+    if (A.perch)
+        aiPerchGuard(me, A, k);
     aiDecoyReflex(me, A, k);
     Object.assign(me.keys, aiLag(A, k));
 }

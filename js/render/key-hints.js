@@ -129,7 +129,7 @@ function iconGlyph(kind, x, y, color) { // little icons: grapple hook, kettlebel
         cx.arc(-4.5, 3, 5, 0, 7); cx.fill();
         cx.beginPath(); cx.arc(4.5, 3.5, 4.5, 0, 7); cx.fill();
         cx.beginPath(); cx.arc(0, -3.5, 6, 0, 7); cx.fill();
-    } else if (kind === 'pong') { // a ball with a spin arrow curling round it
+    } else if (kind === 'swerve') { // a ball with a spin arrow curling round it
         cx.lineWidth = 2.4;
         cx.arc(0, 0, 9, Math.PI * 0.15, Math.PI * 1.55);
         cx.stroke();

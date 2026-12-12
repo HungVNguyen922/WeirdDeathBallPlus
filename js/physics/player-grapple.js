@@ -45,6 +45,8 @@ mixin(Player, {
         this.counterFx = COUNTER_FX;
         bl.relId = -1; // one counter per shot
         stageCounter(); // three of these in a row change the stage (game/stage.js)
+        if (typeof campaignAbc === 'function')
+            campaignAbc(this); // (campaign 2, stage 4 counts them)
         return true;
     },
     counterOpen(bl) { // is the shot still catchable as a counter? Right after the release, or (a long shot) while the ball has not hit the goal wall on my side of the net

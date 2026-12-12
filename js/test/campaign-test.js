@@ -243,7 +243,7 @@ console.log('CAMPAIGN HOME SCREEN, PRACTICE, STAGE 5 SENDS BALLS');
     const y0 = R2('ball.y');
     for (let i = 0; i < 60; i++) R2('update()');
     check(R2('ball.y') === y0, 'the world holds still behind the home screen');
-    check(R2('campaignHomeRows().map(r => r.label).join("|")') === 'THE SIX BOSSES|BACK TO BASE GAME', 'the list shows the campaign and BACK TO BASE GAME');
+    check(R2('campaignHomeRows().map(r => r.label).join("|")') === 'THE SIX BOSSES|THE TRICKSTERS|BACK TO BASE GAME', 'the list shows the campaign and BACK TO BASE GAME');
     press('dn');
     check(R2('campaignHome.cur') === 1, 'down moves the cursor');
     press('x');

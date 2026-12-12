@@ -82,7 +82,7 @@ function drawZap(b) { // AERIAL COUNTER BOOST release: the golden triangles the 
     }
     cx.restore();
 }
-function drawSpinSwirl(b) { // Pong: comet tails circle the ball in the direction it spins (clockwise for + spin), fastest and brightest right after the cast, fading out with the boost
+function drawSpinSwirl(b) { // Swerve: comet tails circle the ball in the direction it spins (clockwise for + spin), fastest and brightest right after the cast, fading out with the boost
     const f = b.wBoost || 0;
     if (f <= 0.01 || Math.abs(b.w) < 0.05)
         return;
@@ -132,5 +132,3 @@ function drawMessage() { // round / match banner
         cx.fillText(msg, W / 2, H / 2 - 40);
     }
 }
-
-

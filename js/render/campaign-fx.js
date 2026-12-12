@@ -20,6 +20,10 @@ function drawStageBanner() { // "STAGE n" on the torn-paper strip (the same bann
     };
     line(s.boss.toUpperCase(), H / 2 + 138 + (1 - fxOutCubic(u)) * 16, 36, '#ffffff', u);
     line('FIRST TO ' + s.goal + '  ·  ' + campaignNetText(s), H / 2 + 178 + (1 - fxOutCubic(v)) * 16, 20, FX_GOLD, v);
+    if (s.tag) // (campaign 2: an epithet, and what is different about this arena)
+        line(s.tag, H / 2 + 212 + (1 - fxOutCubic(v)) * 16, 20, '#b39ddb', v);
+    if (s.rule)
+        line(s.rule, H / 2 + 240 + (1 - fxOutCubic(v)) * 16, 14, '#98a2ad', v);
     if (campaign.continues > 0 && campaign.stage === 0)
         line('ATTEMPT ' + (campaign.continues + 1), H / 2 - 150, 18, '#98a2ad', v);
     cx.restore();
@@ -135,6 +139,15 @@ function drawCampaignHud() {
     cx.strokeText(txt, mid, y);
     cx.fillStyle = t !== null && t < 10 && Math.floor(performance.now() / 250) % 2 ? '#ff5252' : '#e8e8e4';
     cx.fillText(txt, mid, y);
+    const st = campaignStage();
+    if (st.abcAt) { // stage 4: the Aerial Boost Counters caught so far
+        const n = Math.min(campaign.abc, st.abcAt), on = campaign.abcZero;
+        cx.font = 'bold 12px system-ui, sans-serif'; cx.lineWidth = 4;
+        const lab = 'ABC ' + '●'.repeat(n) + '○'.repeat(st.abcAt - n) + (on ? '  UNLEASHED' : '');
+        cx.strokeText(lab, mid, y + 18);
+        cx.fillStyle = on ? FX_GOLD : '#98a2ad';
+        cx.fillText(lab, mid, y + 18);
+    }
     let row = 0; // the awards stack as a list above the plaque, stacking upward from just above the plaque; each fades out on its own
     for (const p of campaign.pops) {
         const a = 1 - Math.max(0, p.t - 1.6) / 0.6, yy = y - 80 - (p.big ? 0 : row++ * 18);

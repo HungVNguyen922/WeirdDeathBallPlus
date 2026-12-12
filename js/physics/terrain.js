@@ -2,7 +2,7 @@
 // and the seesaw floor that pops up when something slams into it. Segments are [x1, y1, x2, y2].
 // STAGE AUGMENTS (game/stage.js picks one, setStageTerrain() at the bottom of this file builds it). STG is the live set of switches the physics reads; FLOOR_Y is the height of the flat floor
 // (H normally, deeper in Trench). Everything that used to say "the floor is at H" says FLOOR_Y. The arrays below (SEGS, PEAK, LEDGES, NETSEGS, ...) are rebuilt IN PLACE, so every file that holds a reference to one stays correct.
-const STG = { id: 'normal', bouncy: false, ice: false, ballScale: 1, safe: false, second: false, fog: false, island: false, wallless: false, enclosed: false, net: 'normal' };
+const STG = { id: 'normal', deadly: false, bouncy: false, ice: false, ballScale: 1, safe: false, second: false, fog: false, island: false, wallless: false, enclosed: false, net: 'normal' };
 let FLOOR_Y = H;
 // Floor slopes: a ramp up to each goal (SEGS[0..1]) and a middle peak made of two overlapping triangles (a notch the ball starts in).
 const PEAK = [[NETX - PK - RUN, H], [NETX - PK, H - RISE], [NETX, H - RISE + NOTCH], [NETX + PK, H - RISE], [NETX + PK + RUN, H]];
@@ -175,11 +175,12 @@ function buildLedges() { // the goal juts (the walls above the goals), the Midli
         }
 }
 // Build the stage `id` (an entry of STAGE_CYCLE). Returns nothing; reads and writes only the terrain globals.
-function setStageTerrain(id) {
-    Object.assign(STG, { id, bouncy: id === 'bouncy', ice: id === 'ice', ballScale: id === 'large' ? LARGE_BALL : id === 'small' ? SMALL_BALL : 1, ballDense: id === 'large' ? LARGE_BALL_DENSE : id === 'small' ? SMALL_BALL_DENSE : 1, safe: id === 'safe', second: id === 'second', fog: id === 'foggy',
-        island: id === 'island', wallless: id === 'wallless', enclosed: id === 'enclosed', net: id === 'broken' ? 'broken' : id === 'full' ? 'full' : id === 'nonet' ? 'none' : id === 'horizontal' ? 'horizontal' : 'normal' });
-    FLOOR_Y = id === 'trench' ? H + TRENCH_DEPTH : H;
-    if (id === 'quake') { // the whole flat floor takes part, right up to the foot of the middle peak (the peak itself never moves)
+function setStageTerrain(id) { // id is one stage of STAGE_CYCLE, or (campaign 2) several joined with '+', e.g. 'trench+island+deadly'
+    const has = k => id === k || id.split('+').includes(k);
+    Object.assign(STG, { id, bouncy: has('bouncy'), ice: has('ice'), ballScale: has('large') ? LARGE_BALL : has('small') ? SMALL_BALL : 1, ballDense: has('large') ? LARGE_BALL_DENSE : has('small') ? SMALL_BALL_DENSE : 1, safe: has('safe'), second: has('second'), fog: has('foggy'),
+        island: has('island'), wallless: has('wallless'), enclosed: has('enclosed'), deadly: has('deadly'), net: has('broken') ? 'broken' : has('full') ? 'full' : has('nonet') ? 'none' : has('horizontal') ? 'horizontal' : 'normal' });
+    FLOOR_Y = has('trench') ? H + TRENCH_DEPTH : H;
+    if (has('quake')) { // the whole flat floor takes part, right up to the foot of the middle peak (the peak itself never moves)
         SAW_HALF = NETX - PK - RUN;
         SAW_RAMP = QUAKE_FULL_EDGE;
     } else {

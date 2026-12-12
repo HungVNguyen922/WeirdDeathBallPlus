@@ -65,6 +65,7 @@ const CD = sim => sim.run('REEL_COOLDOWN');
 }
 { // looping: the ball keeps its swing through the pay-out
     const sim = tethered(true);
+    sim.run('players[0].x += 50; ball.x += 50; players[0].y -= 200; ball.y -= 200'); // (room for the widened loop: the pay-out is long enough now that the swing would otherwise run into the left wall and the floor)
     sim.run('ball.vx = 0; ball.vy = -500'); ticks(sim, 30);
     const before = sp(sim);
     special(sim); ticks(sim, 80);

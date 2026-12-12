@@ -118,6 +118,17 @@ function drawArena() { // background, terrain, goals, net line
     line(0, 0, W, 0);
     line(0, FLOOR_Y, W, FLOOR_Y);
     cx.stroke();
+    if (STG.deadly) { // the floor kills: a hot red edge along all of it
+        cx.save();
+        cx.strokeStyle = '#ff1744'; cx.shadowColor = '#ff1744'; cx.shadowBlur = 16; cx.lineWidth = 5;
+        cx.globalAlpha = 0.65 + 0.25 * Math.sin(performance.now() / 260);
+        cx.beginPath();
+        line(0, FLOOR_Y, W, FLOOR_Y);
+        for (const sg of SEGS)
+            line(sg[0], sg[1], sg[2], sg[3]);
+        cx.stroke();
+        cx.restore();
+    }
     cx.strokeStyle = STG.bouncy ? '#ffb020' : EDGE; // the walls and ceiling glow like the hatchet while they bounce
     cx.lineWidth = 6;
     if (STG.bouncy) { cx.save(); cx.shadowColor = '#ffb020'; cx.shadowBlur = 14; }
@@ -232,5 +243,3 @@ function drawQuakeFx() {
     }
     cx.restore();
 }
-
-

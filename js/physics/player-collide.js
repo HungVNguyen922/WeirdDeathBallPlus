@@ -52,7 +52,8 @@ mixin(Player, {
         const lo = this.r; // players may now cross the net through its gap, so only the outer walls limit them
         const hi = W - this.r;
         const wallE = STG.bouncy; // Bouncy stage: the side walls throw you back like a hatchet
-        if (this.x < lo) {
+        const veil = !(typeof campaignNoVeil === 'function' && campaignNoVeil(this)); // campaign 2, stage 4: the player is let past the goal line
+        if (this.x < lo && veil) {
             this.x = lo;
             if (this.vx < 0) {
                 if (wallE)
@@ -61,7 +62,7 @@ mixin(Player, {
                     this.vx *= -0.2;
             }
         }
-        if (this.x > hi) {
+        if (this.x > hi && veil) {
             this.x = hi;
             if (this.vx > 0) {
                 if (wallE)
@@ -81,8 +82,3 @@ mixin(Player, {
             this.netSide = side;
     },
 });
-
-
-
-
-

@@ -71,9 +71,9 @@ console.log('\nmoves');
 }
 {
     const sim = fresh();
-    hold(sim, F, 6); hold(sim, D, 6); hold(sim, DF, 4);
-    hold(sim, { dn: true, r: true, sp: true }, 1);
-    check(P(sim, 'move.id') === 'uppercut', 'forward, down, down-forward + P starts UPPERCUT');
+    hold(sim, D, 6); hold(sim, DF, 6); hold(sim, F, 4);
+    hold(sim, { r: true, sp: true }, 1);
+    check(P(sim, 'move.id') === 'uppercut', 'down, down-forward, forward + P (236) starts UPPERCUT');
     let vmin = 0;
     for (let i = 0; i < 20; i++) { keys(sim, {}); sim.tick(); vmin = Math.min(vmin, P(sim, 'vy')); }
     check(vmin < -300, 'UPPERCUT launches the fighter upward (peak vy ' + vmin.toFixed(0) + ')');

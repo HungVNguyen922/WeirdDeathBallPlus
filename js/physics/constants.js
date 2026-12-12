@@ -10,7 +10,7 @@
 //    7  PIVOT SLAM             coming back down onto a floor pivot
 //    8  DEATH BALL & TETHER    ball physics, and the rope when you grapple the ball
 //    9  COLLISIONS             player vs ball, player vs player, impact sparks
-//   10  SPECIAL ABILITIES      shared rules, then Dash, Plinko, Marionette, Decoy, Arrow, Bat, Barbwire, Warp, Awakened, Explode (+ Hopper, Boomerang, Portal, Swap, Smoke Screen below)
+//   10  SPECIAL ABILITIES      shared rules, then Dash, Plinko, Marionette, Decoy, Arrow, Bat, Barbwire, Warp, Awakened, Explode, Hopper, Boomerang, Portal, Swap, Smoke Screen, Swerve, Mines, Split, Fighter, Accelerator, Builder, Reel
 //   11  MATCH                  which team is on which side
 //   12  STAGE AUGMENTS         the stage-change gimmick: the cycle, what triggers it, and the numbers behind each augment
 // Units: u = one world unit. PL = 32 u = one player length (a player's diameter). s = seconds. The sim runs 120 ticks per second.
@@ -448,15 +448,16 @@ const SMOKE_T = 5;                    // s the cloud lasts
 const SMOKE_COOLDOWN = 10;            // s before the next one (starts when the cloud clears)
 const SMOKE_FADE = 0.4;               // s the cloud takes to billow out and to thin away (display only)
 
-// --- Pong ---------------------------------------------------------------------------------------------------------------------------------------------------------
-// Press the special key: for PONG_T s the floor, slopes, ceiling and goal walls (not the net, the hatchet or the tunnels) are table-tennis rubber for the death ball and decoys.
-const PONG_T = 8;               // s the rubber lasts
-const PONG_COOLDOWN = 5;       // s before the next one (starts when it wears off)
-const PONG_E = 0.85;            // bounce: share of the speed into a surface that comes back out
-const PONG_MIN_V = 25;          // u/s: slower impacts just land and roll (no tiny bounces as the ball settles)
-const PONG_MU = 2.0;            // grip: the most sideways speed one bounce can change is PONG_MU * (1 + PONG_E) * impact speed. Higher = spin steers the ball harder
-const PONG_FLICK_MULT = 2;      // BALL_FLICK is multiplied by this while Pong is on
-const PONG_FLICK_MAX_MULT = 2;  // BALL_FLICK_MAX is multiplied by this while Pong is on
+// --- Swerve (id 'swerve', formerly Pong) ---------------------------------------------------------------------------------------------------------------------------------------------------------
+// NOTE: Swerve is now the spin booster whose numbers live in physics/ball.js (SWERVE_SPIN_MULT, SWERVE_TURN...). Only SWERVE_COOLDOWN below is still used; SWERVE_T / E / MIN_V / MU / FLICK_* are left over from the old table-tennis version, which was:
+// Press the special key: for SWERVE_T s the floor, slopes, ceiling and goal walls (not the net, the hatchet or the tunnels) are table-tennis rubber for the death ball and decoys.
+const SWERVE_T = 8;               // s the rubber lasts
+const SWERVE_COOLDOWN = 5;       // s before the next one (starts when it wears off)
+const SWERVE_E = 0.85;            // bounce: share of the speed into a surface that comes back out
+const SWERVE_MIN_V = 25;          // u/s: slower impacts just land and roll (no tiny bounces as the ball settles)
+const SWERVE_MU = 2.0;            // grip: the most sideways speed one bounce can change is SWERVE_MU * (1 + SWERVE_E) * impact speed. Higher = spin steers the ball harder
+const SWERVE_FLICK_MULT = 2;      // BALL_FLICK is multiplied by this while Swerve is on
+const SWERVE_FLICK_MAX_MULT = 2;  // BALL_FLICK_MAX is multiplied by this while Swerve is on
 
 // --- Mines ---------------------------------------------------------------------------------------------------------------------------------------------------------
 // Press the special key to plant a mine on the nearest surface (MINE_CAST s). Hold the special key and press weight to blow up all your mines: everything within MINE_R of a mine
@@ -548,7 +549,7 @@ const REEL_PLAYER_V = 650
 
 // --- The ability table: reads every cooldown above, so it has to stay below them ------------------------------------------------------------------------------------
 
-const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, pong: { cd: PONG_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)
+const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, swerve: { cd: SWERVE_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)
 
 // =====================================================================================================================================================================
 // 11  MATCH

@@ -1,11 +1,11 @@
 // PHYSICS - Ball: the death ball (and decoys, which are Ball instances with .decoy = true).
 // step() returns the team that scored if the ball crossed a threshold line, otherwise null.
-// PONG (the special): an instant spin booster for the death ball. Cast: the ball's spin is multiplied by PONG_SPIN_MULT (and reversed if the caster holds weight), its velocity is turned
-// at once by up to PONG_TURN radians in the new spin's Magnus direction (so the curve is felt immediately), and for PONG_SPIN_BOOST_T seconds (fading out) the spin cap is lifted by
-// the same x3 and the Magnus pull itself is PONG_MAGNUS_BOOST times stronger. ballWMax(b) is the cap to use for any clamp on b.w; b.wBoost (1 -> 0) is the fading boost.
+// SWERVE (the special): an instant spin booster for the death ball. Cast: the ball's spin is multiplied by SWERVE_SPIN_MULT (and reversed if the caster holds weight), its velocity is turned
+// at once by up to SWERVE_TURN radians in the new spin's Magnus direction (so the curve is felt immediately), and for SWERVE_SPIN_BOOST_T seconds (fading out) the spin cap is lifted by
+// the same x3 and the Magnus pull itself is SWERVE_MAGNUS_BOOST times stronger. ballWMax(b) is the cap to use for any clamp on b.w; b.wBoost (1 -> 0) is the fading boost.
 // The ball's turn rate in flight is BALL_MAGNUS x spin (speed does not matter), so every one of these makes the arc bend harder.
-const PONG_SPIN_MULT = 5, PONG_SPIN_BOOST_T = 5, PONG_MAGNUS_BOOST = 25, PONG_TURN = 0.75;
-const ballWMax = b => BALL_W_MAX * (1 + (PONG_SPIN_MULT - 1) * Math.max(0, Math.min(1, b.wBoost || 0)));
+const SWERVE_SPIN_MULT = 5, SWERVE_SPIN_BOOST_T = 5, SWERVE_MAGNUS_BOOST = 25, SWERVE_TURN = 0.75;
+const ballWMax = b => BALL_W_MAX * (1 + (SWERVE_SPIN_MULT - 1) * Math.max(0, Math.min(1, b.wBoost || 0)));
 // The ball's speed cap: BALL_VMAX normally, lifted for a moment after a big hit (boost, 0 -> 1, decays over PAD_BOOST_T). Going over it does not zero anything: step() scales the velocity down to it, same direction.
 // A second, absolute lift (capTo, fading with capT over PAD_BOOST_T) is used by the hatchet and the Aerial Counter Boost: liftBallCap(b, speed) raises the cap to `speed` for a moment. It does not
 // depend on PAD_MAX - BALL_VMAX, so it still works when those two are equal (the old formula divided by that and went to NaN, which switched the cap off).
@@ -43,7 +43,7 @@ class Ball {
         this.relT = 99;
         this.wallHit = 0; // which goal walls (1 = left, 2 = right) the ball has struck since an opponent last let go of it: the Aerial Counter Boost stays open until it hits yours
         this.zapFx = 0; // display only: the lightning flash after an Aerial Counter Boost release (1 -> 0)
-        this.wBoost = 0; // 1 right after a Pong cast, easing to 0: how much of the raised spin cap is still on
+        this.wBoost = 0; // 1 right after a Swerve cast, easing to 0: how much of the raised spin cap is still on
         this.loopN = 0;  // portal passes in the current loop (0 = not looping)
         this.loopT = 0;  // s since the last portal pass
         this.loopTop = false; // the loop has reached the speed cap (portals then keep it there)
@@ -78,7 +78,7 @@ class Ball {
         this.vy += BALL_G * DT; // low gravity + light drag = long hang time
         this.vx *= 1 - 0.05 * DT;
         this.vy *= 1 - 0.05 * DT;
-        const mg = BALL_MAGNUS * (1 + (PONG_MAGNUS_BOOST - 1) * Math.max(0, Math.min(1, this.wBoost || 0))); // (a Pong cast makes the pull stronger for a while)
+        const mg = BALL_MAGNUS * (1 + (SWERVE_MAGNUS_BOOST - 1) * Math.max(0, Math.min(1, this.wBoost || 0))); // (a Swerve cast makes the pull stronger for a while)
         const mx = -mg * this.w * this.vy, my = mg * this.w * this.vx; // sideways pull, perpendicular to the flight
         this.vx += mx * DT;
         this.vy += my * DT;
@@ -96,7 +96,7 @@ class Ball {
         }
         this.x += this.vx * DT;
         this.y += this.vy * DT;
-        this.wBoost = Math.max(0, (this.wBoost || 0) - DT / PONG_SPIN_BOOST_T);
+        this.wBoost = Math.max(0, (this.wBoost || 0) - DT / SWERVE_SPIN_BOOST_T);
         const wMax = ballWMax(this);
         this.w = Math.max(-wMax, Math.min(wMax, this.w * (1 - BALL_SPIN_DRAG * DT)));
         this.th += this.w * DT; // spin carries in the air
@@ -173,5 +173,3 @@ class Ball {
         return null;
     }
 }
-
-

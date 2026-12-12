@@ -33,6 +33,34 @@ const CAMPAIGN_STAGES = [
     { name: 'Stage 5', boss: 'Boss 5', goal: 7, time: 210, gap: 4 * PL, special: 'decoy', special2: 'arrow', arrows: 5, arrowSend: 700, combo: 'decoyArrow', drive: 100, lvl: 0.9, skin: CAMPAIGN_SKINS[4] },
     { name: 'Stage 6', boss: 'Boss 6', goal: 9, gap: 4 * PL, special: 'marionette', special2: 'bat', combo: 'sweep', sweep: 100, lvl: 1, skin: CAMPAIGN_SKINS[5], swarm: { first: 6, every: 9, max: 4, life: 30 } },
 ];
+
+// ================= CAMPAIGN 2: THE TRICKSTERS =================
+// Six rivals, each built round a pair of the base game's specials. Its own draft (CAMPAIGN_OFFERS_2 below: fixed cards, like campaign 1's), its own terrain per stage (CAMPAIGN_MAPS) and a few new stage fields:
+// tag / rule: the two extra lines of the stage banner.   map: a CAMPAIGN_MAPS id ('wallless', 'abyss' = trench + midline islands + deadly floor, 'ice').
+// duo: the boss plays BOTH of her specials on their own keys (like a two-special player in the base game) instead of one combined plan.   noCd: ids of HER specials that never cool down.
+// freeMines: nobody's Mines ever cool down, and a blast can pick which of your mines go off (hold an arrow: only the mines that way, see physics/mines.js). Applies to you and to her.
+// bossSpeed: her ground speed multiplier (you keep yours).   noVeil: YOU can be knocked past the goal line (the veil that stops decoys and the boss does not stop you): fully inside a goal = dead.
+// floorSafe: the boss is not hurt by a deadly floor (you still are).
+// abcAt: after this many Aerial Boost Counters (ABCs, from either side, cumulative over the stage) her abcZero specials have no cooldown for the rest of the stage.
+// boomSpam / kill / mineNet / stomp / perch / step: AI style switches read in ai.js (see the Campaign 2 section there).
+const CAMPAIGN_SKINS_2 = [
+    [L('oval', 0, 0, 1, 1, 0, '#90a4ae', 0), L('rect', -0.36, -0.14, 0.3, 0.19, 0, '#212121', 0), L('rect', 0.36, -0.14, 0.3, 0.19, 0, '#212121', 0), L('rect', 0, -0.16, 0.1, 0.04, 0, '#212121', 0), L('half', 0, 0.42, 0.3, 0.12, 180, '#37474f', 0), L('oval', -0.55, -1.1, 0.45, 0.35, 0, '#cfd8dc', 1), L('oval', 0, -1.3, 0.55, 0.45, 0, '#eceff1', 1), L('oval', 0.55, -1.1, 0.45, 0.35, 0, '#cfd8dc', 1)],
+    [L('oval', 0, 0, 1, 1, 0, '#ffb74d', 0), L('oval', -0.32, 0.05, 0.11, 0.15, 0, '#212121', 0), L('oval', 0.32, 0.05, 0.11, 0.15, 0, '#212121', 0), L('rect', 0, -0.35, 1, 0.12, 0, '#c62828', 0), L('moon', 0, 0.45, 0.5, 0.4, 180, '#6d4c41', 0), L('moon', -1.3, -0.6, 0.42, 0.55, 30, '#6d4c41', 1), L('moon', 1.3, -0.6, 0.42, 0.55, 150, '#6d4c41', 1)],
+    [L('oval', 0, 0, 1, 1, 0, '#ef6c00', 0), L('ring', 0, 0.1, 0.75, 0.75, 0, '#212121', 0), L('tri', -0.35, -0.2, 0.22, 0.12, 20, '#212121', 0), L('tri', 0.35, -0.2, 0.22, 0.12, -20, '#212121', 0), L('star', 0, 0.15, 0.3, 0.3, 0, '#ffeb3b', 0), L('rect', 0.1, -1.25, 0.04, 0.35, 12, '#8d6e63', 1), L('star', 0.2, -1.65, 0.22, 0.22, 0, '#fff176', 1)],
+    [L('oval', 0, 0, 1, 1, 0, '#43a047', 0), L('half', 0, 0.38, 0.6, 0.35, 180, '#1b5e20', 0), L('rect', -0.28, 0.4, 0.05, 0.1, 0, '#ffffff', 0), L('rect', 0.28, 0.4, 0.05, 0.1, 0, '#ffffff', 0), L('oval', -0.5, -0.95, 0.3, 0.32, 0, '#ffffff', 1), L('oval', 0.5, -0.95, 0.3, 0.32, 0, '#ffffff', 1), L('oval', -0.5, -0.92, 0.12, 0.2, 0, '#b71c1c', 1), L('oval', 0.5, -0.92, 0.12, 0.2, 0, '#b71c1c', 1), L('ring', 0, 0, 1.28, 1.28, 0, '#ff1744', 1)],
+    [L('oval', 0, 0, 1, 1, 0, '#1a237e', 0), L('ring', -0.42, 0.05, 0.36, 0.5, 0, '#ff9800', 0), L('ring', 0.42, 0.05, 0.36, 0.5, 0, '#29b6f6', 0), L('oval', -0.42, 0.05, 0.16, 0.28, 0, '#ffcc80', 0), L('oval', 0.42, 0.05, 0.16, 0.28, 0, '#b3e5fc', 0), L('rect', 0, -1.2, 0.5, 0.45, 0, '#111111', 1), L('rect', 0, -0.8, 0.9, 0.09, 0, '#111111', 1), L('rect', 0, -0.92, 0.5, 0.08, 0, '#ab47bc', 1)],
+    [L('oval', 0, 0, 1, 1, 0, '#78909c', 0), L('rect', 0, 0.25, 0.75, 0.05, 0, '#e3f2fd', 0), L('rect', -0.35, 0.05, 0.05, 0.3, 0, '#e3f2fd', 0), L('rect', 0.35, 0.05, 0.05, 0.3, 0, '#e3f2fd', 0), L('oval', -0.32, -0.12, 0.1, 0.14, 0, '#212121', 0), L('oval', 0.32, -0.12, 0.1, 0.14, 0, '#212121', 0), L('half', 0, -0.5, 1, 0.55, 0, '#ffb300', 1), L('rect', 0, -0.5, 1.2, 0.07, 0, '#ff8f00', 1), L('rect', 0, -1.1, 0.12, 0.12, 0, '#ff8f00', 1)],
+];
+const CAMPAIGN_STAGES_2 = [
+    { name: 'Stage 1', boss: 'Haze', tag: 'THE FOG MACHINE', rule: 'SMOKE SCREEN  ·  SHE DRIVES FLAT AND FAST', goal: 5, time: 60, gap: 6 * PL, special: 'smoke', drive: 100, lvl: 0.5, skin: CAMPAIGN_SKINS_2[0] },
+    { name: 'Stage 2', boss: 'Rebound', tag: 'THE LONG WAY ROUND', rule: 'BOOMERANGS SWEEP THE FLOOR  ·  KNOCK-UPS GET PUNISHED', goal: 5, time: 90, gap: 6 * PL, special: 'boomerang', boomSpam: true, kill: 200, lvl: 0.6, skin: CAMPAIGN_SKINS_2[1] },
+    { name: 'Stage 3', boss: 'Fuse', tag: 'MINEFIELD', rule: 'NO WALLS  ·  HER MINES NEVER COOL DOWN', goal: 7, time: 120, gap: 4 * PL, special: 'mines', special2: 'explode', duo: true, map: 'wallless', freeMines: true, mineNet: true, drive: 100, lvl: 0.7, skin: CAMPAIGN_SKINS_2[2] },
+    { name: 'Stage 4', boss: 'Rampage', tag: 'ALL OR NOTHING', rule: 'NO WALLS  ·  THE GOALS KILL YOU  ·  3 ABC UNLEASH HER', goal: 7, time: 180, gap: 4 * PL, special: 'awakened', special2: 'hopper', duo: true, map: 'wallless', noVeil: true, abcAt: 3, abcZero: ['awakened', 'hopper'], stomp: true, lvl: 0.8, skin: CAMPAIGN_SKINS_2[3] },
+    { name: 'Stage 5', boss: 'Rift', tag: 'DEAD GROUND', rule: 'THE FLOOR KILLS YOU, NOT HER  ·  TRENCH AND ISLANDS', goal: 7, time: 210, gap: 4 * PL, special: 'portal', special2: 'swap', combo: 'portalSwap', map: 'abyss', perch: true, floorSafe: true, lvl: 0.9, skin: CAMPAIGN_SKINS_2[4] },
+    { name: 'Stage 6', boss: 'The Architect', tag: 'BREAKNECK', rule: 'ICE  ·  HER SPEED +25%  ·  NO CLOCK', goal: 9, gap: 4 * PL, special: 'accelerator', special2: 'builder', combo: 'stepBuild', map: 'ice', bossSpeed: 1.25, step: true, lvl: 1, skin: CAMPAIGN_SKINS_2[5] },
+];
+// What campaign 2's drafts offer (slot 0 = before stage 1, slot 1 = before stage 3). Fixed, like CAMPAIGN_OFFERS.
+const CAMPAIGN_OFFERS_2 = [['split', 'swerve', 'marionette'], ['boomerang', 'mines', 'builder']];
 const CAMPAIGN_DASH_CUT = 1;           // seconds every point (either way) takes off one of a 'dashCut' boss' two dash cooldowns
 const CAMPAIGN_INV_T = 1;              // seconds of invincibility for a player who respawns after a point (so a carried-over decoy cannot spawn-camp)
 const CAMPAIGN_BANNER_T = 2.2;         // seconds of the stage banner (the world holds still)
@@ -41,6 +69,7 @@ const CAMPAIGN_DRAFT_AT = [0, 2];      // the stages (0-based) that open with a 
 // The campaigns on the home screen. Add one by adding an entry with its own stages array (same fields as CAMPAIGN_STAGES).
 const CAMPAIGN_LIST = [
     { id: 'bosses', num: 1, name: 'THE SIX BOSSES', blurb: 'Six fights, one long run. Lose a stage and it starts over.', stages: CAMPAIGN_STAGES },
+    { id: 'tricksters', num: 2, name: 'THE TRICKSTERS', blurb: 'Six rivals, six dirty tricks. One long run: lose a stage and it starts over.', stages: CAMPAIGN_STAGES_2, offers: CAMPAIGN_OFFERS_2 },
 ];
 const campaignStages = () => (campaign.def || CAMPAIGN_LIST[0]).stages;
 // Music: every stage has its own theme file in js/audio/themes, named c<campaign number>s<stage number> (c1s6 = campaign 1, stage 6); everywhere else (the menu, the home screen, the base game) is mainTheme.
@@ -50,7 +79,7 @@ function campaignMusic() {
     if (typeof Music !== 'undefined')
         Music.play(campaignThemeName());
 }
-const campaign = { on: false, def: null, practice: null, pts: 0, pops: [], clock: 0, timeT: null, newHi: false, stage: 0, continues: 0, won: null, clear: false, saved: null, bannerT: 0, draft: { on: false, slot: 0, offer: [], cur: 1, t: 0, lock: 0, chosen: -1, prev: 0 } }; // won = who took the stage that just ended (0 = you, 1 = the boss); clear = the last stage was just beaten
+const campaign = { on: false, terrain: null, abc: 0, abcZero: false, def: null, practice: null, pts: 0, pops: [], clock: 0, timeT: null, newHi: false, stage: 0, continues: 0, won: null, clear: false, saved: null, bannerT: 0, draft: { on: false, slot: 0, offer: [], cur: 1, t: 0, lock: 0, chosen: -1, prev: 0 } }; // won = who took the stage that just ended (0 = you, 1 = the boss); clear = the last stage was just beaten
 const campaignStage = () => campaignStages()[Math.min(campaign.stage, campaignStages().length - 1)];
 const campaignGoal = () => campaignStage().goal;
 const campaignLose = () => campaignStage().lose || campaignStage().goal;
@@ -72,6 +101,12 @@ function campaignBossReset() { // the boss' extra mechanics back to the normal g
     b.arrowSend = 0;
     b.invT = 0;
     ai[1].combo = null;
+    b.speedMul = 1;
+    campaign.abc = 0;
+    campaign.abcZero = false;
+    for (const k of ['duo', 'boomSpam', 'mineNet', 'stomp', 'perch', 'step', 'floorSafe'])
+        ai[1][k] = false;
+    ai[1].kill = 0;
 }
 // The boss' settings and the net for the current stage. Called whenever a stage starts (and again when the run starts over).
 function campaignApply() {
@@ -98,6 +133,12 @@ function campaignApply() {
     ai[1].drive = s.drive || 0;          // how much the AI likes flat, fast shots at the top half of the goal
     ai[1].plinkoBoost = !!s.plinkoBoost;  // stage 2: her second peg goes up by the net, where her shots can bounce off it
     ai[1].sweep = s.sweep || 0;          // how much it likes shots that skim the floor into the bottom half of the goal
+    b.speedMul = s.bossSpeed || 1;       // campaign 2, stage 6: she runs faster
+    campaign.abc = 0;                    // Aerial Boost Counters caught this stage (either side), and whether they have unleashed her yet
+    campaign.abcZero = false;
+    for (const k of ['duo', 'boomSpam', 'mineNet', 'stomp', 'perch', 'step', 'floorSafe'])
+        ai[1][k] = !!s[k];               // AI style switches (ai.js, campaign 2 section)
+    ai[1].kill = s.kill || 0;            // stage 2: how much she wants a kill on a player who has been knocked up
     campaignMusic();                     // this stage's theme
 }
 function campaignStart() {
@@ -210,6 +251,59 @@ function campaignOnPoint(t, why) {
         campaignPop('SPEED OF LIGHT', W / 2, 150, true);
     }
 }
+
+// ---- CAMPAIGN 2 GIMMICKS ----
+// NO VEIL (stage 4): the line in front of each goal that stops decoys, and the boss, does not stop YOU (player-collide.js asks): knocked fully into a goal you die.
+const campaignFreeMines = () => campaign.on && !!campaignStage().freeMines;
+const campaignFloorSafe = p => campaign.on && p.id === 1 && !!campaignStage().floorSafe; // (stage 5: the dead ground does not kill the boss)
+const campaignNoVeil = p => campaign.on && p.id === 0 && !!campaignStage().noVeil;
+function campaignKill(p) { // a stage hazard got the player
+    p.alive = false;
+    p.rope = null;
+    p.pending = null;
+    p.onBall = false;
+    p.tball = null;
+}
+// DEAD GROUND (stage 5, STG.deadly): touching the floor kills a player (the flat floor, the ramps up to the goals and the middle peak: everything but the islands, the net and the ceiling).
+function campaignOnFloor(p) {
+    if (p.y + p.r >= FLOOR_Y - 1.5)
+        return true;
+    return SEGS.some(sg => distToSeg(p.x, p.y, sg[0], sg[1], sg[2], sg[3]) < p.r + 1.5);
+}
+// An Aerial Boost Counter was caught by anyone (player-grapple.js counterCatch): stage 4 counts them, and the third unleashes the boss.
+function campaignAbc(p) {
+    const s = campaignStage();
+    if (!campaign.on || !s.abcAt || campaign.abcZero)
+        return;
+    campaign.abc++;
+    if (campaign.abc >= s.abcAt) {
+        campaign.abcZero = true;
+        const b = allPlayers[1];
+        for (const id of s.abcZero || [])
+            b.cd[id] = 0;
+        campaignPop('UNLEASHED', W / 2, 150, true);
+    } else
+        campaignPop('ABC ' + campaign.abc + '/' + s.abcAt, W / 2, 150, true);
+}
+function campaignGimmickTick() { // every live tick of a campaign stage
+    const s = campaignStage(), b = allPlayers[1];
+    for (const id of s.noCd || [])
+        b.cd[id] = 0;
+    if (s.freeMines)
+        for (const p of players)
+            p.cd.mines = 0;                        // stage 3: mines never cool down (for either of you)
+    if (campaign.abcZero)
+        for (const id of s.abcZero || [])
+            b.cd[id] = 0;                          // stage 4: after the third ABC, Awakened and Hopper are always ready
+    for (const p of players) {
+        if (!p.alive || p.invT > 0 || p.awakeT > 0)
+            continue;
+        if (campaignNoVeil(p) && (p.x + p.r < 0 || p.x - p.r > W))
+            campaignKill(p);                       // all of you is inside a goal
+        else if (STG.deadly && !campaignFloorSafe(p) && campaignOnFloor(p))
+            campaignKill(p);
+    }
+}
 // ---- the score: ----
 const CAMPAIGN_POINTS = { graze: 300, pass: 100, kill: 300, goal: 500, timeout: 100, win: 300, perfect: 500 };
 const CAMPAIGN_GRAZE_PAD = 26;         // u beyond touching that still counts as a graze
@@ -258,6 +352,7 @@ function campaignClockTick() {
         if (campaign.timeT <= 0)
             campaignTimeUp();
     }
+    campaignGimmickTick();
     campaignGrazeTick();
     for (const p of campaign.pops)
         p.t += DT;
@@ -296,7 +391,15 @@ function campaignSpawnBall() {
 // ---- SKIN, MAP, SWARM (per-stage looks and gimmicks) ----
 const campaignSkin = () => { const s = campaignStage(); return s._skin || (s._skin = typeof skinClean === 'function' ? skinClean(s.skin) : (s.skin || [])); }; // (cleaned once: the sprite cache keys on the array)
 // Map changes: a stage names one with `map: 'id'`; CAMPAIGN_MAPS.id = { on() { ... }, off() { ... } } is run when the stage starts / is left. (Empty for now.)
-const CAMPAIGN_MAPS = {};
+function campaignTerrain(id) { // a stage's own arena (an id for setStageTerrain: stages of the base game, or several joined with '+'); null = the normal one
+    campaign.terrain = id;
+    stageApply(true);
+}
+const CAMPAIGN_MAPS = {
+    wallless: { on() { campaignTerrain('wallless'); }, off() { campaignTerrain(null); } },                          // no jut over the goals: the goal mouths reach the ceiling
+    abyss: { on() { campaignTerrain('trench+island+deadly'); }, off() { campaignTerrain(null); } },               // a deeper floor, a floating island on each side, and the floor kills players
+    ice: { on() { campaignTerrain('ice'); }, off() { campaignTerrain(null); } },                                   // every platform is slippery
+};
 function campaignMapSet(s) {
     if (campaign.mapId && CAMPAIGN_MAPS[campaign.mapId])
         CAMPAIGN_MAPS[campaign.mapId].off();
@@ -341,6 +444,10 @@ function campaignInvTick() {
 }
 // A point that does not end the stage: no pause, no new round. The ball respawns, whoever was killed comes back at their spawn, everything else carries on.
 function campaignRespawn() {
+    if (campaignStage().perch && !allPlayers[1].alive) // (stage 5: when she dies her portals go with her: she opens a fresh pair after she respawns)
+        for (let i = portals.length - 1; i >= 0; i--)
+            if (portals[i].owner === allPlayers[1])
+                portals.splice(i, 1);
     for (const p of players) {
         if (p.tball === ball) { // let go of the old ball (it is about to be moved; someone holding a decoy keeps holding it)
             p.onBall = false;
@@ -455,7 +562,8 @@ function campaignLoadoutReset() {
 const CAMPAIGN_OFFERS = [['dash', 'plinko', 'arrow'], ['bat', 'warp', 'decoy']];
 function campaignOffer(slot) {
     const have = [allPlayers[0].special, allPlayers[0].special2].filter(Boolean);
-    return CAMPAIGN_OFFERS[slot].filter(id => slot === 0 || !have.includes(id)); // (never one you already have; the lists above do not overlap)
+    const offers = (campaign.def && campaign.def.offers) || CAMPAIGN_OFFERS; // (each campaign may bring its own fixed cards)
+    return offers[slot].filter(id => slot === 0 || !have.includes(id)); // (never one you already have; the lists above do not overlap)
 }
 // A stage is about to start: the draft first when this stage has one, then the stage banner.
 function campaignBegin() {

@@ -63,15 +63,15 @@ mixin(Player, {
                 if (s && s.d <= MINE_REACH)
                     c = { type: 'mine', t: MINE_CAST, t0: MINE_CAST, x: s.x, y: s.y, lift: s.lift, nx: s.nx, ny: s.ny };
             }
-        } else if (id === 'pong') { // instant, no cast: the death ball's spin is multiplied by PONG_SPIN_MULT (see ball.js); holding weight reverses it as well, so the Magnus curve bends the other way
-            if (this.cd.pong <= 0) {
-                ball.w = Math.max(-ballWMax({ wBoost: 1 }), Math.min(ballWMax({ wBoost: 1 }), ball.w * (k.x ? -PONG_SPIN_MULT : PONG_SPIN_MULT)));
+        } else if (id === 'swerve') { // instant, no cast: the death ball's spin is multiplied by SWERVE_SPIN_MULT (see ball.js); holding weight reverses it as well, so the Magnus curve bends the other way
+            if (this.cd.swerve <= 0) {
+                ball.w = Math.max(-ballWMax({ wBoost: 1 }), Math.min(ballWMax({ wBoost: 1 }), ball.w * (k.x ? -SWERVE_SPIN_MULT : SWERVE_SPIN_MULT)));
                 ball.wBoost = 1; // (lifts the spin cap so the x3 is not clipped straight back down, and makes the Magnus pull stronger for a while: see ball.js)
-                const turn = Math.sign(ball.w) * PONG_TURN * Math.min(1, Math.abs(ball.w) / BALL_W_MAX); // the flight bends NOW, toward the side the new spin pulls to
+                const turn = Math.sign(ball.w) * SWERVE_TURN * Math.min(1, Math.abs(ball.w) / BALL_W_MAX); // the flight bends NOW, toward the side the new spin pulls to
                 const c = Math.cos(turn), s = Math.sin(turn), vx = ball.vx, vy = ball.vy;
                 ball.vx = vx * c - vy * s;
                 ball.vy = vx * s + vy * c;
-                this.cd.pong = PONG_COOLDOWN;
+                this.cd.swerve = SWERVE_COOLDOWN;
                 return true;
             }
         } else if (id === 'explode') { // instant, no cast

@@ -67,6 +67,10 @@ class Player {
         this.hLast = 1; this.pL = false; this.pR = false;
         this.s = 1; this.r = SPLIT_BASE_R; this.clones = []; this.splitLock = 0;
         this.y = FLOOR_Y - this.r;
+        if (STG.deadly && STG.island) { // the floor kills: each side starts on top of its island
+            this.x = this.x < NETX ? NETX / 2 : NETX + NETX / 2;
+            this.y = ISLAND_Y - (ISLAND_H / 2 - LEDGE_T) - LEDGE_T - this.r - 1;
+        }
         this.vx = this.vy = 0;
         this.alive = true;
         this.rope = null;
@@ -183,7 +187,7 @@ class Player {
         const dir = this.casting('arrow') || lock ? 0 : (k.r ? 1 : 0) - (k.l ? 1 : 0);
         // Constant acceleration toward the max speed (the demo shows a steady ramp, not a hard build-up curve).
         // Movement is halved for Hopper Special
-        const mv = this.has('hopper') ? HOPPER_MOVE : 1;
+        const mv = (this.has('hopper') ? HOPPER_MOVE : 1) * (this.speedMul || 1); // (speedMul: a campaign boss that runs faster)
         const acc = RUN_ACC * mv * (this.grounded ? (STG.ice ? ICE_ACC : 1) : 0.55) * (dir * this.vx < 0 ? 1.4 : 1); // (Ice: less grip on a platform)
         if (dir && dir * this.vx < 330 * mv * (STG.ice && this.grounded ? ICE_RUN_V : 1))
             this.vx += dir * acc * DT;

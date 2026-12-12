@@ -36,7 +36,7 @@ const STAGE_BLURBS = {
 const STAGE_WHY = { hit: 'Hard hit', counter: 'Counter streak', joust: 'Long joust', fast: 'Lightning shot' };
 
 const stageActive = () => stageOn && !campaignOn(); // never in the campaign: its stages set their own net
-const stageId = () => (stageActive() ? STAGE_CYCLE[stage.i % STAGE_CYCLE.length] : 'normal');
+const stageId = () => (stageActive() ? STAGE_CYCLE[stage.i % STAGE_CYCLE.length] : (campaignOn() && campaign.terrain) || 'normal'); // (a campaign stage may name its own terrain, e.g. 'wallless' or 'trench+island+deadly': see CAMPAIGN_MAPS)
 
 // Build the current stage. entities = true when the stage really just changed during play (resize the balls, cut platform ropes, ...); false when a snapshot is being loaded: the
 // snapshot already holds the right balls and ropes, only the geometry has to match.
