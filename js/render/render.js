@@ -35,6 +35,7 @@ function drawScene() {
     drawWarps();
     drawPortals();
     drawSwaps();
+    drawTeleports();
     drawAwakened();
     drawExplode();
     drawMineBlasts();

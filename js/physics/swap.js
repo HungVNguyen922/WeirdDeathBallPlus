@@ -56,7 +56,7 @@ function doSwap(p, b) {
     b.y = ay;
     for (const q of [p, b])
         if (q instanceof Player)
-            q.netSide = q.x < NETX ? 0 : 1; // like Warp / Portal: the net guard in Player.step must know which side we are on now, or it drags us back
+            { q.netSide = q.x < NETX ? 0 : 1; q.teleBreak(); } // Teleport: a swap cancels the aim. Like Warp / Portal: the net guard in Player.step must know which side we are on now, or it drags us back
     if (b.stuck) { // a landed arrow: it leaves the wall with the swap, hangs loose where the swapper stood and falls
         b.stuck = false;
         b.ghost = ARROW_GHOST_T;

@@ -50,6 +50,8 @@ function portalPass(b, turnAng = false) {
         const B = partnerOf(A);
         if (!B)
             continue;
+        if (b instanceof Player && b.tele)
+            b.telePortal(A, B); // Teleport: a portal that carries you while you aim cancels the aim
         const isBall = b instanceof Ball;
         if (isBall) { // one more pass of this loop
             b.loopN = (b.loopN || 0) + 1;
@@ -78,7 +80,7 @@ function portalPass(b, turnAng = false) {
     return false;
 }
 function aimingCastRunning(p) { // ARROW / MARIONETTE / BAT read the arrow keys live: none of them can run at the same time as a portal or swap aim
-    return p.casts.some(c => AIMING.includes(c.type));
+    return p.casts.some(c => AIMING.includes(c.type)) || !!(p.tele && p.tele.ph === 'plan'); // (Teleport reads the arrows while drawing)
 }
 function portalAimStep(c, k, turn = PORTAL_TURN, dbl = PORTAL_DBL_T) { // the same aim controls as ARROW: LEFT / RIGHT turn it, a double tap on an arrow key snaps it that way (SWAP uses this too)
     const now = { l: !!k.l, r: !!k.r, u: !!k.up, d: !!k.dn };

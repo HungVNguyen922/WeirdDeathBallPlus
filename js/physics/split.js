@@ -7,6 +7,7 @@ const playerReach = p => RANGE * Math.pow(p.s === undefined ? 1 : p.s, SPLIT_RAN
 
 function adoptBody(p, c) { // the player's active body becomes c
     p.x = c.x; p.y = c.y; p.vx = c.vx; p.vy = c.vy; p.s = c.s; p.r = c.r;
+    p.teleBreak(); // Teleport: taking over a copy moves you, it cancels the aim
     p.rope = null; p.pending = null; p.onBall = false; p.tball = null; p.driveT = 0; p.kickReq = false; p.stretchT = 0;
     p.netSide = p.x < NETX ? 0 : 1;
 }

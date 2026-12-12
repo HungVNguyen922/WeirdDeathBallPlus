@@ -547,20 +547,21 @@ const REEL_PLAYER_ACC = 3000
 const REEL_PLAYER_V = 650
 
 // --- The ability table: reads every cooldown above, so it has to stay below them ------------------------------------------------------------------------------------
-// ---- DANCER (physics/player-dancer.js): hold the special and draw a route with a cursor, release to ride it. See that file for the full rules. ----
-const DANCER_COOLDOWN = 6;     // s, from the moment the dance ends
-const DANCE_CURSOR_V = 420;    // u/s: how fast the cursor flies
+// ---- TELEPORT (physics/player-teleport.js): hold the special, steer a cursor, release to teleport to it. See that file for the full rules. ----
+const TELEPORT_COOLDOWN = 5;     // s, from the moment you teleport
+const TELEPORT_CURSOR_V = 1500;    // u/s: how fast the cursor flies
+const TELEPORT_STEER = 5;        // 1/s: how fast the cursor's velocity eases toward the arrows. Lower = wide, floaty sweeps; higher = tight, snappy turns
 const DANCE_SAMPLE = 8;        // u: the cursor lays a route point every this far
 const DANCE_MAX_LEN = 2200;    // u: longest route (reaching it sends you off at once)
 const DANCE_MAX_NODES = 300;   // most route points (keeps snapshots small)
-const DANCE_PLAN_T = 3.5;      // s: longest you can spend drawing (then you go)
-const DANCE_MIN_LEN = 20;      // u: a route shorter than this (with no portal jump) is a free cancel
-const DANCE_V = 360;           // u/s: the dance's own speed
+const TELEPORT_AIM_T = 3.5;      // s: longest you can spend drawing (then you go)
+const TELEPORT_MIN_DIST = 20;      // u: a route shorter than this (with no portal jump) is a free cancel
+const DANCE_V = 1500;           // u/s: the dance's own speed
 const DANCE_VMIN = 140;        // u/s: a rope dragging you backwards can slow the dance no further than this
 const DANCE_VMAX = 1400;       // u/s: ...and speed it up no further than this
 const DANCE_RELAX = 0.9;       // 1/s: how fast a boost (or a drag) fades back to DANCE_V
 
-const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, pong: { cd: PONG_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN }, dancer: { cd: DANCER_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)
+const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, pong: { cd: PONG_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN }, teleport: { cd: TELEPORT_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)
 
 // =====================================================================================================================================================================
 // 11  MATCH

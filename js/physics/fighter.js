@@ -279,7 +279,7 @@ function fighterStun(q, st) { // st = { t } seconds. Awakened players shrug it o
 
 mixin(Player, {
     // Is a move (or a stun) holding the player? (Player.step zeroes steering while it is.)
-    moveLocked() { return this.stunT > 0 || !!this.move; },
+    moveLocked() { return this.stunT > 0 || !!this.move || !!this.tele; },
     // Once per tick BEFORE the key presses are handled (so a press this very tick sees this tick's direction): keep the direction history and the facing.
     fighterRecord() {
         if (!this.has('fighter')) { // swapped away, or one-special mode: forget everything

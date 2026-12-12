@@ -22,6 +22,7 @@ const SPECIALS = [
     { id: 'accelerator', name: 'ACCELERATOR', icon: 'accelerator' },
     { id: 'builder', name: 'BUILDER', icon: 'builder' },
     { id: 'reel', name: 'REEL', icon: 'reel' },
+    { id: 'teleport', name: 'TELEPORT', icon: 'teleport' },
     
     { id: 'fighter', name: 'FIGHTER', icon: 'fighter', get locked() { return !twoSpecials; } },
     

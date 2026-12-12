@@ -23,6 +23,7 @@ const PICK_DESC = { // two short lines under the highlighted special
     split: ['Halve yourself, leave a copy.', 'Touch a copy to merge back.', 'Weight + key: swap bodies.'],
     builder: ['Press to drop a block where you', 'stand. Hold special + weight:', 'remove the block you last placed.'],
     fighter: ['Takes both slots. P / K buttons,', 'motion inputs like 236 + a button.'], 
+    teleport: ['Hold, steer the cursor, release:', 'teleport there. Speed is kept.'],
     reel: ['Special + weight pulls what you hook.', 'Your grapple also hooks enemies.'],
 };
 const pickSp = id => SPECIALS.find(a => a.id === id) || SPECIALS[0];

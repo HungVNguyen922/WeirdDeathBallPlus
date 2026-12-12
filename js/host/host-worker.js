@@ -13,7 +13,7 @@
 // Same files, same order as SIM_FILES in js/server/sim-node.js (paths here are relative to js/). Keep the two lists in step.
 const SIM_FILES = [
     'physics/constants.js', 'physics/terrain.js', 'physics/collision.js', 'physics/ball.js',
-    'physics/bat.js', 'physics/player.js', 'physics/player-grapple.js', 'physics/player-collide.js', 'physics/player-casts.js', 'physics/player-specials.js', 'physics/player-hopper.js',
+    'physics/bat.js', 'physics/player.js', 'physics/player-grapple.js', 'physics/player-collide.js', 'physics/player-casts.js', 'physics/player-specials.js', 'physics/player-hopper.js', 'physics/player-teleport.js',
     'physics/bodies.js', 'physics/projectiles.js', 'physics/arrows.js', 'physics/boomerangs.js', 'physics/portals.js', 'physics/swap.js', 'physics/mines.js', 'physics/split.js', 'physics/fighter.js',
     'physics/statics.js', 'physics/accelerator.js', 'physics/builder.js', 'physics/block-interactions.js', 'physics/reel.js',
     'game/rules.js', 'game/stage.js', 'game/simstate.js', 'game/ai.js', 'game/campaign.js',
