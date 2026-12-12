@@ -8,13 +8,12 @@
 // the ball moving AWAY from you is damped. It is a central pull with no sideways steering, so the ball's own sideways motion (its angular
 // momentum about you) decides its path: it sweeps around you. The snap ends the moment the ball is back inside the tether length, or fades back into the normal leash after
 // BALL_SNAP_T s. The ball and you share the pull the way your BALL_TM / BALL_PULL tuning already says.
+let BALL_SNAP_ON = true;         // an overextended ball is on a RUBBER BAND: a plain spring toward you that only ADDS to the ball's motion (it keeps its own direction and spin, it is never pointed at you), so it swings past you, overshoots and whips around. false = the plain leash
 const BALL_SNAP_ABS = 100;       // u: stretched past the tether length by more than this (and more than BALL_SNAP_REL x the tether length) starts a snap
 const BALL_SNAP_REL = 1.0;       // x tether length
-const BALL_SNAP_K = 750;         // 1/s^2: ball acceleration toward you = this x the stretch. THE kite-string knob: low = the ball mostly keeps its own arc and is only bent by the tug; high = the tug takes over.
-                                 //   Note the tug is capped by BALL_SNAP_VMAX, so past about 120-200 a higher K mostly just makes the first moment more of a lurch (one hard tick) instead of snappier
-const BALL_SNAP_VMAX = 800;      // u/s: the tug never drags the ball faster than this toward you on its own (a smooth limit: the pull just tops the ball up to this speed, no on/off flicker). A ball already
-                                 //   moving faster just coasts. Too low = the ball floats out there while overextended; too high = it arrives hard. BALL_VMAX (the ball's own speed cap) still caps everything
-const BALL_SNAP_DAMP = 3;        // 1/s: pulls back a ball moving AWAY from you (the way back in is never slowed). Higher = overshoots die out faster
+const BALL_SNAP_K = 200;          // 1/s^2: ball acceleration toward you = this x the stretch (a spring: about 0.25 s to close a stretch from rest). Higher = snappier rubber band. It only adds to the ball's velocity, so the ball's own sideways motion survives and carries it past you
+const BALL_SNAP_VMAX = 900;      // u/s: the pull stops adding speed toward you beyond this (a smooth limit, no on/off flicker); a ball already moving faster just coasts. BALL_VMAX still caps everything
+const BALL_SNAP_DAMP = 0.5;       // 1/s: pulls back a ball moving AWAY from you (the way back in is never slowed). Higher = overshoots die out faster
 const BALL_SNAP_T = 2;           // s: a snap lasts at most this long
 const BALL_SNAP_FADE = 0.5;      // s: over the last part of that the snap fades back into the normal leash instead of switching over with a jolt
 
@@ -406,7 +405,7 @@ mixin(Player, {
             const xc = this.onBall ? dc - tb.r - this.len : 0; // how far past its length the tether is (the hook sits on the near edge, so the centre is len + radius away at rest)
             if (this.stretchT > 0)
                 this.stretchT = (!this.onBall || xc <= 0) ? 0 : this.stretchT - DT;       // a snap is over once the ball is back inside the tether
-            if (this.onBall && this.stretchT <= 0 && xc > Math.max(BALL_SNAP_ABS, this.len * BALL_SNAP_REL))
+            if (BALL_SNAP_ON && this.onBall && this.stretchT <= 0 && xc > Math.max(BALL_SNAP_ABS, this.len * BALL_SNAP_REL))
                 this.stretchT = BALL_SNAP_T;                                               // wildly overstretched (teleport, launch...): start a snap
             const sf = this.onBall && this.stretchT > 0 ? Math.min(1, this.stretchT / BALL_SNAP_FADE) : 0; // 0 = the normal leash, 1 = the pure Hooke pull
             if (d > this.len) {
@@ -488,4 +487,3 @@ mixin(Player, {
         this.prevX = k.x;
     },
 });
-

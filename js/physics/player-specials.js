@@ -101,11 +101,5 @@ mixin(Player, {
         this.warp = null;
         this.cd.warp = WARP_COOLDOWN;
         this.netSide = this.x < NETX ? 0 : 1;
-        this.teleBreak(); // Teleport: the aim is cancelled (your speed is handed back)
     },
 });
-
-
-
-
-

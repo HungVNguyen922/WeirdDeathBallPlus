@@ -45,7 +45,6 @@ class Player {
         this.dashMin = 0.5; // (the shortest a dash cooldown can be: the campaign's Speed of Light takes it to 0)
         this.dashN = 1; this.dashCut = [0, 0]; // campaign boss: number of separate dashes (1 or 2), and how many seconds each one's cooldown has been cut
         this.warp = null; // Warp: the placed marker { x, y }, or null (replaced, never edited in place, so the AI's shallow copies are safe)
-        this.tele = null; // Teleport: null, or the drawing / riding state (see physics/player-teleport.js)
         this.awakeT = 0; // Awakened: seconds of power-up left (0 = not awake)
         this.exploT = 0; // Explode: seconds left in which a death refunds the cooldown (0 = no blast to reward)
         this.exploDead = 0; // Explode: how many players were already dead when the blast went off
@@ -90,9 +89,8 @@ class Player {
         this.dashReady = true; // one dash per trip off the floor
         this.dash2Ready = true; // (the boss' second dash)
         this.tball = null;
-        this.cd = { dash: 0, dash2: 0, plinko: 0, marionette: 0, decoy: 0, arrow: 0, bat: 0, barbwire: 0, warp: 0, awakened: 0, explode: 0, teleport: 0 }; // per-ability cooldown remaining (s)
+        this.cd = { dash: 0, dash2: 0, plinko: 0, marionette: 0, decoy: 0, arrow: 0, bat: 0, barbwire: 0, warp: 0, awakened: 0, explode: 0 }; // per-ability cooldown remaining (s)
         this.warp = null; // a marker never survives the round
-        this.tele = null; // neither does an aim
         this.warpFx = null;
         for (const id in ABILITY)
             this.cd[id] = ABILITY[id].cd * START_CD;
@@ -146,8 +144,6 @@ class Player {
         this.dashT = Math.max(0, this.dashT - DT);
         if (!this.has('warp'))
             this.warp = null; // swapped to another special: the marker goes with it
-        if (!this.has('teleport'))
-            this.tele = null; // swapped to another special: the aim goes with it
         if (this.awakeT > 0) {
             if (!this.has('awakened'))
                 this.setAwake(false, false); // swapped to another special: the power-up ends, no cooldown
@@ -197,7 +193,6 @@ class Player {
         this.fighterRecord();
         this.stepCasts(ball);
         this.fighterStep(ball);
-        this.teleBegin(); // Teleport: nothing moves while you aim
         // Jump: pressing UP on the ground launches at JUMP_V. While UP stays held in the air, gravity drops to G_FLOAT, which
         // gives the long, symmetric float seen in the demo; releasing UP restores full gravity G. While tethered and
         // holding UP, a floaty arc keeps swings and floats working.
@@ -218,8 +213,8 @@ class Player {
             this.vy *= 1 - FIGHTER_STUN_DRAG * DT;
         }
         this.stepGrapple(ball, dir);
-        if (this.hopT > 0 || this.clinging || this.tele)
-            g = 0; // (aiming a teleport: you hang in place, no gravity)
+        if (this.hopT > 0 || this.clinging)
+            g = 0;
         this.vy += g * DT;
         this.vx *= 1 - 0.1 * DT;
         if (this.hopT > 0) { // flying: the hop sets the velocity outright (so the rope cannot slow it)
@@ -231,17 +226,7 @@ class Player {
             else { this.vx = 0; this.vy = ((k.dn ? 1 : 0) - (k.up ? 1 : 0)) * crawl; }
         }
         this.hopPx = this.x; this.hopPy = this.y;
-        this.teleStep(); // Teleport: fly the cursor, teleport on release
         this.stepCollide(dir);
-        this.teleSnap(); // Teleport: still frozen on the anchor, whatever the collisions did
         this.hopperEnd(k);
     }
 }
-
-
-
-
-
-
-
-

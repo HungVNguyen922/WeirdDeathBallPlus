@@ -26,11 +26,7 @@ mixin(Player, {
     },
     // A special key went down (or a queued arrow came off cooldown): start that ability. Returns true if it started or fired.
     startAbility(id, key, ball) {
-        if (id === 'teleport') // (before the stun check: pressing again is handled before the stun check)
-            return this.telePress(key);
         if (this.stunT > 0) return false;
-        if (this.tele && (this.tele.ph === 'plan' || id === 'hopper'))
-            return false; // aiming a teleport is a mode of its own
         const k = this.keys, hx = (k.r ? 1 : 0) - (k.l ? 1 : 0), hy = (k.dn ? 1 : 0) - (k.up ? 1 : 0);
         if (AIMING.includes(id) && this.casts.some(c => AIMING.includes(c.type)))
             return false; // two aiming casts would fight over the same arrow keys
@@ -285,4 +281,3 @@ function smokeReach(p) {
 function smogged(p) { // true while p is a smoker standing inside their cloud (the rim is skipped, like the part of the cloud that hides things)
     return p.alive && p.smokeT > 0 && Math.hypot(p.x - p.smokeX, p.y - p.smokeY) <= Math.max(p.r, smokeReach(p) * 0.9);
 }
-

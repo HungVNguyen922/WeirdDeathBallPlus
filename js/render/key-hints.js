@@ -184,11 +184,6 @@ function iconGlyph(kind, x, y, color) { // little icons: grapple hook, kettlebel
         cx.beginPath(); cx.lineWidth = 1.9;
         cx.arc(2, 6, 3.6, 0, 7); cx.stroke();                     // the reel body
         cx.beginPath(); cx.arc(2, 6, 1.2, 0, 7); cx.fill();       // its hub
-    } else if (kind === 'teleport') { // a dashed trail to a cursor arrow: aim, then blink there
-        cx.lineWidth = 2;
-        cx.arc(-6, 6, 3.2, 0, 7); cx.fill();
-        cx.beginPath(); cx.setLineDash([2.5, 2.5]); cx.moveTo(-4, 4); cx.lineTo(2, -2); cx.stroke(); cx.setLineDash([]);
-        cx.beginPath(); cx.moveTo(3, -10); cx.lineTo(10, 3); cx.lineTo(5.5, 1.5); cx.lineTo(3, 6); cx.closePath(); cx.fill();
     } else if (kind === 'locked') { // padlock
         cx.fillRect(-6, -1, 12, 9);
         cx.beginPath(); cx.arc(0, -2, 4.5, Math.PI, 0); cx.stroke();
