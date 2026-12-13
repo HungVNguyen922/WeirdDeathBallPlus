@@ -86,11 +86,13 @@ function drawImpacts() {
     cx.restore();
 }
 
-// PARRY: a burst of small cyan triangles where a hit was parried (events.onParry, see physics/player-collide.js), the cyan twin of the Aerial Counter Boost's catch burst (render/player-fx.js):
-// triangles fly straight out of the point, spinning and twinkling, and fade. They lean the way the parried thing was thrown (ux, uy points from what was hit towards the parrier). All cyan, whoever parried.
+// PARRY: the cyan twin of the Aerial Counter Boost's release (drawZap in render/balls.js): a cyan-white flash, an expanding shock ring, then sparkling triangles that tumble out, slow down
+// and fade, all in cyan. They lean the way the parried thing was thrown (ux, uy points from what was hit towards the parrier). Same for whoever parried.
+// Nothing is stored but the age: every triangle is a pure function of how far through the effect we are (u) and its own number.
 const parries = []; // { x, y, ux, uy, a }
-const PARRY_FX_T = 0.5, PARRY_CYAN = '0,229,255';
-const PARRY_TRIS = 16;                  // triangles in a burst
+const PARRY_FX_T = 0.7, PARRY_CYAN = '0,229,255';
+const PARRY_TRIS = 40;                  // triangles in a burst
+const PARRY_R = 16;                     // size the burst is scaled from (the same as a ball's radius, so it matches the release effect)
 function spawnParry(p, x, y, ux, uy) {
     parries.push({ x, y, ux, uy, a: 0 });
     if (parries.length > 8)
@@ -99,35 +101,46 @@ function spawnParry(p, x, y, ux, uy) {
 function drawParries() {
     if (!parries.length)
         return;
+    const hash = (i, k) => { const t = Math.sin((i + 1) * 127.1 + k * 311.7) * 43758.5453; return t - Math.floor(t); };
     cx.save();
-    cx.shadowColor = `rgb(${PARRY_CYAN})`; cx.shadowBlur = 8;
+    cx.globalCompositeOperation = 'lighter';
+    const tri = (x, y, ang, sz) => { // a triangle pointing along ang (the same one the Aerial Counter Boost draws)
+        cx.beginPath();
+        cx.moveTo(x + Math.cos(ang) * sz, y + Math.sin(ang) * sz);
+        cx.lineTo(x + Math.cos(ang + 2.4) * sz * 0.75, y + Math.sin(ang + 2.4) * sz * 0.75);
+        cx.lineTo(x + Math.cos(ang - 2.4) * sz * 0.75, y + Math.sin(ang - 2.4) * sz * 0.75);
+        cx.closePath(); cx.fill();
+    };
     for (let n = parries.length - 1; n >= 0; n--) {
-        const m = parries[n], u = m.a / PARRY_FX_T;
+        const m = parries[n], u = m.a / PARRY_FX_T, f = 1 - u, R = PARRY_R;
         m.a += 1 / 60;
         if (u >= 1) {
             parries.splice(n, 1);
             continue;
         }
         const lean = Math.atan2(m.uy, m.ux);
+        const fl = Math.max(0, 1 - u * 3.5); // the flash, over the first third
+        if (fl > 0) {
+            const g = cx.createRadialGradient(m.x, m.y, 0, m.x, m.y, R * 3.6);
+            g.addColorStop(0, 'rgba(225,253,255,' + 0.95 * fl + ')'); g.addColorStop(0.45, 'rgba(' + PARRY_CYAN + ',' + 0.55 * fl + ')'); g.addColorStop(1, 'rgba(0,160,200,0)');
+            cx.fillStyle = g; cx.beginPath(); cx.arc(m.x, m.y, R * 3.6, 0, 7); cx.fill();
+        }
+        const ease = 1 - Math.pow(1 - u, 2.4); // fast out of the blast, slowing down
+        cx.shadowBlur = 0;
+        cx.strokeStyle = '#7ee8f4'; cx.lineWidth = 3 * (1 - u) + 0.5; cx.globalAlpha = Math.min(1, f * 2) * 0.8; // the shock ring
+        cx.beginPath(); cx.arc(m.x, m.y, R + ease * R * 5.5, 0, 7); cx.stroke();
+        cx.shadowColor = `rgb(${PARRY_CYAN})`; cx.shadowBlur = 8;
         for (let i = 0; i < PARRY_TRIS; i++) {
-            const spread = (i + 0.5) / PARRY_TRIS * Math.PI * 2 + 0.3 * Math.sin(i * 5.1), // evenly round, jittered
-                  toward = 0.5 + 0.5 * Math.cos(spread - lean),                           // 1 = the way it was thrown, 0 = back the way it came
-                  d = 4 + Math.sqrt(u) * (22 + 12 * ((i * 7) % 3) + 14 * toward),         // quick out, then easing off
-                  px = m.x + Math.cos(spread) * d, py = m.y + Math.sin(spread) * d,
-                  twinkle = 0.6 + 0.4 * Math.sin(m.a * 70 + i * 2.3),                     // a fast flicker: the sparkle
-                  sz = (3.2 + 3 * ((i * 5) % 3) / 2) * (1 - u * 0.5) * (0.8 + 0.4 * twinkle),
-                  ang = spread + (i % 2 ? 1 : -1) * u * 7;                               // each one spins as it flies
-            cx.globalAlpha = (1 - u * u) * twinkle;
-            cx.fillStyle = i % 3 ? `rgb(${PARRY_CYAN})` : '#b8f8ff';
-            cx.beginPath();
-            cx.moveTo(px + Math.cos(ang) * sz, py + Math.sin(ang) * sz);
-            cx.lineTo(px + Math.cos(ang + 2.4) * sz * 0.75, py + Math.sin(ang + 2.4) * sz * 0.75);
-            cx.lineTo(px + Math.cos(ang - 2.4) * sz * 0.75, py + Math.sin(ang - 2.4) * sz * 0.75);
-            cx.closePath(); cx.fill();
+            const a = i * 2.39996 + 0.9 * (hash(i, 1) - 0.5),                       // spread evenly round the point (the golden angle), jittered
+                  thrown = i % 4 === 0,                                              // a few more fly the way the parried thing was thrown
+                  ang = thrown ? lean + (hash(i, 2) - 0.5) * 1.6 : a,
+                  reach = (thrown ? 50 + 50 * hash(i, 3) : 26 + 62 * hash(i, 4)),   // how far out this one flies
+                  d = R * 0.5 + ease * reach,
+                  tumble = ang + u * (3 + 6 * hash(i, 5)) * (hash(i, 6) < 0.5 ? -1 : 1);
+            cx.globalAlpha = Math.min(1, f * 1.8) * (0.55 + 0.45 * hash(i, 7)) * (0.7 + 0.3 * Math.sin(m.a * 70 + i * 2.3)); // the sparkle
+            cx.fillStyle = i % 3 ? (i % 2 ? '#00e5ff' : '#4fd8e8') : '#b8f8ff';
+            tri(m.x + Math.cos(ang) * d, m.y + Math.sin(ang) * d, tumble, (4.5 + 5 * hash(i, 8)) * (1 - 0.45 * u));
         }
     }
     cx.restore();
 }
-
-
-
