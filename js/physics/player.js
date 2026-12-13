@@ -26,7 +26,7 @@ class Player {
         this.hookR = 0;
         this.ropeGround = false;
         this.prevX = false;
-        this.parryWin = 0; this.parryCd = 0; this.parryPrev = false; // PARRY (player-collide.js): window left, cooldown left, last weight state
+        this.parryWin = 0; this.parryCd = 0; this.parryGrace = 0; this.parryPrev = false; // PARRY (player-collide.js): window left, cooldown left, last weight state
         this.kickReq = false;
         this.primeT = 0; // seconds of 'primed' left after weight is released (weight held = primed)
         this.gjN = 0; this.gjT = 99;               // grapple-jump chain: jumps so far, seconds since the last one

@@ -300,7 +300,7 @@ function campaignGimmickTick() { // every live tick of a campaign stage
             continue;
         if (campaignNoVeil(p) && (p.x + p.r < 0 || p.x - p.r > W))
             campaignKill(p);                       // all of you is inside a goal
-        else if (STG.deadly && !campaignFloorSafe(p) && campaignOnFloor(p))
+        else if (STG.deadly && !campaignFloorSafe(p) && !(p.parryGrace > 0) && campaignOnFloor(p))
             campaignKill(p);
     }
 }

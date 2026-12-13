@@ -91,11 +91,11 @@ function drawImpacts() {
 // Nothing is stored but the age: every triangle is a pure function of how far through the effect we are (u) and its own number.
 const parries = []; // { x, y, ux, uy, a }
 const PARRY_FX_T = 0.7, PARRY_CYAN = '0,229,255';
-const PARRY_TRIS = 40;                  // triangles in a burst
+const PARRY_TRIS = 18;                  // triangles in a burst (it was 40; each fill with a shadow glow is costly, and a burst of 40 made the game stutter)
 const PARRY_R = 16;                     // size the burst is scaled from (the same as a ball's radius, so it matches the release effect)
 function spawnParry(p, x, y, ux, uy) {
     parries.push({ x, y, ux, uy, a: 0 });
-    if (parries.length > 8)
+    if (parries.length > 4)
         parries.shift();
 }
 function drawParries() {
@@ -126,10 +126,9 @@ function drawParries() {
             cx.fillStyle = g; cx.beginPath(); cx.arc(m.x, m.y, R * 3.6, 0, 7); cx.fill();
         }
         const ease = 1 - Math.pow(1 - u, 2.4); // fast out of the blast, slowing down
-        cx.shadowBlur = 0;
         cx.strokeStyle = '#7ee8f4'; cx.lineWidth = 3 * (1 - u) + 0.5; cx.globalAlpha = Math.min(1, f * 2) * 0.8; // the shock ring
         cx.beginPath(); cx.arc(m.x, m.y, R + ease * R * 5.5, 0, 7); cx.stroke();
-        cx.shadowColor = `rgb(${PARRY_CYAN})`; cx.shadowBlur = 8;
+        // (no shadowBlur on the triangles: a blurred shadow per fill is what made this effect slow; the flash gradient above is the glow)
         for (let i = 0; i < PARRY_TRIS; i++) {
             const a = i * 2.39996 + 0.9 * (hash(i, 1) - 0.5),                       // spread evenly round the point (the golden angle), jittered
                   thrown = i % 4 === 0,                                              // a few more fly the way the parried thing was thrown
@@ -139,7 +138,7 @@ function drawParries() {
                   tumble = ang + u * (3 + 6 * hash(i, 5)) * (hash(i, 6) < 0.5 ? -1 : 1);
             cx.globalAlpha = Math.min(1, f * 1.8) * (0.55 + 0.45 * hash(i, 7)) * (0.7 + 0.3 * Math.sin(m.a * 70 + i * 2.3)); // the sparkle
             cx.fillStyle = i % 3 ? (i % 2 ? '#00e5ff' : '#4fd8e8') : '#b8f8ff';
-            tri(m.x + Math.cos(ang) * d, m.y + Math.sin(ang) * d, tumble, (4.5 + 5 * hash(i, 8)) * (1 - 0.45 * u));
+            tri(m.x + Math.cos(ang) * d, m.y + Math.sin(ang) * d, tumble, (5.5 + 5.5 * hash(i, 8)) * (1 - 0.45 * u));
         }
     }
     cx.restore();

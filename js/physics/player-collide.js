@@ -10,6 +10,7 @@ const PARRY_COOLDOWN = 0.4;     // s before the next press counts, after a windo
 const PARRY_HIT_COOLDOWN = 0.2; // ...and after a parry that worked
 const PARRY_MIN_V = 150;        // u/s: the slowest platform impact that counts (weight tapped while resting or sliding along a surface parries nothing)
 const PARRY_OUT_V = 300;        // u/s: the slowest you rebound at after a parry (bodies thrown back leave at least this fast)
+const PARRY_GRACE = 0.15;       // s after a successful parry in which a deadly floor cannot kill you (the rebound needs a few ticks to leave the surface)
 const PARRY_E = 1;              // how much of the speed you came in at you leave with (1 = a perfect rebound)
 mixin(Player, {
     parryOn() { // humans only: the AI's keys are not presses, and its look-aheads must not parry
@@ -18,6 +19,8 @@ mixin(Player, {
     parryTick() { // once per tick, before moving: a fresh weight press opens the window; a window that closes empty starts the long cooldown
         const k = this.keys, press = k.x && !this.parryPrev;
         this.parryPrev = k.x;
+        if (this.parryGrace > 0)
+            this.parryGrace -= DT;
         if (this.parryCd > 0)
             this.parryCd -= DT;
         if (this.parryWin > 0) {
@@ -33,6 +36,7 @@ mixin(Player, {
             return false;
         this.parryWin = 0;
         this.parryCd = PARRY_HIT_COOLDOWN;
+        this.parryGrace = PARRY_GRACE;
         events.onParry(this, x, y, nx, ny);
         return true;
     },

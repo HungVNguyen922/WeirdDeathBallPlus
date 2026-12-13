@@ -128,6 +128,10 @@ console.log('STAGE 5: DEAD GROUND');
     R('players[0].rope = { x: 300, y: FLOOR_Y - 220 }; players[0].ropeLen = 100');
     R('update()');
     check(R('players[0].alive'), 'hanging above the floor is fine');
+    R('campaignRespawn()');
+    R('players[0].invT = 0; players[0].x = 480; players[0].y = FLOOR_Y - 16 - 0.5; players[0].vx = 0; players[0].vy = 400; players[0].keys.x = false; players[0].parryPrev = false; players[0].parryCd = 0');
+    R('players[0].keys.x = true'); R('update()');
+    check(R('players[0].alive') && R('players[0].vy') <= -260, 'parrying the dead ground as you land: you rebound and live');
 }
 
 console.log('STAGE 5: PORTAL + SWAP KILL');
