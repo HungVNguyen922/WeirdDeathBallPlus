@@ -348,6 +348,8 @@ const net = {
             events.onNewRound();
         else if (e[0] === 'im')
             events.onImpact(allPlayers[e[2]], e[3], e[4], e[5], e[6], e[7]);
+        else if (e[0] === 'pa')
+            events.onParry(allPlayers[e[2]], e[3], e[4], e[5], e[6]);
         else if (e[0] === 'bt')
             events.onBatHit(allPlayers[e[2]], ref(e[3]), e[4], e[5], e[6], e[7], e[8]);
     },
@@ -418,7 +420,3 @@ if (onlineBtn)
     if (room && /^[A-Za-z0-9_-]{1,24}$/.test(room))
         net.join(room);
 }
-
-
-
-

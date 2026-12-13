@@ -73,6 +73,7 @@ const __ref = b => b === ball ? 'b' : b instanceof Player ? 'p' + b.id : 'd' + d
 events.onPoint = (team, why) => { __ev.push(['pt', __tick, team, why]); if (score[team] >= WIN) __done = { score: [score[0], score[1]] }; };
 events.onNewRound = () => __ev.push(['nr', __tick]);
 events.onImpact = (p, x, y, ux, uy, v) => __ev.push(['im', __tick, p.id, x, y, ux, uy, v]);
+events.onParry = (p, x, y, ux, uy) => __ev.push(['pa', __tick, p.id, x, y, ux, uy]);
 events.onBatHit = (p, b, x, y, ux, uy, k) => __ev.push(['bt', __tick, p.id, __ref(b), x, y, ux, uy, k]);
 function __ballSpeed() { return Math.hypot(ball.vx, ball.vy); } // read by Room.isActive(): no script is compiled per call
 function __setKeys(i, bits) {

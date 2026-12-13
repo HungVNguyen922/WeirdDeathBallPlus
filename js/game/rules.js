@@ -24,6 +24,7 @@ const events = {
     onPauseTick() {}, // one step of the between-rounds pause
     onNewRound() {}, // the round was reset
     onImpact(p, x, y, ux, uy, speed) {}, // player p hit something at (x, y) hard enough to show it; (ux, uy) points away from what it hit, speed = how hard (u/s)
+    onParry(p, x, y, ux, uy) {}, // p parried a hit at (x, y) (see player-collide.js); (ux, uy) points from what was hit towards p
     onBatHit(p, target, x, y, ux, uy, power) {}, // p's bat hit a ball / decoy / player at (x, y), launching it along (ux, uy); power 0..1
 };
 
@@ -445,6 +446,8 @@ function update() {
         for (const p of players)
             if (p.alive && !smogged(p)) { // (a smoker inside their cloud: decoys pass straight through, no kill and no bump)
                 if (p.team !== d.team && Math.hypot(p.x - d.x, p.y - d.y) < p.r + d.r) { // an opponent touching it: a crash shot, then dead (checked BEFORE collide(), which pushes them apart)
+                    if (parryBall(p, d))
+                        continue; // PARRY
                     const fastV = Math.hypot(d.vx, d.vy), hit = crashShot(p, d);
                     if (hit > IMPACT_V0) {
                         const dx = d.x - p.x, dy = d.y - p.y, m = Math.hypot(dx, dy) || 1;
@@ -479,6 +482,8 @@ function update() {
     for (const p of players) if (!p.alive && p.clones.length) splitSurvive(p); // one place catches every kind of death
     for (const p of players) { // the Death Ball kills on any touch, but the player's momentum goes into it first (crash shot)
         if (p.alive && Math.hypot(p.x - ball.x, p.y - ball.y) < p.r + ball.r) {
+            if (parryBall(p, ball))
+                continue; // PARRY: thrown back, no kill
             const fastV = Math.hypot(ball.vx, ball.vy), hit = crashShot(p, ball);
             if (hit > IMPACT_V0) {
                 const dx = ball.x - p.x, dy = ball.y - p.y, m = Math.hypot(dx, dy) || 1;

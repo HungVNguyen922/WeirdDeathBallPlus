@@ -91,8 +91,12 @@ function boomHit(b, o, mo) {
 }
 function boomBump(b) {
     for (const p of players)
-        if (p.alive && !smogged(p) && p !== b.owner && (BOOMERANG_SOLID_TEAMMATES || p.team !== b.team))
+        if (p.alive && !smogged(p) && p !== b.owner && (BOOMERANG_SOLID_TEAMMATES || p.team !== b.team)) {
+            const dx = p.x - b.x, dy = p.y - b.y, m = Math.hypot(dx, dy) || 1;
+            if (m < p.r + b.r && p.parryWin > 0 && p.tryParry(b.x + dx / m * b.r, b.y + dy / m * b.r, dx / m, dy / m, 0, 0))
+                continue; // PARRY: it goes through them without a push
             boomHit(b, p, PLAYER_M);
+        }
     boomHit(b, ball, ball.m);
     for (const d of decoys)
         boomHit(b, d, d.m || BALL_M);
@@ -144,4 +148,3 @@ PROJ_TYPES.boomerang = {
     },
 };
 const boomCount = p => projectiles.reduce((n, b) => n + (b.type === 'boomerang' && b.owner === p ? 1 : 0), 0);
-

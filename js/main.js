@@ -10,6 +10,7 @@ events.onPauseTick = trailMelt;
 events.onNewRound = () => { trailClear(); impactsClear(); prevPos.clear(); };
 events.onBatHit = spawnBatImpact;
 events.onImpact = spawnImpact;
+events.onParry = spawnParry;
 
 // RENDER SMOOTHING: the simulation steps at a fixed 120 Hz but the screen refreshes at its own rate (60, 144, ...), so on most screens some frames get 0 steps and some 2 and fast
 // bodies visibly stutter. Offline, each frame is therefore DRAWN a fraction of the way between the last two simulation states (players, ball, decoys, the rope's hook point):

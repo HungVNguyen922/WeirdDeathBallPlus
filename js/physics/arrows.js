@@ -49,6 +49,20 @@ function arrowHitsTerrain(a) {
 function arrowStrike(a) {
     for (const p of players)
         if (p.alive && !(p.invT > 0) && !smogged(p) && p.team !== a.team && Math.hypot(p.x - a.x, p.y - a.y) < p.r + ARROW_R) {
+            if (p.parryWin > 0) { // PARRY: the arrow glances off and flies on away from them
+                const dx = a.x - p.x, dy = a.y - p.y, m = Math.hypot(dx, dy) || 1, nx = dx / m, ny = dy / m;
+                if (p.tryParry(p.x + nx * p.r, p.y + ny * p.r, -nx, -ny, 0, 0)) {
+                    const sp = Math.hypot(a.vx, a.vy), vn = a.vx * nx + a.vy * ny;
+                    if (vn < 0) {
+                        a.vx -= 2 * vn * nx;
+                        a.vy -= 2 * vn * ny;
+                    }
+                    a.ang = Math.atan2(a.vy, a.vx);
+                    a.x = p.x + nx * (p.r + ARROW_R + 1);
+                    a.y = p.y + ny * (p.r + ARROW_R + 1);
+                    return false;
+                }
+            }
             if (ARROW_KILLS) {
                 stageFastKill(Math.hypot(a.vx, a.vy));
                 p.alive = false;
@@ -212,4 +226,3 @@ function fireArrow(p, c) {
         spawnProjectile('arrow', p, p.x + ux * d, p.y + uy * d, ux * v, uy * v, { ang, stuck: false, immune: 0, ghost: 0 });
     }
 }
-

@@ -31,7 +31,7 @@ const AI_RESCUE_MARGIN = 7;              // a rescue grab only has to keep this 
 const AI_DASH_USE = 0.35;                 // chance that a latch is allowed to use the dash shot at all (0 = never dashes, 1 = old behaviour). The rest of the time it shoots with the rope alone.
 const AI_THREAT = 50; // dodge when the ball would get this close (u; touching is 30)
 const AI_SPECIALS = true;                  // false = the AI only ever uses Dash, like before
-const AI_SPECIAL_POOL = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke', 'pong', 'mines', 'split', 'accelerator', 'builder'];
+const AI_SPECIAL_POOL = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke', 'swerve', 'mines', 'split', 'accelerator', 'builder'];
 const AI_BAT_SEE = 300;                    // u: only look at the death ball for a swing when it is this close (the rollouts are not free)
 const AI_BAT_MELEE = 50;                   // u: an enemy this far beyond the bat's reach is still looked at for a melee swing (they may walk into it)
 const AI_BARB_HOLD = 1.1;                  // s: how long a barbwire that is out is held (its cooldown is 2x the time it was out)
@@ -2598,7 +2598,7 @@ function aiSwapRun(me, A, k, S) {
     }
 }
 
-// ================= SWERVE (id 'pong') / MINES / SPLIT / ACCELERATOR / BUILDER =================
+// ================= SWERVE / MINES / SPLIT / ACCELERATOR / BUILDER =================
 // SWERVE : press once the ball is in flight and spinning: x5 spin and an instant bend. The AI rolls the shot forward as it is, swerved, and swerved with weight (the other way round), and
 //          presses (with weight when that is the better curve) if the swerve wins by enough. A weighted swerve drops an overhand onto the enemy, a plain one an underhand.
 // MINES  : plant (a) a stack on our own goal (an emergency save, and exponential: 4+ beat Explode), (b) a few on our own side of the net. Blow them (special + weight) when they push the ball
@@ -2617,17 +2617,17 @@ const AI_ACC_PAIR = 380;                   // u: a node should be this close (si
 const AI_ACC_HIGH = 230;                   // y above which a node counts as a high one
 const AI_BLD_RANGE = 520;                  // u: an enemy this close gets a block
 const aiOwnGoalX = me => (aiSide(me) > 0 ? 0 : W);
-function aiSwerveBall(b0, rev) { // what a Swerve cast does to the ball (physics/player-casts.js 'pong')
+function aiSwerveBall(b0, rev) { // what a Swerve cast does to the ball (physics/player-casts.js 'swerve')
     const b = aiBallCopy(b0), wm = ballWMax({ wBoost: 1 });
-    b.w = Math.max(-wm, Math.min(wm, b.w * (rev ? -PONG_SPIN_MULT : PONG_SPIN_MULT)));
+    b.w = Math.max(-wm, Math.min(wm, b.w * (rev ? -SWERVE_SPIN_MULT : SWERVE_SPIN_MULT)));
     b.wBoost = 1;
-    const turn = Math.sign(b.w) * PONG_TURN * Math.min(1, Math.abs(b.w) / BALL_W_MAX), c = Math.cos(turn), sn = Math.sin(turn), vx = b.vx, vy = b.vy;
+    const turn = Math.sign(b.w) * SWERVE_TURN * Math.min(1, Math.abs(b.w) / BALL_W_MAX), c = Math.cos(turn), sn = Math.sin(turn), vx = b.vx, vy = b.vy;
     b.vx = vx * c - vy * sn;
     b.vy = vx * sn + vy * c;
     return b;
 }
-function aiSpPong(me, A, k) {
-    if (me.cd.pong > 0 || me.onBall || me.casts.length || Math.abs(ball.w) < AI_SWERVE_MIN_W || Math.hypot(ball.vx, ball.vy) < AI_SWERVE_MIN_V || players.some(q => q.onBall && q.tball === ball))
+function aiSpSwerve(me, A, k) {
+    if (me.cd.swerve > 0 || me.onBall || me.casts.length || Math.abs(ball.w) < AI_SWERVE_MIN_W || Math.hypot(ball.vx, ball.vy) < AI_SWERVE_MIN_V || players.some(q => q.onBall && q.tball === ball))
         return;
     const atk = aiGoalSign(me), foes = aiFoes(me);
     if (!foes.length || Math.sign(ball.vx) !== atk)
@@ -3088,7 +3088,7 @@ function aiSpecialOne(me, A, k, slotId, slot) {
         portal: aiSpPortal,
         swap: aiSpSwap,
         smoke: aiSpSmoke,
-        pong: aiSpPong,
+        swerve: aiSpSwerve,
         mines: aiSpMines,
         split: aiSpSplit,
         accelerator: aiSpAccelerator,

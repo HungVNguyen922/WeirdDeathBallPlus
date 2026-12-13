@@ -49,6 +49,7 @@ function drawScene() {
     drawBalls();
     drawStageBallFx(); // Safe Ball: the green ring
     drawImpacts();
+    drawParries();
     drawProjectiles(); drawFighterMoves(); drawFighterInputs(); drawStuns();
     fogEndHide(fogCut);
     smokeEndHide(hid);

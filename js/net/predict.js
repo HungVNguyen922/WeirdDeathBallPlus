@@ -47,6 +47,7 @@ function predQuiet(fn, capture) { // run the sim without telling the renderer; w
     if (capture) {
         events.onBatHit = (p, b, x, y, ux, uy, k) => { if (p.id === net.slot) capture.push(['bt', pred.tick + 1, x, y, ux, uy, k, b.r]); };
         events.onImpact = (p, x, y, ux, uy, v) => { if (p.id === net.slot) capture.push(['im', pred.tick + 1, x, y, ux, uy, v]); };
+        events.onParry = (p, x, y, ux, uy) => { if (p.id === net.slot) capture.push(['pa', pred.tick + 1, x, y, ux, uy]); };
     }
     try { return fn(); } finally { Object.assign(events, saved); }
 }
@@ -80,11 +81,13 @@ function predFire(e) { // one of MY effects, at the moment the predicted world p
         pred.fired.shift();
     if (e[0] === 'bt')
         events.onBatHit(me, { r: e[7] }, e[2], e[3], e[4], e[5], e[6]);
+    else if (e[0] === 'pa')
+        events.onParry(me, e[2], e[3], e[4], e[5]);
     else
         events.onImpact(me, e[2], e[3], e[4], e[5], e[6]);
 }
 function predSkipServerEvent(e) { // net.fire asks this for every server event
-    if (!pred.state || (e[0] !== 'bt' && e[0] !== 'im') || e[2] !== net.slot)
+    if (!pred.state || (e[0] !== 'bt' && e[0] !== 'im' && e[0] !== 'pa') || e[2] !== net.slot)
         return false;
     for (const f of pred.fired)
         if (!f.used && f.type === e[0] && Math.abs(f.tick - e[1]) <= PRED_EVENT_SLACK) {
@@ -242,5 +245,3 @@ if (typeof net.onSnapshot === 'function') {
     net.skipEvent = predSkipServerEvent;
     net.extra = () => `prediction on${PRED_WORLD ? (PRED_SHOTS ? '' : ', shots delayed') : ' (player only)'}, ${pred.state ? pred.tick - pred.lastT : 0} ticks ahead, last fix ${pred.lastFix.toFixed(1)} u`; // shown in the status line next to the ping
 }
-
-

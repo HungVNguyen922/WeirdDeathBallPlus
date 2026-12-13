@@ -5,7 +5,7 @@ const impacts = []; // { x, y, ux, uy, k, r, tint, a (age, s), sparks: [{ x, y, 
 let impSeed = 12345, impLast = 0;
 const impRand = () => { impSeed = (impSeed * 1664525 + 1013904223) >>> 0; return impSeed / 4294967296; }; // small seeded generator: the effects never touch Math.random
 const IMP_FRAME_T = 0.09, IMP_RING_T = 0.32, IMP_STREAK_T = 0.18, IMP_MAX = 12; // length (s) of the impact frame, shockwave and launch streak; most impacts alive at once
-function impactsClear() { impacts.length = 0; }
+function impactsClear() { impacts.length = 0; if (typeof parries !== 'undefined') parries.length = 0; }
 function spawnImpactFx(p, r, x, y, ux, uy, k, spread) { // p = whose team color, r = size of what was hit, (ux, uy) = where sparks fly, k = 0..1 how hard, spread = cone half-angle (rad)
     const sparks = [], n = Math.round(8 + 32 * k), base = Math.atan2(uy, ux);
     for (let i = 0; i < n; i++) {
@@ -82,6 +82,51 @@ function drawImpacts() {
         }
         if (!alive)
             impacts.splice(n, 1);
+    }
+    cx.restore();
+}
+
+// PARRY: a four-pointed light that flares where a hit was parried (events.onParry, see physics/player-collide.js). Thin, needle-like cyan points: a main four-pointed sparkle,
+// a smaller one turned 45 degrees behind it, a soft glow and a thin ring; it swells fast, then fades. All cyan, whoever parried.
+const parries = []; // { x, y, ux, uy, a }
+const PARRY_FX_T = 0.42, PARRY_CYAN = '0,229,255';
+function spawnParry(p, x, y, ux, uy) {
+    parries.push({ x, y, ux, uy, a: 0 });
+    if (parries.length > 8)
+        parries.shift();
+}
+function starPath(len, waist) { // a concave four-pointed star: tips on the axes, the sides pinched in hard towards the centre (a small waist = thin points)
+    cx.beginPath();
+    cx.moveTo(len, 0);
+    cx.quadraticCurveTo(waist, waist, 0, len);
+    cx.quadraticCurveTo(-waist, waist, -len, 0);
+    cx.quadraticCurveTo(-waist, -waist, 0, -len);
+    cx.quadraticCurveTo(waist, -waist, len, 0);
+    cx.closePath();
+}
+function drawParries() {
+    if (!parries.length)
+        return;
+    cx.save(); // (plain alpha blending, not 'lighter': stacked additive cyan washes out to white)
+    for (let n = parries.length - 1; n >= 0; n--) {
+        const m = parries[n], u = m.a / PARRY_FX_T;
+        m.a += 1 / 60;
+        if (u >= 1) {
+            parries.splice(n, 1);
+            continue;
+        }
+        const swell = u < 0.25 ? u / 0.25 : 1 - 0.25 * (u - 0.25) / 0.75, fade = 1 - u * u, len = (16 + 54 * Math.sqrt(Math.min(1, u * 3))) * (0.7 + 0.3 * swell);
+        cx.translate(m.x, m.y);
+        cx.fillStyle = `rgba(${PARRY_CYAN},${0.12 * fade})`; // soft glow
+        cx.beginPath(); cx.arc(0, 0, len * 0.4, 0, 7); cx.fill();
+        cx.strokeStyle = `rgba(${PARRY_CYAN},${0.7 * (1 - u)})`; // thin expanding ring
+        cx.lineWidth = 0.8 + 1 * (1 - u);
+        cx.beginPath(); cx.arc(0, 0, 8 + 54 * Math.sqrt(u), 0, 7); cx.stroke();
+        cx.save(); cx.rotate(Math.PI / 4 + u * 0.5); starPath(len * 0.62, len * 0.008); cx.fillStyle = `rgba(${PARRY_CYAN},${0.8 * fade})`; cx.fill(); cx.restore(); // the smaller, turned one
+        cx.save(); cx.rotate(u * 0.25); starPath(len, len * 0.01); cx.fillStyle = `rgba(${PARRY_CYAN},${fade})`; cx.fill(); cx.restore(); // the main sparkle
+        cx.fillStyle = `rgba(${PARRY_CYAN},${fade})`; // a small bright core
+        cx.beginPath(); cx.arc(0, 0, 1.5 + 2 * (1 - u), 0, 7); cx.fill();
+        cx.translate(-m.x, -m.y);
     }
     cx.restore();
 }

@@ -1,6 +1,41 @@
-// PHYSICS - Player collide: moving the body through the arena for one tick (pegs, floor and slopes, ledges, net, stuck arrows, ceiling, side walls, the net guard).
+// PHYSICS - Player collide: moving the body through the arena for one tick (pegs, floor and slopes, ledges, net, stuck arrows, ceiling, side walls, the net guard), and the PARRY.
 // Adds a method to Player (see mixin() in player.js); load after player.js.
+//
+// PARRY: tap WEIGHT just as you are about to hit something and the hit does not happen. A fresh press opens a PARRY_WINDOW-second window; if a collision lands inside it, you are thrown away from
+// what you hit, as though you had not touched it (a platform: no landing, you rebound off it; the death ball, a decoy, an arrow: it is thrown back from you instead of killing you; a
+// boomerang: it does not push you). A parry spends the window and has a short cooldown; a window that catches nothing costs a longer one, so mashing weight does not make you untouchable.
+// Weight that was already held does nothing: it takes a new press. Not used by the AI (it taps weight all the time for grapple steps), nor in the AI's look-aheads.
+const PARRY_WINDOW = 0.05;      // s after the press in which a hit is parried (6 ticks: three frames at 60 fps)
+const PARRY_COOLDOWN = 0.4;     // s before the next press counts, after a window that parried nothing
+const PARRY_HIT_COOLDOWN = 0.2; // ...and after a parry that worked
+const PARRY_MIN_V = 150;        // u/s: the slowest platform impact that counts (weight tapped while resting or sliding along a surface parries nothing)
+const PARRY_OUT_V = 300;        // u/s: the slowest you rebound at after a parry (bodies thrown back leave at least this fast)
+const PARRY_E = 1;              // how much of the speed you came in at you leave with (1 = a perfect rebound)
 mixin(Player, {
+    parryOn() { // humans only: the AI's keys are not presses, and its look-aheads must not parry
+        return this.alive && !this.sim && !(typeof ai !== 'undefined' && ai[this.id] && ai[this.id].on);
+    },
+    parryTick() { // once per tick, before moving: a fresh weight press opens the window; a window that closes empty starts the long cooldown
+        const k = this.keys, press = k.x && !this.parryPrev;
+        this.parryPrev = k.x;
+        if (this.parryCd > 0)
+            this.parryCd -= DT;
+        if (this.parryWin > 0) {
+            this.parryWin -= DT;
+            if (this.parryWin <= 0)
+                this.parryCd = PARRY_COOLDOWN;
+        } else if (press && this.parryCd <= 0 && this.parryOn())
+            this.parryWin = PARRY_WINDOW;
+    },
+    // Something is about to hit me at (x, y), (nx, ny) pointing from it to me at speed v: if my window is open and it is hard enough, I parry it. Returns true if so.
+    tryParry(x, y, nx, ny, v, minV = PARRY_MIN_V) {
+        if (!(this.parryWin > 0) || v < minV)
+            return false;
+        this.parryWin = 0;
+        this.parryCd = PARRY_HIT_COOLDOWN;
+        events.onParry(this, x, y, nx, ny);
+        return true;
+    },
     // Integrate the position and resolve every collision. dir = -1 / 0 / 1 steering (the pivot bounce uses it).
     stepCollide(dir) {
         this.x += this.vx * DT;
@@ -15,13 +50,20 @@ mixin(Player, {
         this.vy -= vo;
         this.hit = 0;
         const tg = collideTerrain(this, 0, vo);
+        let floorParry = false;
         if (this.y + this.r > FLOOR_Y) {
-            this.hit = Math.max(this.hit, this.vy + vo);
-            this.y = FLOOR_Y - this.r;
-            if (this.vy > 0)
-                this.vy = 0;
+            if (this.vy + vo > 0 && this.tryParry(this.x, FLOOR_Y, 0, -1, this.vy + vo)) { // parried: no landing, a rebound off the floor
+                floorParry = true;
+                this.y = FLOOR_Y - this.r;
+                this.vy = -Math.max((this.vy + vo) * PARRY_E, PARRY_OUT_V) - vo;
+            } else {
+                this.hit = Math.max(this.hit, this.vy + vo);
+                this.y = FLOOR_Y - this.r;
+                if (this.vy > 0)
+                    this.vy = 0;
+            }
         }
-        const gf = tg || this.y + this.r >= FLOOR_Y - 1.5;
+        const gf = tg || (!floorParry && this.y + this.r >= FLOOR_Y - 1.5);
         this.y += o;
         this.vy += gf && this.xericT > 0 ? vo * XERIC_QUAKE : vo; // Xeric: standing weighted on the floor soaks up most of the pop's kick
         sawHit(this.x, this.hit);
@@ -42,7 +84,9 @@ mixin(Player, {
         }
         if (this.y - this.r < 0) {
             this.y = this.r;
-            if (this.vy < 0) {
+            if (this.vy < 0 && this.tryParry(this.x, 0, 0, 1, -this.vy))
+                this.vy = Math.max(-this.vy * PARRY_E, PARRY_OUT_V);
+            else if (this.vy < 0) {
                 if (STG.bouncy) // Bouncy stage: the ceiling is a hatchet too
                     wallBounce(this, 0, 1, this.vy);
                 else
@@ -55,7 +99,9 @@ mixin(Player, {
         const veil = !(typeof campaignNoVeil === 'function' && campaignNoVeil(this)); // campaign 2, stage 4: the player is let past the goal line
         if (this.x < lo && veil) {
             this.x = lo;
-            if (this.vx < 0) {
+            if (this.vx < 0 && this.tryParry(0, this.y, 1, 0, -this.vx))
+                this.vx = Math.max(-this.vx * PARRY_E, PARRY_OUT_V);
+            else if (this.vx < 0) {
                 if (wallE)
                     wallBounce(this, 1, 0, this.vx);
                 else
@@ -64,7 +110,9 @@ mixin(Player, {
         }
         if (this.x > hi && veil) {
             this.x = hi;
-            if (this.vx > 0) {
+            if (this.vx > 0 && this.tryParry(W, this.y, -1, 0, this.vx))
+                this.vx = -Math.max(this.vx * PARRY_E, PARRY_OUT_V);
+            else if (this.vx > 0) {
                 if (wallE)
                     wallBounce(this, -1, 0, -this.vx);
                 else
@@ -82,3 +130,19 @@ mixin(Player, {
             this.netSide = side;
     },
 });
+
+// PARRY vs a ball-like body b (the death ball, a decoy) that is touching player p and would kill them: if p's window is open it is thrown back from p instead (p is not moved, nobody dies).
+// Returns true if it was parried.
+function parryBall(p, b) {
+    if (!(p.parryWin > 0))
+        return false;
+    const dx = b.x - p.x, dy = b.y - p.y, m = Math.hypot(dx, dy) || 1, nx = dx / m, ny = dy / m;
+    if (!p.tryParry(p.x + nx * p.r, p.y + ny * p.r, -nx, -ny, 0, 0))
+        return false;
+    const vn = (b.vx - p.vx) * nx + (b.vy - p.vy) * ny, out = Math.max(Math.abs(vn) * PARRY_E, PARRY_OUT_V);
+    b.vx += (out - vn) * nx;
+    b.vy += (out - vn) * ny;
+    b.x = p.x + nx * (p.r + b.r + 1);
+    b.y = p.y + ny * (p.r + b.r + 1);
+    return true;
+}
