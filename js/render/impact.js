@@ -86,28 +86,21 @@ function drawImpacts() {
     cx.restore();
 }
 
-// PARRY: a four-pointed light that flares where a hit was parried (events.onParry, see physics/player-collide.js). Thin, needle-like cyan points: a main four-pointed sparkle,
-// a smaller one turned 45 degrees behind it, a soft glow and a thin ring; it swells fast, then fades. All cyan, whoever parried.
+// PARRY: a burst of small cyan triangles where a hit was parried (events.onParry, see physics/player-collide.js), the cyan twin of the Aerial Counter Boost's catch burst (render/player-fx.js):
+// triangles fly straight out of the point, spinning and twinkling, and fade. They lean the way the parried thing was thrown (ux, uy points from what was hit towards the parrier). All cyan, whoever parried.
 const parries = []; // { x, y, ux, uy, a }
-const PARRY_FX_T = 0.42, PARRY_CYAN = '0,229,255';
+const PARRY_FX_T = 0.5, PARRY_CYAN = '0,229,255';
+const PARRY_TRIS = 16;                  // triangles in a burst
 function spawnParry(p, x, y, ux, uy) {
     parries.push({ x, y, ux, uy, a: 0 });
     if (parries.length > 8)
         parries.shift();
 }
-function starPath(len, waist) { // a concave four-pointed star: tips on the axes, the sides pinched in hard towards the centre (a small waist = thin points)
-    cx.beginPath();
-    cx.moveTo(len, 0);
-    cx.quadraticCurveTo(waist, waist, 0, len);
-    cx.quadraticCurveTo(-waist, waist, -len, 0);
-    cx.quadraticCurveTo(-waist, -waist, 0, -len);
-    cx.quadraticCurveTo(waist, -waist, len, 0);
-    cx.closePath();
-}
 function drawParries() {
     if (!parries.length)
         return;
-    cx.save(); // (plain alpha blending, not 'lighter': stacked additive cyan washes out to white)
+    cx.save();
+    cx.shadowColor = `rgb(${PARRY_CYAN})`; cx.shadowBlur = 8;
     for (let n = parries.length - 1; n >= 0; n--) {
         const m = parries[n], u = m.a / PARRY_FX_T;
         m.a += 1 / 60;
@@ -115,18 +108,26 @@ function drawParries() {
             parries.splice(n, 1);
             continue;
         }
-        const swell = u < 0.25 ? u / 0.25 : 1 - 0.25 * (u - 0.25) / 0.75, fade = 1 - u * u, len = (16 + 54 * Math.sqrt(Math.min(1, u * 3))) * (0.7 + 0.3 * swell);
-        cx.translate(m.x, m.y);
-        cx.fillStyle = `rgba(${PARRY_CYAN},${0.12 * fade})`; // soft glow
-        cx.beginPath(); cx.arc(0, 0, len * 0.4, 0, 7); cx.fill();
-        cx.strokeStyle = `rgba(${PARRY_CYAN},${0.7 * (1 - u)})`; // thin expanding ring
-        cx.lineWidth = 0.8 + 1 * (1 - u);
-        cx.beginPath(); cx.arc(0, 0, 8 + 54 * Math.sqrt(u), 0, 7); cx.stroke();
-        cx.save(); cx.rotate(Math.PI / 4 + u * 0.5); starPath(len * 0.62, len * 0.008); cx.fillStyle = `rgba(${PARRY_CYAN},${0.8 * fade})`; cx.fill(); cx.restore(); // the smaller, turned one
-        cx.save(); cx.rotate(u * 0.25); starPath(len, len * 0.01); cx.fillStyle = `rgba(${PARRY_CYAN},${fade})`; cx.fill(); cx.restore(); // the main sparkle
-        cx.fillStyle = `rgba(${PARRY_CYAN},${fade})`; // a small bright core
-        cx.beginPath(); cx.arc(0, 0, 1.5 + 2 * (1 - u), 0, 7); cx.fill();
-        cx.translate(-m.x, -m.y);
+        const lean = Math.atan2(m.uy, m.ux);
+        for (let i = 0; i < PARRY_TRIS; i++) {
+            const spread = (i + 0.5) / PARRY_TRIS * Math.PI * 2 + 0.3 * Math.sin(i * 5.1), // evenly round, jittered
+                  toward = 0.5 + 0.5 * Math.cos(spread - lean),                           // 1 = the way it was thrown, 0 = back the way it came
+                  d = 4 + Math.sqrt(u) * (22 + 12 * ((i * 7) % 3) + 14 * toward),         // quick out, then easing off
+                  px = m.x + Math.cos(spread) * d, py = m.y + Math.sin(spread) * d,
+                  twinkle = 0.6 + 0.4 * Math.sin(m.a * 70 + i * 2.3),                     // a fast flicker: the sparkle
+                  sz = (3.2 + 3 * ((i * 5) % 3) / 2) * (1 - u * 0.5) * (0.8 + 0.4 * twinkle),
+                  ang = spread + (i % 2 ? 1 : -1) * u * 7;                               // each one spins as it flies
+            cx.globalAlpha = (1 - u * u) * twinkle;
+            cx.fillStyle = i % 3 ? `rgb(${PARRY_CYAN})` : '#b8f8ff';
+            cx.beginPath();
+            cx.moveTo(px + Math.cos(ang) * sz, py + Math.sin(ang) * sz);
+            cx.lineTo(px + Math.cos(ang + 2.4) * sz * 0.75, py + Math.sin(ang + 2.4) * sz * 0.75);
+            cx.lineTo(px + Math.cos(ang - 2.4) * sz * 0.75, py + Math.sin(ang - 2.4) * sz * 0.75);
+            cx.closePath(); cx.fill();
+        }
     }
     cx.restore();
 }
+
+
+
