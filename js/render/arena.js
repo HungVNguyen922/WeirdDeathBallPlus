@@ -110,8 +110,9 @@ function drawArena() { // background, terrain, goals, net line
     cx.fillStyle = STG.enclosed ? TERRAIN : 'rgba(' + sideRgb(0) + ',.35)'; // the goal barrier (solid when Enclosed has sealed the goals)
     const gTop = STG.wallless ? 0 : GOAL_Y0; // (Wallless: the goal mouth reaches the ceiling)
     cx.fillRect(0, gTop, STG.enclosed ? 6 : 10, GOAL_Y1 - gTop);
-    cx.fillStyle = STG.enclosed ? TERRAIN : 'rgba(' + sideRgb(1) + ',.35)';
-    cx.fillRect(W - (STG.enclosed ? 6 : 10), gTop, STG.enclosed ? 6 : 10, GOAL_Y1 - gTop);
+    const sealedR = STG.enclosed || STG.sealR; // (the boss' goal alone can be sealed)
+    cx.fillStyle = sealedR ? TERRAIN : 'rgba(' + sideRgb(1) + ',.35)';
+    cx.fillRect(W - (sealedR ? 6 : 10), gTop, sealedR ? 6 : 10, GOAL_Y1 - gTop);
     cx.strokeStyle = edgeC;
     cx.lineWidth = 6;
     cx.beginPath();

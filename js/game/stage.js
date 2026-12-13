@@ -48,7 +48,7 @@ function stageApply(entities = true) {
         return;
     for (const b of [ball, ...decoys]) {
         b.r = BALL_R * STG.ballScale; // Large / Small Ball (the geometry pushes a ball that outgrew its spot back out on the next step)
-        if (STG.enclosed && (b.x < 0 || b.x > W)) { // a ball that was out in a goal tunnel when the goal got sealed: back in the arena
+        if ((STG.enclosed && (b.x < 0 || b.x > W)) || (STG.sealR && b.x > W)) { // a ball that was out in a goal tunnel when the goal got sealed: back in the arena
             b.x = Math.max(b.r + LEDGE_T + 1, Math.min(W - b.r - LEDGE_T - 1, b.x));
             b.vx = 0;
         }

@@ -24,7 +24,7 @@ console.log('STRUCTURE');
     check(R('JSON.stringify(CAMPAIGN_LIST[1].stages.map(s => s.goal))') === '[5,5,7,7,7,9]', 'goals are 5, 5, 7, 7, 7, 9');
     check(R('JSON.stringify(CAMPAIGN_LIST[1].stages.map(s => s.gap / PL))') === '[6,6,4,4,4,4]', 'net gaps are 6, 6, 4, 4, 4, 4 PL');
     check(R('JSON.stringify(CAMPAIGN_LIST[1].stages.map(s => s.time || 0))') === '[60,90,120,180,210,0]', 'clocks are 1, 1.5, 2, 3, 3.5 minutes and none on the last stage');
-    check(R('JSON.stringify(CAMPAIGN_LIST[1].stages.map(s => s.special + (s.special2 ? "+" + s.special2 : "")))') === '["smoke","boomerang","mines+explode","awakened+hopper","portal+swap","accelerator+builder"]', 'each boss has the specials of the outline');
+    check(R('JSON.stringify(CAMPAIGN_LIST[1].stages.map(s => s.special + (s.special2 ? "+" + s.special2 : "")))') === '["smoke","boomerang","mines+explode","awakened+hopper","barbwire+decoy","accelerator+builder"]', 'each boss has the specials of the outline');
     check(R('CAMPAIGN_LIST[1].stages.every(s => s.boss && s.tag && s.rule && s.skin.length > 3)'), 'every stage has a boss name, banner lines and a skin');
     check(R('JSON.stringify(CAMPAIGN_LIST[1].offers)') === '[["split","swerve","marionette"],["boomerang","mines","builder"]]', 'the drafts are fixed: Split / Swerve / Marionette, then Boomerang / Mines / Builder');
     check(R('JSON.stringify(CAMPAIGN_OFFERS)') === '[["dash","plinko","arrow"],["bat","warp","decoy"]]', 'campaign 1 keeps its own cards');
@@ -46,7 +46,7 @@ console.log('TERRAIN PER STAGE');
         { id: 'normal', wallless: false, deadly: false, ice: false, island: false, floor: 640 },
         { id: 'wallless', wallless: true, deadly: false, ice: false, island: false, floor: 640 },
         { id: 'wallless', wallless: true, deadly: false, ice: false, island: false, floor: 640 },
-        { id: 'trench+island+deadly', wallless: false, deadly: true, ice: false, island: true, floor: 640 + 32 },
+        { id: 'deadwalls+sealboss+bouncy+second', wallless: false, deadly: false, ice: false, island: false, floor: 640 },
         { id: 'ice', wallless: false, deadly: false, ice: true, island: false, floor: 640 },
     ];
     want.forEach((w, i) => {
@@ -110,43 +110,45 @@ console.log('STAGE 4: NO VEIL, ABC');
     check(R('campaign.abc === 0 && !campaign.abcZero'), 'a new attempt starts the count again');
 }
 
-console.log('STAGE 5: DEAD GROUND');
+console.log('STAGE 5: THE KILL BOX');
 {
     const sim = stage(4), R = c => sim.run(c);
-    check(R('players[0].y < FLOOR_Y - 150 && players[1].y < FLOOR_Y - 150 && players[0].ground !== undefined'), 'both start on their island, not on the floor');
-    tick(sim, 30);
-    check(R('players[0].alive && players[1].alive'), 'standing on an island is safe');
-    R('ai[1].on = false; players[0].invT = 0; players[0].x = 480; players[0].y = FLOOR_Y - players[0].r; players[0].vy = 0');
+    check(R('STG.deadWalls && STG.sealR && STG.bouncy && STG.second && !STG.deadly && !STG.island && FLOOR_Y === H'), 'dead bouncy walls, her goal sealed, a second ball, no deadly floor, no trench and no midline island');
+    check(R('!LEDGES.some(sg => !sg.wall && sg[1] < FLOOR_Y - 100 && sg[1] > 100 && sg[1] === sg[3])'), 'no island ledges');
+    tick(sim, 60);
+    check(R('players[0].alive && players[1].alive'), 'nobody dies just standing on the floor');
+    R('ai[1].on = false; players[0].invT = 0; players[0].x = 480; players[0].y = players[0].r + 0.5; players[0].vy = 0');
     R('update()');
-    check(R('!players[0].alive') || R('score[1] >= 1'), 'touching the floor kills a player');
+    check(R('!players[0].alive') || R('score[1] >= 1'), 'touching the ceiling kills the player');
     R('campaignRespawn()');
-    R('players[1].invT = 0; players[1].x = 300; players[1].y = FLOOR_Y - players[1].r - 80; players[1].vx = 0; players[1].vy = 0; players[1].rope = null');
-    for (let i = 0; i < 150; i++) R('update()');
-    check(R('players[1].alive') && R('score[0] === 0') && R('players[1].y > FLOOR_Y - 40'), 'the boss can stand on the deadly floor without harm');
-    R('campaignRespawn()');
-    R('players[0].invT = 0; players[0].x = 300; players[0].y = FLOOR_Y - 120; players[0].vx = 0; players[0].vy = 0');
-    R('players[0].rope = { x: 300, y: FLOOR_Y - 220 }; players[0].ropeLen = 100');
+    R('players[0].invT = 0; players[0].x = players[0].r + 0.5; players[0].y = 200; players[0].vx = 0; players[0].vy = 0');
     R('update()');
-    check(R('players[0].alive'), 'hanging above the floor is fine');
+    check(R('!players[0].alive') || R('score[1] >= 2'), 'touching the side wall kills the player');
     R('campaignRespawn()');
-    R('players[0].invT = 0; players[0].x = 480; players[0].y = FLOOR_Y - 16 - 0.5; players[0].vx = 0; players[0].vy = 400; players[0].keys.x = false; players[0].parryPrev = false; players[0].parryCd = 0');
-    R('players[0].keys.x = true'); R('update()');
-    check(R('players[0].alive') && R('players[0].vy') <= -260, 'parrying the dead ground as you land: you rebound and live');
-}
-
-console.log('STAGE 5: PORTAL + SWAP KILL');
-{
-    const sim = stage(4), R = c => sim.run(c);
-    R('players[0].invT = 0');
-    let kills = 0, wasAlive = true;
-    for (let i = 0; i < 120 * 70 && kills === 0; i++) {
-        R('update()');
-        const a = R('players[0].alive');
-        if (wasAlive && !a) kills++;
-        wasAlive = a;
-        if (R('score[1] > 0')) kills = Math.max(kills, 1);
-    }
-    check(kills >= 1 || R('score[1] > 0'), 'within 70 s the idle player has been swapped into her exit portal and killed');
+    R('players[0].invT = 0; players[0].x = PL + players[0].r + 3; players[0].y = 100; players[0].vx = 0; players[0].vy = 0');
+    R('update()');
+    check(R('!players[0].alive') || R('score[1] >= 3'), 'touching the overhang above the goal kills the player');
+    R('campaignRespawn()');
+    R('players[1].invT = 0; players[1].x = 480; players[1].y = players[1].r + 0.5; players[1].vx = 0; players[1].vy = 0');
+    R('update()');
+    check(R('players[1].alive') && R('score[0] === 0'), 'the boss can touch the ceiling without harm');
+    R('campaignRespawn()');
+    R('players[0].invT = 0; players[0].x = 480; players[0].y = 300; players[0].vx = 0; players[0].vy = 0');
+    for (let i = 0; i < 20; i++) R('update()');
+    check(R('players[0].alive'), 'open air is safe');
+    R('campaignRespawn()');
+    R('players[0].invT = 0; players[0].x = 480; players[0].y = players[0].r + 0.5; players[0].vx = 0; players[0].vy = -400; players[0].parryGrace = 0.1');
+    R('update()');
+    check(R('players[0].alive'), 'a fresh parry protects you for a moment against the ceiling');
+    R('campaignRespawn()');
+    check(R('Math.abs(ball.y - (H - RISE - 13 - (ball.r - BALL_R))) < 1 && ball.x === NETX'), 'one ball rests on the peak');
+    check(R('decoys.filter(d => d.second).length === 1 && decoys.find(d => d.second).y < 3 * PL'), 'and the second drops from the gap');
+    // her goal is sealed: a ball cannot go in
+    R('ai[1].on = false; players[0].invT = 1e9; players[1].invT = 1e9'); R('campaignRespawn()');
+    R('ball.x = W - 40; ball.y = (GOAL_Y0 + GOAL_Y1) / 2; ball.vx = 900; ball.vy = 0');
+    let mx = 0;
+    for (let i = 0; i < 30; i++) { R('update()'); mx = Math.max(mx, R('ball.x')); }
+    check(mx < 960 && R('score[0] === 0'), 'a ball cannot enter her goal');
 }
 
 console.log('STAGE 6: ICE AND SPEED');

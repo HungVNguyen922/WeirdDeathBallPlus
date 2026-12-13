@@ -40,7 +40,7 @@ const CAMPAIGN_STAGES = [
 // duo: the boss plays BOTH of her specials on their own keys (like a two-special player in the base game) instead of one combined plan.   noCd: ids of HER specials that never cool down.
 // freeMines: nobody's Mines ever cool down, and a blast can pick which of your mines go off (hold an arrow: only the mines that way, see physics/mines.js). Applies to you and to her.
 // bossSpeed: her ground speed multiplier (you keep yours).   noVeil: YOU can be knocked past the goal line (the veil that stops decoys and the boss does not stop you): fully inside a goal = dead.
-// floorSafe: the boss is not hurt by a deadly floor (you still are).
+// floorSafe: the boss is not hurt by a deadly floor, walls or ceiling (you still are).   chuck: her shots are only worth anything if they hit YOU (stage 5: her goal is sealed, so there is nothing else to aim at).
 // abcAt: after this many Aerial Boost Counters (ABCs, from either side, cumulative over the stage) her abcZero specials have no cooldown for the rest of the stage.
 // boomSpam / kill / mineNet / stomp / perch / step: AI style switches read in ai.js (see the Campaign 2 section there).
 const CAMPAIGN_SKINS_2 = [
@@ -56,7 +56,7 @@ const CAMPAIGN_STAGES_2 = [
     { name: 'Stage 2', boss: 'Rebound', tag: 'THE LONG WAY ROUND', rule: 'BOOMERANGS SWEEP THE FLOOR  ·  KNOCK-UPS GET PUNISHED', goal: 5, time: 90, gap: 6 * PL, special: 'boomerang', boomSpam: true, kill: 200, lvl: 0.6, skin: CAMPAIGN_SKINS_2[1] },
     { name: 'Stage 3', boss: 'Fuse', tag: 'MINEFIELD', rule: 'NO WALLS  ·  HER MINES NEVER COOL DOWN', goal: 7, time: 120, gap: 4 * PL, special: 'mines', special2: 'explode', duo: true, map: 'wallless', freeMines: true, mineNet: true, drive: 100, lvl: 0.7, skin: CAMPAIGN_SKINS_2[2] },
     { name: 'Stage 4', boss: 'Rampage', tag: 'ALL OR NOTHING', rule: 'NO WALLS  ·  THE GOALS KILL YOU  ·  3 ABC UNLEASH HER', goal: 7, time: 180, gap: 4 * PL, special: 'awakened', special2: 'hopper', duo: true, map: 'wallless', noVeil: true, abcAt: 3, abcZero: ['awakened', 'hopper'], stomp: true, lvl: 0.8, skin: CAMPAIGN_SKINS_2[3] },
-    { name: 'Stage 5', boss: 'Rift', tag: 'DEAD GROUND', rule: 'THE FLOOR KILLS YOU, NOT HER  ·  TRENCH AND ISLANDS', goal: 7, time: 210, gap: 4 * PL, special: 'portal', special2: 'swap', combo: 'portalSwap', map: 'abyss', perch: true, floorSafe: true, lvl: 0.9, skin: CAMPAIGN_SKINS_2[4] },
+    { name: 'Stage 5', boss: 'Bastion', tag: 'THE KILL BOX', rule: 'THE WALLS AND CEILING KILL YOU, NOT HER  ·  HER GOAL IS SEALED  ·  SHE JUST THROWS THE BALL AT YOU', goal: 7, time: 210, gap: 4 * PL, special: 'barbwire', special2: 'decoy', duo: true, map: 'fortress', chuck: true, floorSafe: true, lvl: 0.9, skin: CAMPAIGN_SKINS_2[4] },
     { name: 'Stage 6', boss: 'The Architect', tag: 'BREAKNECK', rule: 'ICE  ·  HER SPEED +25%  ·  NO CLOCK', goal: 9, gap: 4 * PL, special: 'accelerator', special2: 'builder', combo: 'stepBuild', map: 'ice', bossSpeed: 1.25, step: true, lvl: 1, skin: CAMPAIGN_SKINS_2[5] },
 ];
 // What campaign 2's drafts offer (slot 0 = before stage 1, slot 1 = before stage 3). Fixed, like CAMPAIGN_OFFERS.
@@ -104,7 +104,7 @@ function campaignBossReset() { // the boss' extra mechanics back to the normal g
     b.speedMul = 1;
     campaign.abc = 0;
     campaign.abcZero = false;
-    for (const k of ['duo', 'boomSpam', 'mineNet', 'stomp', 'perch', 'step', 'floorSafe'])
+    for (const k of ['duo', 'boomSpam', 'mineNet', 'stomp', 'perch', 'step', 'floorSafe', 'chuck'])
         ai[1][k] = false;
     ai[1].kill = 0;
 }
@@ -136,7 +136,7 @@ function campaignApply() {
     b.speedMul = s.bossSpeed || 1;       // campaign 2, stage 6: she runs faster
     campaign.abc = 0;                    // Aerial Boost Counters caught this stage (either side), and whether they have unleashed her yet
     campaign.abcZero = false;
-    for (const k of ['duo', 'boomSpam', 'mineNet', 'stomp', 'perch', 'step', 'floorSafe'])
+    for (const k of ['duo', 'boomSpam', 'mineNet', 'stomp', 'perch', 'step', 'floorSafe', 'chuck'])
         ai[1][k] = !!s[k];               // AI style switches (ai.js, campaign 2 section)
     ai[1].kill = s.kill || 0;            // stage 2: how much she wants a kill on a player who has been knocked up
     campaignMusic();                     // this stage's theme
@@ -255,7 +255,7 @@ function campaignOnPoint(t, why) {
 // ---- CAMPAIGN 2 GIMMICKS ----
 // NO VEIL (stage 4): the line in front of each goal that stops decoys, and the boss, does not stop YOU (player-collide.js asks): knocked fully into a goal you die.
 const campaignFreeMines = () => campaign.on && !!campaignStage().freeMines;
-const campaignFloorSafe = p => campaign.on && p.id === 1 && !!campaignStage().floorSafe; // (stage 5: the dead ground does not kill the boss)
+const campaignFloorSafe = p => campaign.on && p.id === 1 && !!campaignStage().floorSafe; // (stage 5: the dead walls and ceiling do not kill the boss)
 const campaignNoVeil = p => campaign.on && p.id === 0 && !!campaignStage().noVeil;
 function campaignKill(p) { // a stage hazard got the player
     p.alive = false;
@@ -269,6 +269,14 @@ function campaignOnFloor(p) {
     if (p.y + p.r >= FLOOR_Y - 1.5)
         return true;
     return SEGS.some(sg => distToSeg(p.x, p.y, sg[0], sg[1], sg[2], sg[3]) < p.r + 1.5);
+}
+// DEAD WALLS (stage 5, STG.deadWalls): touching the ceiling, a goal jut (or the sealed goal) or the side wall kills a player. Your own goal mouth is open: the veil there stops you, not the wall.
+function campaignOnWall(p) {
+    if (p.y - p.r <= 1.5)
+        return true;
+    if ((p.x - p.r <= 1.5 || p.x + p.r >= W - 1.5) && !(p.y > GOAL_Y0 && p.y < GOAL_Y1))
+        return true;
+    return LEDGES.some(sg => sg.wall && distToSeg(p.x, p.y, sg[0], sg[1], sg[2], sg[3]) < p.r + LEDGE_T + 1.5); // (a jut holds you LEDGE_T off its line)
 }
 // An Aerial Boost Counter was caught by anyone (player-grapple.js counterCatch): stage 4 counts them, and the third unleashes the boss.
 function campaignAbc(p) {
@@ -302,6 +310,8 @@ function campaignGimmickTick() { // every live tick of a campaign stage
             campaignKill(p);                       // all of you is inside a goal
         else if (STG.deadly && !campaignFloorSafe(p) && !(p.parryGrace > 0) && campaignOnFloor(p))
             campaignKill(p);
+        else if (STG.deadWalls && !campaignFloorSafe(p) && !(p.parryGrace > 0) && campaignOnWall(p))
+            campaignKill(p);                       // stage 5: the walls and the ceiling
     }
 }
 // ---- the score: ----
@@ -380,6 +390,11 @@ function campaignRecordHi() { // a full run's score (never practice), when the r
 }
 // Where the ball appears: the top of the net, falling straight down the net line.
 function campaignSpawnBall() {
+    if (STG.second) { // the Second Ball stage (campaign 2, stage 5): like the base game, one ball rests on the peak (ball.reset) and the other drops from the net gap (stageSyncBalls)
+        campaign.pass = false;
+        stageSyncBalls(true);
+        return;
+    }
     ball.x = NETX;
     ball.y = Math.max(ball.r + 6, Math.min(NET_GAP, 3 * PL) - ball.r);
     ball.vx = 0; // straight down the net line: nothing is carried over from the last ball
@@ -397,6 +412,7 @@ function campaignTerrain(id) { // a stage's own arena (an id for setStageTerrain
 }
 const CAMPAIGN_MAPS = {
     wallless: { on() { campaignTerrain('wallless'); }, off() { campaignTerrain(null); } },                          // no jut over the goals: the goal mouths reach the ceiling
+    fortress: { on() { campaignTerrain('deadwalls+sealboss+bouncy+second'); }, off() { campaignTerrain(null); } },     // her goal is sealed, the ceiling / walls / goal juts kill players but bounce (parry them to live), a second death ball, flat floor, no islands
     abyss: { on() { campaignTerrain('trench+island+deadly'); }, off() { campaignTerrain(null); } },               // a deeper floor, a floating island on each side, and the floor kills players
     ice: { on() { campaignTerrain('ice'); }, off() { campaignTerrain(null); } },                                   // every platform is slippery
 };

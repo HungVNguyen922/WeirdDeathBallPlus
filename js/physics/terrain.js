@@ -2,7 +2,7 @@
 // and the seesaw floor that pops up when something slams into it. Segments are [x1, y1, x2, y2].
 // STAGE AUGMENTS (game/stage.js picks one, setStageTerrain() at the bottom of this file builds it). STG is the live set of switches the physics reads; FLOOR_Y is the height of the flat floor
 // (H normally, deeper in Trench). Everything that used to say "the floor is at H" says FLOOR_Y. The arrays below (SEGS, PEAK, LEDGES, NETSEGS, ...) are rebuilt IN PLACE, so every file that holds a reference to one stays correct.
-const STG = { id: 'normal', deadly: false, bouncy: false, ice: false, ballScale: 1, safe: false, second: false, fog: false, island: false, wallless: false, enclosed: false, net: 'normal' };
+const STG = { id: 'normal', deadly: false, deadWalls: false, sealR: false, bouncy: false, ice: false, ballScale: 1, safe: false, second: false, fog: false, island: false, wallless: false, enclosed: false, net: 'normal' };
 let FLOOR_Y = H;
 // Floor slopes: a ramp up to each goal (SEGS[0..1]) and a middle peak made of two overlapping triangles (a notch the ball starts in).
 const PEAK = [[NETX - PK - RUN, H], [NETX - PK, H - RISE], [NETX, H - RISE + NOTCH], [NETX + PK, H - RISE], [NETX + PK + RUN, H]];
@@ -167,6 +167,8 @@ function buildLedges() { // the goal juts (the walls above the goals), the Midli
         wall([0, GOAL_Y0, PL, GOAL_Y0]), wall([PL, 0, PL, GOAL_Y0]), wall([W, GOAL_Y0, W - PL, GOAL_Y0]), wall([W - PL, 0, W - PL, GOAL_Y0]);
     if (STG.enclosed) // the goal mouths are walled shut: the death ball cannot get out, so nothing can score until the stage moves on
         wall([0, GOAL_Y0, 0, GOAL_Y1]), wall([W, GOAL_Y0, W, GOAL_Y1]);
+    if (STG.sealR) // campaign 2, stage 5: only the boss' goal (the right one) is walled shut; yours stays open
+        wall([W, GOAL_Y0, W, GOAL_Y1]);
     if (STG.island)
         for (const cx0 of [NETX / 2, NETX + NETX / 2]) { // one in the centre of each half. The slab is the outline of a rectangle, each edge a LEDGE_T-thick segment, so it is ISLAND_LEN x ISLAND_H in all
             const hx = ISLAND_LEN / 2 - LEDGE_T, hy = ISLAND_H / 2 - LEDGE_T;
@@ -178,7 +180,7 @@ function buildLedges() { // the goal juts (the walls above the goals), the Midli
 function setStageTerrain(id) { // id is one stage of STAGE_CYCLE, or (campaign 2) several joined with '+', e.g. 'trench+island+deadly'
     const has = k => id === k || id.split('+').includes(k);
     Object.assign(STG, { id, bouncy: has('bouncy'), ice: has('ice'), ballScale: has('large') ? LARGE_BALL : has('small') ? SMALL_BALL : 1, ballDense: has('large') ? LARGE_BALL_DENSE : has('small') ? SMALL_BALL_DENSE : 1, safe: has('safe'), second: has('second'), fog: has('foggy'),
-        island: has('island'), wallless: has('wallless'), enclosed: has('enclosed'), deadly: has('deadly'), net: has('broken') ? 'broken' : has('full') ? 'full' : has('nonet') ? 'none' : has('horizontal') ? 'horizontal' : 'normal' });
+        island: has('island'), wallless: has('wallless'), enclosed: has('enclosed'), deadly: has('deadly'), deadWalls: has('deadwalls'), sealR: has('sealboss'), net: has('broken') ? 'broken' : has('full') ? 'full' : has('nonet') ? 'none' : has('horizontal') ? 'horizontal' : 'normal' });
     FLOOR_Y = has('trench') ? H + TRENCH_DEPTH : H;
     if (has('quake')) { // the whole flat floor takes part, right up to the foot of the middle peak (the peak itself never moves)
         SAW_HALF = NETX - PK - RUN;
