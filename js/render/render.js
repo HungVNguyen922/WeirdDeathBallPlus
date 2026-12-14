@@ -45,6 +45,7 @@ function drawScene() {
     drawPlayerTrails();
     drawPlayers();
     drawClones();
+    drawKatanaFx();
     drawNames();
     drawBalls();
     drawStageBallFx(); // Safe Ball: the green ring

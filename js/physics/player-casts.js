@@ -41,6 +41,8 @@ mixin(Player, {
             c = { type: 'decoy', t: DECOY_CAST, t0: DECOY_CAST, hx, hy, x: this.x, y: this.y };
         else if (id === 'bat' && this.cd.bat <= 0) // charges while the key is held (aim read live), swings on release
             c = { type: 'bat', t: BAT_T, t0: BAT_T, charging: true, charge: 0, pow: 0, hx, hy, inv: !!k.x, ang: hx || hy ? Math.atan2(hy, hx) : Math.atan2(ball.y - this.y, ball.x - this.x), hits: 0 };
+        else if (id === 'katana' && this.cd.katana <= 0 && !this.sim) // charges while the key is held (aim read live), cuts on release (physics/katana.js)
+            c = { type: 'katana', t: 1, t0: 1, held: 0, hx, hy };
         else if (id === 'barbwire' && this.cd.barbwire <= 0)
             c = { type: 'barbwire', t: 1, t0: 1, held: 0, roped: 0, hx, hy };
         else if (id === 'arrow' && this.cd.arrow <= 0)
@@ -119,6 +121,10 @@ mixin(Player, {
             this.arrowAng = c.ang;
             if (!held)
                 c.t = 0; // released: fire (below)
+        } else if (c.type === 'katana') {
+            this.katanaAim(c, k, held);
+        } else if (c.type === 'katanaS') {
+            this.katanaWait(c);
         } else if (c.aim) { // marionette: follow the arrows while the key is held; letting go fires (or cancels if there is no direction)
             if (held)
                 c.held += DT; // the charge

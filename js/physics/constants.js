@@ -547,9 +547,23 @@ const REEL_BALL_V = 600
 const REEL_PLAYER_ACC = 3000
 const REEL_PLAYER_V = 650
 
+// --- Katana -------------------------------------------------------------------------------------------------------------------------------------------------------
+// Hold to charge, let go along the arrows to cut (see physics/katana.js). Power grows linearly from KATANA_MIN_T to KATANA_FULL_T s of holding. A poke reaches KATANA_RANGE; a full charge reaches
+// everything on the line (KATANA_GLOBAL, KATANA_FULL_W either side of it) KATANA_DELAY s after release and cuts every player on it down by KATANA_SHRINK of their original size (never below SPLIT_MIN_S).
+const KATANA_MIN_T = 0.2, KATANA_FULL_T = 1;     // s held: weakest at or below the first, strongest (and global) at the second
+const KATANA_RANGE = 3 * PL, KATANA_GLOBAL = 2400;  // poke reach from your centre; the end of the "global" line (further than the arena is wide)
+const KATANA_W = 4, KATANA_FULL_W = 0.75 * PL;    // half the blade's thickness for hits (u): a poke is thin; the full charge's line is 0.75 PL thick (what is drawn is what hits)
+const KATANA_KILL = 'min';                       // who a FULL-charge cut kills: 'min' = a player already at the smallest size (SPLIT_MIN_S), 'always' = every player it hits, 'never' = nobody (it only shrinks). Pokes never kill
+const KATANA_DELAY = 0.25;                        // s between letting go of a full charge and the cut
+const KATANA_SHRINK = 0.25;                      // a full-charge hit takes this much of a player's original size (area share, like Split)
+const KATANA_BALL_V_MIN = 150, KATANA_BALL_V_MAX = 600;     // u/s shove on the death ball / decoys, weakest .. strongest
+const KATANA_PLAYER_V_MIN = 100, KATANA_PLAYER_V_MAX = 420; // u/s shove on a player
+const KATANA_COOLDOWN_MIN = 1.5, KATANA_COOLDOWN_MAX = 10;   // s: after the weakest poke .. after the strongest or a full charge
+const KATANA_FX = 0.5, KATANA_FULL_FX = 1;     // s the slash animation lasts (display only)
+
 // --- The ability table: reads every cooldown above, so it has to stay below them ------------------------------------------------------------------------------------
 
-const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, swerve: { cd: SWERVE_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)
+const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, swerve: { cd: SWERVE_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN }, katana: { cd: KATANA_COOLDOWN_MAX } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)
 
 // =====================================================================================================================================================================
 // 11  MATCH

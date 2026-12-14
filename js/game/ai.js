@@ -284,6 +284,10 @@ function aiPathMin(me, b, dir, up, lo, hi) {
 // There can be several balls on the field: the death ball and any decoys. A decoy scores like the death ball but never kills. Every prediction and look-ahead below works on ONE body, AIB:
 // the one we are tethered to, else the one that will reach our goal soonest, else (if the death ball is not on our half) the nearest decoy on our half, else the death ball. The death ball is the only
 // thing that can kill us, so the dodge always watches it, whatever AIB is.
+const AI_PARRY = true;                      // the computer players PARRY (physics/player-collide.js): when a death ball, an enemy decoy or an enemy arrow is about to touch them, they open their parry window first
+const AI_PARRY_SKILL = 0.9;                // chance that a threat is caught (the rest slip through: it is a reflex, not a guarantee). 1 = never misses
+const AI_PARRY_T = 0.03;                   // s: how far ahead a contact has to be predicted before the window opens (the window lasts PARRY_WINDOW = 0.05 s, so it is open when the hit lands)
+const AI_PARRY_MISS_T = 0.35;              // s after a missed roll before the next one (so one threat is rolled once, not once per tick)
 const AI_DECOY_DODGE = true;               // an enemy decoy kills on touch: dodge it like the death ball
 const AI_DECOYS = true;                    // false = decoys are ignored, like before
 const AI_TEAMWORK = true;                  // 2v2: only the teammate best placed for a ball goes for it; the other stays clear (false = both pile in, like before)
@@ -3275,6 +3279,34 @@ function aiDecoyReflex(me, A, k) {
         }
     }
 }
+// PARRY REFLEX. A parry needs a fresh weight press, but the AI's keys are not presses (it taps weight all the time for grapple steps), so it opens the window itself (parryOn() in player-collide.js
+// is false for it): whenever a death ball / an enemy decoy / an enemy arrow will be inside touching distance within AI_PARRY_T seconds. The window spends itself on the hit (the thing is thrown back
+// off us instead of killing us) or, if the prediction was wrong, costs the usual PARRY_COOLDOWN, so it only fires on a real contact course. Not while invulnerable, or while holding that ball by the rope.
+function aiParryThreat(me, b, R) {
+    const rx = b.x - me.x, ry = b.y - me.y, vx = b.vx - me.vx, vy = b.vy - me.vy, vv = vx * vx + vy * vy;
+    const t = vv > 1e-6 ? Math.max(0, Math.min(AI_PARRY_T, -(rx * vx + ry * vy) / vv)) : 0; // time of closest approach inside the horizon
+    return Math.hypot(rx + vx * t, ry + vy * t) < R;
+}
+function aiParry(me, A) {
+    A.pMiss = Math.max(0, (A.pMiss || 0) - DT);
+    if (!AI_PARRY || !me.alive || me.sim || me.parryWin > 0 || me.parryCd > 0 || me.invT > 0 || me.awakeT > 0 || me.stunT > 0 || STG.safe)
+        return;
+    let hit = false;
+    for (const b of [ball, ...decoys])
+        if (!hit && b.team !== me.team && !(me.onBall && me.tball === b) && aiParryThreat(me, b, me.r + b.r))
+            hit = true;
+    if (!hit)
+        for (const a of projOf('arrow'))
+            if (!hit && a.team !== me.team && !a.stuck && !a.spent && !(a.ghost > 0) && aiParryThreat(me, a, me.r + ARROW_R))
+                hit = true;
+    if (!hit || A.pMiss > 0)
+        return;
+    if (Math.random() < AI_PARRY_SKILL) {
+        me.parryWin = PARRY_WINDOW;
+        aiStats.pw = (aiStats.pw || 0) + 1;
+    } else
+        A.pMiss = AI_PARRY_MISS_T;
+}
 function aiDrive(i) {
     if (i <= aiLastI)
         aiTickN++;                             // a new tick (aiDrive runs once per AI per tick, in order)
@@ -3346,6 +3378,7 @@ function aiDrive(i) {
     }
     if (AI_SPECIALS) aiSpecial(me, A, k);
     aiDecoyReflex(me, A, k);
+    aiParry(me, A);
     Object.assign(me.keys, aiLag(A, k));
 }
 // Reaction delay: A.lvl (0..1, default 1 = none) is how sharp this computer player is. Below 1 it acts on what it decided a few ticks ago (up to AI_LAG_MAX ticks at lvl 0), which

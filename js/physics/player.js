@@ -1,7 +1,7 @@
 // PHYSICS - Player: the class itself (state, reset, the per-tick step that calls the pieces). Never draws.
 // The rest of Player lives in player-grapple.js, player-collide.js, player-casts.js, player-specials.js and player-hopper.js, and the bat maths in bat.js (all loaded after this file).
 const noKeys = () => ({ l: false, r: false, up: false, z: false, x: false, sp: false, sp2: false, dn: false }); // sp = first special, sp2 = second special (only when twoSpecials), dn = down, z = grapple, x = weight
-const AIMING = ['arrow', 'marionette', 'bat']; // casts that read the arrow keys live to aim: only one of them can run at a time
+const AIMING = ['arrow', 'marionette', 'bat', 'katana']; // casts that read the arrow keys live to aim: only one of them can run at a time
 const mixin = (cls, methods) => { for (const n of Object.keys(methods)) Object.defineProperty(cls.prototype, n, { value: methods[n], writable: true, configurable: true, enumerable: false }); }; // adds methods to a class from another file, as if they were declared in it
 
 class Player {
@@ -66,7 +66,7 @@ class Player {
         this.fBuf = null;
         this.stunT = 0;
         this.hLast = 1; this.pL = false; this.pR = false;
-        this.s = 1; this.r = SPLIT_BASE_R; this.clones = []; this.splitLock = 0;
+        this.s = 1; this.r = SPLIT_BASE_R; this.clones = []; this.splitLock = 0; this.cut = false; this.katFx = null; // (cut: shrunk by the Katana: stepSplit keeps that size)
         this.y = FLOOR_Y - this.r;
         if (STG.deadly && STG.island) { // the floor kills: each side starts on top of its island
             this.x = this.x < NETX ? NETX / 2 : NETX + NETX / 2;
@@ -165,6 +165,8 @@ class Player {
         }
         if (this.warpFx && (this.warpFx = { ...this.warpFx, t: this.warpFx.t - DT }).t <= 0)
             this.warpFx = null;
+        if (this.katFx && (this.katFx = { ...this.katFx, t: this.katFx.t - DT }).t <= 0)
+            this.katFx = null;
         if (this.exploT > 0)
             this.exploT = Math.max(0, this.exploT - DT);
         if (this.explodeFx && (this.explodeFx = { ...this.explodeFx, t: this.explodeFx.t - DT }).t <= 0)

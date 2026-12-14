@@ -184,6 +184,14 @@ function iconGlyph(kind, x, y, color) { // little icons: grapple hook, kettlebel
         cx.beginPath(); cx.lineWidth = 1.9;
         cx.arc(2, 6, 3.6, 0, 7); cx.stroke();                     // the reel body
         cx.beginPath(); cx.arc(2, 6, 1.2, 0, 7); cx.fill();       // its hub
+    } else if (kind === 'katana') { // a sword, point up and to the right, with its guard and grip
+        cx.lineWidth = 2.4;
+        cx.moveTo(-8, 8); cx.lineTo(-4, 4);                       // the grip
+        cx.moveTo(-6.5, 1.5); cx.lineTo(-1.5, 6.5);               // the guard
+        cx.stroke();
+        cx.beginPath(); cx.lineWidth = 2.2;
+        cx.moveTo(-3, 3); cx.quadraticCurveTo(4, -2, 9, -9);      // the blade
+        cx.stroke();
     } else if (kind === 'locked') { // padlock
         cx.fillRect(-6, -1, 12, 9);
         cx.beginPath(); cx.arc(0, -2, 4.5, Math.PI, 0); cx.stroke();

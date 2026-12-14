@@ -52,7 +52,7 @@ function splitSurvive(p) { // p's active body just died: carry on as a copy if t
 function splitCollapse(p) { // swapped to another special (or the round reset): back to one full-size body
     if (p.ground)
         p.y -= SPLIT_BASE_R - p.r;
-    p.s = 1; p.r = SPLIT_BASE_R; p.clones = [];
+    p.s = 1; p.r = SPLIT_BASE_R; p.clones = []; p.cut = false;
 }
 mixin(Player, {
     splitPress() { return this.sim ? false : this.keys.x ? splitSwitch(this) : splitMake(this); } // (the AI's planning copies never split)
@@ -88,7 +88,7 @@ function stepSplit() { // once per tick, after the bodies have moved
     for (const p of players) {
         p.splitLock = Math.max(0, p.splitLock - DT);
         if (!p.has('split')) {
-            if (p.s < 1 || p.clones.length)
+            if ((p.s < 1 && !p.cut) || p.clones.length) // (a Katana cut stays)
                 splitCollapse(p);
             continue;
         }
