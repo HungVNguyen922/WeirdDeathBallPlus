@@ -24,6 +24,72 @@ function katanaSlashMark(x, y, ux, uy, r, a, col) { // two quick diagonal cuts c
         cx.beginPath(); line(x - dx * L, y - dy * L, x + dx * L, y + dy * L); cx.stroke();
     }
 }
+// The band's own frame: x along the line (0 at the origin), y across it. Draws fn() in that frame.
+function katanaFrame(ox, oy, ux, uy, fn) {
+    cx.save();
+    cx.translate(ox, oy); cx.rotate(Math.atan2(uy, ux));
+    fn();
+    cx.restore();
+}
+// WAIT (f: 0 -> 1 over KATANA_DELAY): the band starts HOLLOW, just its two edges, then floods with colour from you outward; a pulse of energy rides the flood front and reaches the far end as the cut lands.
+function katanaWaitFx(c, f) {
+    const hw = KATANA_FULL_W, L = KATANA_GLOBAL, front = L * f, pulse = 0.5 + 0.5 * Math.sin(performance.now() / 1000 * 40);
+    katanaFrame(c.ox, c.oy, c.ux, c.uy, () => {
+        cx.globalCompositeOperation = 'lighter';
+        cx.strokeStyle = `rgba(155,231,255,${0.55 + 0.35 * f})`; cx.lineWidth = 2; // the hollow outline
+        cx.beginPath(); cx.moveTo(0, -hw); cx.lineTo(L, -hw); cx.moveTo(0, hw); cx.lineTo(L, hw); cx.stroke();
+        cx.fillStyle = 'rgba(155,231,255,0.07)'; cx.fillRect(0, -hw, L, hw * 2); // (barely tinted)
+        const g = cx.createLinearGradient(0, 0, front, 0); // the colour, flooding in behind the pulse
+        g.addColorStop(0, 'rgba(120,210,255,0.55)'); g.addColorStop(1, 'rgba(190,245,255,0.8)');
+        cx.fillStyle = g; cx.fillRect(0, -hw, front, hw * 2);
+        const pg = cx.createLinearGradient(front - 90, 0, front + 14, 0); // the pulse: a bright head with a tail, a little wider than the band
+        pg.addColorStop(0, 'rgba(255,255,255,0)'); pg.addColorStop(0.85, `rgba(255,255,255,${0.7 + 0.3 * pulse})`); pg.addColorStop(1, 'rgba(255,255,255,0)');
+        cx.fillStyle = pg; cx.fillRect(front - 90, -hw * 1.25, 104, hw * 2.5);
+        cx.fillStyle = `rgba(255,255,255,${0.3 + 0.5 * f})`; // the source glows as it charges
+        cx.beginPath(); cx.arc(0, 0, hw * (0.5 + 0.7 * f), 0, 7); cx.fill();
+    });
+}
+// SLICE (f: 0 -> 1): the air is cut apart. A white flash fills the band, then a seam opens down its middle, the two halves of the sky shear apart (dark, with jagged torn edges), the seam closes and the
+// whole thing fades. Pressure lines streak off either side, and every body on the line takes a ring and two cuts.
+function katanaSliceFx(fx, f) {
+    const hw = fx.hw, L = fx.len, reveal = Math.min(1, f / 0.06), open = f < 0.2 ? f / 0.2 : Math.max(0, 1 - (f - 0.2) / 0.5), fade = Math.pow(1 - f, 1.2), flash = Math.max(0, 1 - f / 0.12);
+    katanaFrame(fx.ox, fx.oy, fx.ux, fx.uy, () => {
+        const X = L * reveal, gap = hw * 0.75 * (1 - Math.pow(1 - open, 2)); // half-width of the open seam
+        cx.globalCompositeOperation = 'source-over';
+        cx.fillStyle = `rgba(8,14,34,${0.78 * Math.min(1, open * 3 + 0.2) * fade})`; // the two torn halves: dark, pushed apart
+        cx.fillRect(0, -hw - gap * 0.6, X, hw + gap * 0.6 - gap); cx.fillRect(0, gap, X, hw + gap * 0.6 - gap);
+        cx.fillStyle = `rgba(210,240,255,${0.9 * fade})`; // the jagged, torn edges (serrated like a shock front)
+        cx.beginPath();
+        for (const sg of [-1, 1]) {
+            const edge = sg * (hw + gap * 0.6);
+            for (let x = 0; x < X; x += 22) {
+                const j = (Math.sin(x * 12.9898 + sg * 78.233) * 43758.5453 % 1 + 1) % 1, h = (5 + 13 * j) * (1 - f * 0.6);
+                cx.moveTo(x, edge); cx.lineTo(x + 11, edge + sg * h); cx.lineTo(x + 22, edge);
+            }
+        }
+        cx.fill();
+        cx.globalCompositeOperation = 'lighter';
+        const sg = cx.createLinearGradient(0, -gap, 0, gap); // the seam itself: white-hot in the middle, cyan at its lips
+        sg.addColorStop(0, `rgba(120,220,255,${0.9 * fade})`); sg.addColorStop(0.5, `rgba(255,255,255,${fade})`); sg.addColorStop(1, `rgba(120,220,255,${0.9 * fade})`);
+        cx.fillStyle = sg; cx.fillRect(0, -gap - 2, X, gap * 2 + 4);
+        if (flash > 0) { cx.fillStyle = `rgba(255,255,255,${0.85 * flash})`; cx.fillRect(0, -hw, X, hw * 2); } // the instant it lands
+        cx.strokeStyle = `rgba(190,240,255,${0.6 * fade})`; cx.lineWidth = 1.5; // pressure lines streaking off the cut
+        cx.beginPath();
+        for (let k = 1; k <= 2; k++) for (const s2 of [-1, 1]) {
+            const y = s2 * (hw + 10 + k * 14 + f * 60 * k), x0 = X * (0.04 * k), x1 = X * (0.5 + 0.12 * k);
+            cx.moveTo(Math.min(x0, X), y); cx.lineTo(Math.min(x1, X), y);
+        }
+        cx.stroke();
+        cx.fillStyle = `rgba(255,255,255,${0.9 * flash})`; // a burst at your end of the cut
+        cx.beginPath(); cx.arc(0, 0, hw * (1 + 2 * (1 - flash)), 0, 7); cx.fill();
+    });
+    for (const h of fx.hits || []) { // each body the cut passed through: an expanding ring and two crossing cuts
+        const k = Math.min(1, f / 0.3);
+        cx.globalCompositeOperation = 'lighter';
+        cx.strokeStyle = `rgba(255,255,255,${0.9 * (1 - k) * (1 - f)})`; cx.lineWidth = 3;
+        cx.beginPath(); cx.arc(h.x, h.y, h.r + 6 + 46 * k, 0, 7); cx.stroke();
+    }
+}
 function drawKatanaFx() {
     const now = performance.now() / 1000;
     for (const p of players) {
@@ -40,7 +106,7 @@ function drawKatanaFx() {
                 if (dirOn) {
                     const m = Math.hypot(c.hx, c.hy), ux = c.hx / m, uy = c.hy / m, a = 1;
                     if (full) { // the global line: faint, pulsing, all the way across
-                        cx.globalAlpha = (0.12 + 0.1 * pulse) * a; cx.strokeStyle = '#ffffff'; cx.lineWidth = KATANA_FULL_W * 2; cx.lineCap = 'butt'; // the area it will cut: 0.75 PL thick
+                        cx.globalAlpha = (0.12 + 0.1 * pulse) * a; cx.strokeStyle = '#ffffff'; cx.lineWidth = KATANA_FULL_W * 2; cx.lineCap = 'butt'; // the area it will cut: 1.25 PL thick
                         cx.beginPath(); line(p.x, p.y, p.x + ux * KATANA_GLOBAL, p.y + uy * KATANA_GLOBAL); cx.stroke();
                         cx.globalAlpha = (0.4 + 0.3 * pulse) * a; cx.lineWidth = 1.5; cx.setLineDash([10, 8]); // and its edges
                         for (const sg of [1, -1]) { cx.beginPath(); line(p.x - uy * KATANA_FULL_W * sg, p.y + ux * KATANA_FULL_W * sg, p.x - uy * KATANA_FULL_W * sg + ux * KATANA_GLOBAL, p.y + ux * KATANA_FULL_W * sg + uy * KATANA_GLOBAL); cx.stroke(); }
@@ -53,15 +119,8 @@ function drawKatanaFx() {
                     cx.setLineDash([]);
                 }
                 cx.restore();
-            } else if (c.type === 'katanaS') { // a full charge waiting to land: the fixed line brightens and flickers until it cuts
-                const f = 1 - Math.max(0, c.delay) / KATANA_DELAY, ex = c.ox + c.ux * KATANA_GLOBAL, ey = c.oy + c.uy * KATANA_GLOBAL;
-                cx.save();
-                cx.lineCap = 'round'; cx.globalCompositeOperation = 'lighter';
-                cx.lineCap = 'butt';
-                cx.strokeStyle = `rgba(155,231,255,${0.15 + 0.35 * f})`; cx.lineWidth = KATANA_FULL_W * 2; // the 0.75 PL band it will cut, filling in as the cut gets close
-                cx.beginPath(); line(c.ox, c.oy, ex, ey); cx.stroke();
-                cx.lineCap = 'round';
-                cx.restore();
+            } else if (c.type === 'katanaS') { // a full charge waiting to land: an empty outline, flooded with colour by a pulse of energy racing down it
+                katanaWaitFx(c, 1 - Math.max(0, c.delay) / KATANA_DELAY);
                 katanaBlade(c.ox + c.ux * (p.r - 2), c.oy + c.uy * (p.r - 2), c.ux, c.uy, KATANA_RANGE - p.r + 2 - 9, col, 1);
             }
         }
@@ -72,11 +131,9 @@ function drawKatanaFx() {
             const ex = ox + fx.ux * len, ey = oy + fx.uy * len, nx = -fx.uy, ny = fx.ux, mx = (ox + ex) / 2, my = (oy + ey) / 2;
             cx.save();
             cx.lineCap = 'round'; cx.globalCompositeOperation = 'lighter';
-            if (fx.full) { // the area: the whole 0.75 PL band flashes and fades, 
-                cx.lineCap = 'butt';
-                cx.strokeStyle = `rgba(155,231,255,${0.6 * fade})`; cx.lineWidth = fx.hw * 2 * (1 - f * 0.5);
-                cx.beginPath(); line(ox, oy, ex, ey); cx.stroke();
-                cx.lineCap = 'round';
+            if (fx.full) { // the cut that splits the air itself
+                cx.restore(); cx.save();
+                katanaSliceFx(fx, f);
             } else { // a poke: a lens along the blade
                 cx.fillStyle = `rgba(155,231,255,${0.55 * fade})`;
                 cx.beginPath(); cx.moveTo(ox, oy); cx.quadraticCurveTo(mx + nx * w, my + ny * w, ex, ey); cx.quadraticCurveTo(mx - nx * w, my - ny * w, ox, oy); cx.fill();

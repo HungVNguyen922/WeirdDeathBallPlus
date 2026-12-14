@@ -38,7 +38,7 @@ console.log('POWER');
 
 console.log('THE POKE');
 {
-    let sim = fresh(); put(sim, 1, 200 + 48, 'FLOOR_Y - 16'); // 1.5 PL: inside the 3 PL reach
+    let sim = fresh(); put(sim, 1, 200 + 48, 'FLOOR_Y - 16'); // 1.25 PL: inside the 3 PL reach
     sim.run('players[1].x = 248; players[1].y = FLOOR_Y - players[1].r');
     cut(sim, 0.5);
     check(rel(sim, 'players[1].vx') > 60, 'a poke pushes a player inside 3 PL along the blade (vx ' + rel(sim, 'players[1].vx').toFixed(0) + ')');
@@ -78,38 +78,39 @@ console.log('THE FULL CHARGE');
     check(rel(sim, 'players[0].casts[0].type') === 'katana', 'still charging while held');
     sim.run('players[0].keys.sp = false'); sim.tick();
     check(rel(sim, 'players[0].casts[0] && players[0].casts[0].type') === 'katanaS', 'letting go from a full charge starts the wait');
+    secs(sim, 0.4);
+    check(rel(sim, 'players[1].s') === 1 && rel(sim, 'players[1].vx') === 0, 'nothing hits during the 0.5 s delay');
     secs(sim, 0.2);
-    check(rel(sim, 'players[1].s') === 1 && rel(sim, 'players[1].vx') === 0, 'nothing hits during the 0.25 s delay');
-    secs(sim, 0.1);
     check(rel(sim, 'players[1].s') === 0.75, 'then the line hits ANYTHING on it, however far: -25% size (s ' + rel(sim, 'players[1].s') + ')');
     check(Math.abs(rel(sim, 'players[1].r') - rel(sim, 'SPLIT_BASE_R * Math.sqrt(0.75)')) < 1e-9, 'and its radius really shrank');
     check(rel(sim, 'players[0].s') === 1 && rel(sim, 'players[0].casts.length') === 0 && rel(sim, 'players[0].cd.katana') > 5, 'the caster is untouched and the cooldown is long');
     // again and again: 0.75 -> 0.5 -> 0.25 -> stays
-    const again = () => { sim.run('ball.x = 480; ball.y = 20; ball.vx = ball.vy = 0; players[0].cd.katana = 0; players[0].katFx = null; players[1].x = 800; players[1].y = FLOOR_Y - players[1].r; players[1].vx = 0'); cut(sim, 1.05); secs(sim, 0.4); };
+    const again = () => { sim.run('players[0].x = 200; players[0].y = FLOOR_Y - players[0].r; players[0].vx = players[0].vy = 0; ball.x = 480; ball.y = 20; ball.vx = ball.vy = 0; players[0].cd.katana = 0; players[0].katFx = null; players[1].x = 800; players[1].y = FLOOR_Y - players[1].r; players[1].vx = 0'); cut(sim, 1.05); secs(sim, 0.55); };
     again(); check(rel(sim, 'players[1].s') === 0.5, 'a second cut: 50%');
     again(); check(rel(sim, 'players[1].s') === 0.25, 'a third: 25%');
     check(rel(sim, 'players[1].alive'), 'so far nobody has died');
     // without Split equipped the size stays
     sim.run('ball.x = 480; ball.y = 20; ball.vx = ball.vy = 0'); secs(sim, 1);
     check(rel(sim, 'players[1].s') === 0.25 && rel(sim, 'players[1].alive'), 'the size is kept (Split is not equipped)');
-    again(); check(!rel(sim, 'players[1].alive'), 'a full cut on a player already at the smallest size KILLS them');
+    again();
+    check(!rel(sim, 'players[1].alive'), 'a full cut on a player already at the smallest size KILLS them');
     sim.run('players[1].alive = true');
     sim.run('players[1].reset()');
     check(rel(sim, 'players[1].s') === 1 && rel(sim, 'players[1].r') === 16 && rel(sim, 'players[1].cut') === false, 'dying / a new round brings it back');
 }
 {
-    // the line is 0.75 PL thick: a body 20 u off its middle is hit, 44 u off is just missed
-    for (const [dy, want] of [[20, 0.75], [44, 1]]) {
+    // the line is 1.25 PL thick: a body 30 u off its middle is hit, 58 u off is just missed
+    for (const [dy, want] of [[30, 0.75], [58, 1]]) {
         const t = fresh(); t.run(`players[1].x = 800; players[1].y = players[0].y - ${dy}; players[1].vy = 0`);
         t.run('players[0].keys.sp = true; players[0].keys.r = true'); pinned(t, 1.05); t.run('players[0].keys.sp = false');
-        for (let i = 0; i < 40; i++) { t.run('players[1].y = players[0].y - ' + dy + '; players[1].vy = 0'); t.tick(); }
-        check(rel(t, 'players[1].s') === want, `the full line is 0.75 PL thick: a body ${dy} u off its middle ${want < 1 ? 'is cut' : 'is missed'}`);
+        for (let i = 0; i < 100; i++) { t.run('players[1].y = players[0].y - ' + dy + '; players[1].vy = 0'); t.tick(); }
+        check(rel(t, 'players[1].s') === want, `the full line is 1.25 PL thick: a body ${dy} u off its middle ${want < 1 ? 'is cut' : 'is missed'}`);
     }
     // the line is fixed at the moment of release: step off it during the delay and you are safe
     const sim = fresh(); sim.run('players[1].x = 800; players[1].y = FLOOR_Y - players[1].r');
-    cut(sim, 1.05); secs(sim, 0.1);
+    cut(sim, 1.05); secs(sim, 0.2);
     sim.run('players[1].y = FLOOR_Y - players[1].r - 150; players[1].vy = 0'); // up out of the way (high enough to clear the line)
-    secs(sim, 0.3);
+    secs(sim, 0.6);
     check(rel(sim, 'players[1].s') === 1, 'dodging off the line during the delay works');
     // a teammate on the line is cut too, and it passes through a player to hit another behind
     const s2 = loadSim(); s2.run('resetMatch()');
@@ -128,13 +129,13 @@ console.log('THE FULL CHARGE');
     // with Split: a cut copy shrinks too, and the cut persists after the split special is dropped
     const sim = fresh();
     sim.run("players[1].special = 'split'; players[1].x = 800; players[1].y = FLOOR_Y - players[1].r");
-    cut(sim, 1.05); secs(sim, 0.4);
+    cut(sim, 1.05); secs(sim, 0.7);
     check(rel(sim, 'players[1].s') === 0.75, 'a Split owner is cut like anyone else');
 }
 {
     // Awakened / a fresh respawn are not cut; the AI's planning copies do nothing
     const sim = fresh(); sim.run("players[1].special = 'awakened'; players[1].x = 800; players[1].y = FLOOR_Y - players[1].r; players[1].awakeT = 5");
-    cut(sim, 1.05); secs(sim, 0.4);
+    cut(sim, 1.05); secs(sim, 0.7);
     check(rel(sim, 'players[1].s') === 1, 'Awakened players are not cut');
 }
 {
@@ -144,7 +145,7 @@ console.log('THE FULL CHARGE');
     sim.run('players[0].keys.r = false'); pinned(sim, 1.2);
     sim.run('players[0].keys.sp = false'); sim.tick();
     check(rel(sim, 'players[0].casts[0] && players[0].casts[0].type') === 'katanaS' && rel(sim, 'players[0].casts[0].ux') === 1, 'no need to keep the arrow held: the last direction pointed is used');
-    secs(sim, 0.4);
+    secs(sim, 0.7);
     check(rel(sim, 'players[1].s') === 0.75, '...and it cuts that way');
     // KATANA_KILL = 'never': it only shrinks
     const s2 = fresh(); s2.run("KATANA_KILL === 'min'") ;

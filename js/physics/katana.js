@@ -3,7 +3,7 @@
 //   - Hold KATANA_MIN_T s or less: the weakest poke. Hold KATANA_FULL_T s: the strongest. In between the power grows linearly (katanaPower).
 //   - A poke reaches KATANA_RANGE (3 PL) out from your centre and shoves what it touches (the death ball, decoys, other players) along the blade, as hard as the power.
 //   - A FULL charge (held KATANA_FULL_T s or longer) has GLOBAL reach: the line from you, in the aimed direction, to the end of the arena, through everything. It lands KATANA_DELAY s after you let
-//     go, on a line KATANA_FULL_W either side of its middle (0.75 PL thick), fixed as it was when you let go (so it can be dodged), and every player on the line, teammate or opponent, loses KATANA_SHRINK of their ORIGINAL size (and one already at the smallest size is killed: KATANA_KILL) (Split's size, p.s: 1 -> 0.75 -> 0.5
+//     go, on a line KATANA_FULL_W either side of its middle (1.25 PL thick), fixed as it was when you let go (so it can be dodged), and every player on the line, teammate or opponent, loses KATANA_SHRINK of their ORIGINAL size (and one already at the smallest size is killed: KATANA_KILL) (Split's size, p.s: 1 -> 0.75 -> 0.5
 //     -> 0.25, never below SPLIT_MIN_S), on top of the shove. The size comes back when that player dies / the round restarts (Player.reset).
 // The cast is plain data { type: 'katana' (charging) | 'katanaS' (a full charge waiting to land), key, held, hx, hy, ox, oy, ux, uy, delay }, so it saves / loads / rolls back like every other cast.
 const katanaPower = held => Math.max(0, Math.min(1, (held - KATANA_MIN_T) / (KATANA_FULL_T - KATANA_MIN_T)));

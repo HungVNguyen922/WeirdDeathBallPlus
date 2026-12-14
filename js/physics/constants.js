@@ -552,14 +552,16 @@ const REEL_PLAYER_V = 650
 // everything on the line (KATANA_GLOBAL, KATANA_FULL_W either side of it) KATANA_DELAY s after release and cuts every player on it down by KATANA_SHRINK of their original size (never below SPLIT_MIN_S).
 const KATANA_MIN_T = 0.2, KATANA_FULL_T = 1;     // s held: weakest at or below the first, strongest (and global) at the second
 const KATANA_RANGE = 3 * PL, KATANA_GLOBAL = 2400;  // poke reach from your centre; the end of the "global" line (further than the arena is wide)
-const KATANA_W = 4, KATANA_FULL_W = 0.75 * PL;    // half the blade's thickness for hits (u): a poke is thin; the full charge's line is 0.75 PL thick (what is drawn is what hits)
+const KATANA_W = 4, KATANA_FULL_W = 1.25 * PL;    // half the blade's thickness for hits (u): a poke is thin; the full charge's line is 1.25 PL thick (what is drawn is what hits)
 const KATANA_KILL = 'min';                       // who a FULL-charge cut kills: 'min' = a player already at the smallest size (SPLIT_MIN_S), 'always' = every player it hits, 'never' = nobody (it only shrinks). Pokes never kill
-const KATANA_DELAY = 0.25;                        // s between letting go of a full charge and the cut
+const KATANA_DELAY = 0.5;                         // s between letting go of a full charge and the cut
 const KATANA_SHRINK = 0.25;                      // a full-charge hit takes this much of a player's original size (area share, like Split)
 const KATANA_BALL_V_MIN = 150, KATANA_BALL_V_MAX = 600;     // u/s shove on the death ball / decoys, weakest .. strongest
 const KATANA_PLAYER_V_MIN = 100, KATANA_PLAYER_V_MAX = 420; // u/s shove on a player
 const KATANA_COOLDOWN_MIN = 1.5, KATANA_COOLDOWN_MAX = 10;   // s: after the weakest poke .. after the strongest or a full charge
-const KATANA_FX = 0.5, KATANA_FULL_FX = 1;     // s the slash animation lasts (display only)
+const KATANA_FX = 0.3, KATANA_FULL_FX = 0.9;     // s the slash animation lasts (display only)
+
+
 
 // --- The ability table: reads every cooldown above, so it has to stay below them ------------------------------------------------------------------------------------
 
