@@ -80,9 +80,9 @@ const SFX_LOOPS = {
     charge_katana:     { n: [600, 6000], q: 2.5, g: 0.14, sub: [60, 110, 0.1], am: [4, 14, 0.3] },
     charge_barbwire:   { n: [400, 1200], q: 3,   g: 0.06, sub: [60, 70, 0.05], am: [2, 4, 0.2] },
     whir_swerve:       { n: [350, 1500], q: 2.2, g: 0.27, sub: [70, 120, 0.09], am: [14, 34, 0.7] },     // a fan: soft broadband air + motor hum + a blade-pass flutter. Level = the ball's swerve boost (1 -> 0), so it spins up, then winds down
-    // AURA LOOPS: they run for as long as the aura is on (sfx.js watch(), level fixed at 1). Hyper = a quiet high hum (C6); the grapple hyper (hyper_lite) is the same idea but weaker: an octave lower, softer. Xeric = a low drone.
-    static_hyper:      { n: [1000, 1000], q: 1, g: 0, sub: [1046.5, 1046.5, 0.03], am: [0, 0, 0] },     // weighted hyper: a pure, quiet hum on C6 (1046.5 Hz = two octaves above middle C; xeric's drone is C2, two octaves below it). g: 0 = no noise, just the tone (sub)
-    static_hyper_lite: { n: [1000, 1000], q: 1, g: 0, sub: [523.25, 523.25, 0.016], am: [0, 0, 0] },        // grapple hyper: the weaker version: the same hum an octave lower (C5) and softer
+    // AURA LOOPS: they run for as long as the aura is on (sfx.js watch(), level fixed at 1). Hyper = soft airy noise; the grapple hyper (hyper_lite) is the same idea but weaker: an octave lower, softer. Xeric = a low drone.
+    static_hyper:      { n: [2800, 2800], q: 0.6, g: 0.045, am: [1, 1.6, 0.35] },     // weighted hyper: airy noise only, no pitched tone: a wide, soft band (n = its centre, lower q = wider and airier) that slowly swells (am)
+    static_hyper_lite: { n: [1400, 1400], q: 0.6, g: 0.028, am: [1, 1.3, 0.3] },       // grapple hyper: the weaker version: the same airy noise an octave lower and softer
     drone_xeric:       { n: [110, 160],   q: 3.5, g: 0.22, sub: [62, 70, 0.07],    am: [2, 3, 0.4] },       // xeric: a low drone: a deep hum plus a narrow band of rumble, with a slow throb
     aim_swap:          { n: [700, 1100], q: 3,   g: 0.05, am: [2, 3, 0.2] },
     aim_portal:        { n: [200, 400],  q: 2,   g: 0.07, sub: [50, 60, 0.08], am: [2, 3, 0.3] },
