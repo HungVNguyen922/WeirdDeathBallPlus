@@ -86,6 +86,7 @@ function setFloorFx(v) {
     setFloorFx(floorFxOn); // paints the label from the remembered setting
 }
 function draw() {
+    sfxWatch(); // sound: what changed since the last frame
     if (floorFxOn)
         return drawScene();
     const saved = allPlayers.map(p => [p.hyperT, p.hyperLiteT, p.xericT, p.boostFx, p.fizzleFx]), qt = quakeFx.t;

@@ -1,16 +1,18 @@
 // MAIN - wires the renderer to the simulation and runs the fixed-timestep loop.
 // Hook the renderer into the game's events (the game never calls the renderer directly).
 events.onPoint = (team, why) => {
+    Sfx.point(team, why);
     hud.flash[team] = 1;
     if (why === 'scores!')
         hud.line[1 - sideSwap(team)] = 1; // the threshold line that was crossed lights up
 };
 events.onBodyStep = trailPush;
 events.onPauseTick = trailMelt;
-events.onNewRound = () => { trailClear(); impactsClear(); prevPos.clear(); };
-events.onBatHit = spawnBatImpact;
-events.onImpact = spawnImpact;
-events.onParry = spawnParry;
+events.onNewRound = () => { Sfx.reset(); trailClear(); impactsClear(); prevPos.clear(); };
+events.onBatHit = (p, b, x, y, ux, uy, k) => { spawnBatImpact(p, b, x, y, ux, uy, k); Sfx.batHit(p, b, x, k); };
+events.onImpact = (p, x, y, ux, uy, v) => { spawnImpact(p, x, y, ux, uy, v); Sfx.impact(p, x, v); };
+events.onParry = (p, x, y, ux, uy) => { spawnParry(p, x, y, ux, uy); Sfx.parry(x); };
+events.onHit = Sfx.hit;
 
 // RENDER SMOOTHING: the simulation steps at a fixed 120 Hz but the screen refreshes at its own rate (60, 144, ...), so on most screens some frames get 0 steps and some 2 and fast
 // bodies visibly stutter. Offline, each frame is therefore DRAWN a fraction of the way between the last two simulation states (players, ball, decoys, the rope's hook point):

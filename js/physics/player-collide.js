@@ -10,7 +10,7 @@ const PARRY_COOLDOWN = 0.4;     // s before the next press counts, after a windo
 const PARRY_HIT_COOLDOWN = 0.2; // ...and after a parry that worked
 const PARRY_MIN_V = 150;        // u/s: the slowest platform impact that counts (weight tapped while resting or sliding along a surface parries nothing)
 const PARRY_OUT_V = 300;        // u/s: the slowest you rebound at after a parry (bodies thrown back leave at least this fast)
-const PARRY_GRACE = 0.15;       // s after a successful parry in which a deadly floor cannot kill you (the rebound needs a few ticks to leave the surface)
+const PARRY_GRACE = 0.12;       // s after a successful parry in which a deadly floor cannot kill you (the rebound needs a few ticks to leave the surface)
 const PARRY_E = 1;              // how much of the speed you came in at you leave with (1 = a perfect rebound)
 mixin(Player, {
     parryOn() { // humans only: the AI's keys are not presses, and its look-aheads must not parry
@@ -62,6 +62,7 @@ mixin(Player, {
                 this.vy = -Math.max((this.vy + vo) * PARRY_E, PARRY_OUT_V) - vo;
             } else {
                 this.hit = Math.max(this.hit, this.vy + vo);
+                sfxHit(this, 'floor', this.vy + vo); // (the flat floor: the hills and ramps are in collideTerrain)
                 this.y = FLOOR_Y - this.r;
                 if (this.vy > 0)
                     this.vy = 0;
@@ -91,6 +92,7 @@ mixin(Player, {
             if (this.vy < 0 && this.tryParry(this.x, 0, 0, 1, -this.vy))
                 this.vy = Math.max(-this.vy * PARRY_E, PARRY_OUT_V);
             else if (this.vy < 0) {
+                sfxHit(this, 'ceiling', -this.vy);
                 if (STG.bouncy) // Bouncy stage: the ceiling is a hatchet too
                     wallBounce(this, 0, 1, this.vy);
                 else
@@ -106,6 +108,7 @@ mixin(Player, {
             if (this.vx < 0 && this.tryParry(0, this.y, 1, 0, -this.vx))
                 this.vx = Math.max(-this.vx * PARRY_E, PARRY_OUT_V);
             else if (this.vx < 0) {
+                sfxHit(this, STG.deadWalls ? 'wall' : 'veil', -this.vx); // (the goal line: the veil)
                 if (wallE)
                     wallBounce(this, 1, 0, this.vx);
                 else
@@ -117,6 +120,7 @@ mixin(Player, {
             if (this.vx > 0 && this.tryParry(W, this.y, -1, 0, this.vx))
                 this.vx = -Math.max(this.vx * PARRY_E, PARRY_OUT_V);
             else if (this.vx > 0) {
+                sfxHit(this, STG.deadWalls ? 'wall' : 'veil', this.vx);
                 if (wallE)
                     wallBounce(this, -1, 0, -this.vx);
                 else

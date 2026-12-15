@@ -117,6 +117,7 @@ function aiBallCopy(src) {
     for (const key of Object.keys(src))
         if (!(key in Ball.prototype && Object.getOwnPropertyDescriptor(Ball.prototype, key).get))
             b[key] = src[key];
+    b.sim = true; // a planning copy (it must make no sounds: see sfxHit)
     return b;
 }
 function aiClone(p) {

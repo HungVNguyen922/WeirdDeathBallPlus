@@ -25,6 +25,7 @@ const events = {
     onNewRound() {}, // the round was reset
     onImpact(p, x, y, ux, uy, speed) {}, // player p hit something at (x, y) hard enough to show it; (ux, uy) points away from what it hit, speed = how hard (u/s)
     onParry(p, x, y, ux, uy) {}, // p parried a hit at (x, y) (see player-collide.js); (ux, uy) points from what was hit towards p
+    onHit(body, kind, speed) {}, // a player or the death ball struck the terrain: kind 'floor' | 'wall', speed = how fast it was going into it (sound only)
     onBatHit(p, target, x, y, ux, uy, power) {}, // p's bat hit a ball / decoy / player at (x, y), launching it along (ux, uy); power 0..1
 };
 

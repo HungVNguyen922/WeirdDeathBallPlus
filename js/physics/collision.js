@@ -1,3 +1,8 @@
+const SFX_HIT_MIN = 110;             // u/s: a body hitting the terrain slower than this makes no sound (audio only: see events.onHit)
+function sfxHit(c, kind, speed) { // tell the sound system a player / the death ball / a decoy struck a surface: kind 'floor' | 'ceiling' | 'wall' | 'veil'. (The AI's planning copies are not the real thing.)
+    if (speed > SFX_HIT_MIN && !c.sim && (c === ball || c.decoy || c instanceof Player))
+        events.onHit(c, kind, speed);
+}
 // PHYSICS - collision: circle-vs-segment terrain contact, circle-vs-circle bodies, rolling friction,
 // and the two bouncy things (hatchet pads and plinko pegs).
 function nearestOnSeg(sg, x, y) {
@@ -46,6 +51,7 @@ function collideTerrain(c, e, vo = 0, list = SEGS, t = 0) {
             continue;
         }
         if (vn < 0) {
+            sfxHit(c, ny < -0.5 ? 'floor' : ny > 0.5 ? 'ceiling' : 'wall', -vn);
             if (ny < -0.5)
                 c.hit = Math.max(c.hit || 0, -(vn + vo * ny));
             if (sg.wall && c.wallHit !== undefined)
