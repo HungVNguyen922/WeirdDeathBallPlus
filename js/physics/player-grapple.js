@@ -148,11 +148,11 @@ mixin(Player, {
         }
         for (const sg of LEDGES)
             add(nearestOnSeg(sg, this.x, this.y), !!sg.top); // an island's top face is ground like the floor: grapple jumps, hypers and xerics work off it
-        for (const b of this.sim ? [ball] : [ball, ...decoys]) { // the death ball and any decoys (the AI's planning copies only know the death ball)
+        for (const b of this.sim ? [ball, ...(this.simDecoys || [])] : [ball, ...decoys]) { // planning copies carry moving decoy snapshots too, so their nearest-hook decision matches the live grapple
             const ang = Math.atan2(this.y - b.y, this.x - b.x); // grapple point on the ball's edge, facing us
             const hp = { x: b.x + Math.cos(ang) * b.r, y: b.y + Math.sin(ang) * b.r };
             const hd = Math.hypot(hp.x - this.x, hp.y - this.y);
-            c.push({ p: hp, d: hd, len: Math.max(hd, 41), b: true, ground: false, ball: b, decoy: b !== ball });
+            c.push({ p: hp, d: hd, len: Math.max(hd, 41), b: true, ground: false, ball: b, decoy: b !== ball || !!b.decoy });
         }
         if (PEG_GRAPPLE && !this.sim) // plinko pegs (fixed in space, so the pivot is a plain point on the peg's edge facing us; the AI's planning copies do not know them)
             for (const q of pegs) {
@@ -489,3 +489,4 @@ mixin(Player, {
         this.prevX = k.x;
     },
 });
+

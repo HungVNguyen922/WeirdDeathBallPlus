@@ -272,6 +272,8 @@ function setRoster(ids, teams = ids.map(id => id % 2)) { // the online server an
     resetMatch();
 }
 function resetMatch() { // R key
+    // Keep telemetry across rounds, but start a clean dataset for each new match.
+    ai.forEach(a => { a.synergyTelemetry = null; });
     score = [0, 0];
     over = false;
     msg = '';
@@ -528,3 +530,4 @@ function update() {
     else if (!teamAlive(1))
         point(0, 'wipes out the other team!');
 }
+
