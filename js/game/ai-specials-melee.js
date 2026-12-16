@@ -1,0 +1,583 @@
+// AI SPECIALS MODULE — extracted from the original ai-specials.js.
+// Melee and close-range ability planners.
+// Load after js/game/ai.js and in the order listed by index.html / sim-node.js / host-worker.js.
+
+const aiFoes = me => players.filter(q => q.team !== me.team && q.alive);
+const aiQuant = a => Math.round(a / (Math.PI / 4)) * (Math.PI / 4); // the nearest of the 8 directions the arrow keys can hold
+
+// Plays a ball forward with simple stand-ins for us (self, may be null) and the enemies. +260 an enemy is hit by it, +300 it scores for us (atk = the goal we attack), -400 it scores on us, -1000 it kills us.
+function aiRollWorld(atk, self, b, foes) {
+    const fx = snapshotFx();
+    let v = 0;
+    for (let n = 0; n < 150; n++) {
+        const sc = b.step();
+        if (self)
+            aiEnemyStep(self);
+        for (const e of foes)
+            aiEnemyStep(e);
+        if (self && Math.hypot(b.x - self.x, b.y - self.y) < self.r + b.r) { v = -1000; break; }
+        if (foes.some(e => Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r)) { v = 260 - n * 0.4; break; }
+        if (sc !== null || aiInGoal(b)) { v = (b.x < W / 2 ? -1 : 1) === atk ? 300 - n * 0.4 : -400; break; }
+    }
+    restoreFx(fx);
+    return v;
+}
+
+// ---- SWEEP (the stage 6 boss, combo 'sweep'): she keeps the death balls on her half moving at the player: marionette shoves them all (aiSwarmShove), and when they pool within the bat's reach she
+// charges the bat and swings it along the line that sends the most of them towards the player.
+const aiSweepBodies = (me, pad) => [ball, ...decoys.filter(d => d.swarm && d.owner === me)].filter(b => !(me.onBall && me.tball === b) && Math.hypot(b.x - me.x, b.y - me.y) < BAT_REACH + b.r + pad);
+function aiSweepAim(me, c, force) { // the best of the eight swings: { ang, hits, q } (q: how well it points at the player)
+    const bodies = aiSweepBodies(me, 8), fo = aiFoes(me).reduce((m, q) => (!m || Math.hypot(q.x - me.x, q.y - me.y) < Math.hypot(m.x - me.x, m.y - me.y) ? q : m), null);
+    if (!bodies.length || !fo)
+        return null;
+    const fx = snapshotFx(), bear = Math.atan2(fo.y - me.y, fo.x - me.x);
+    let best = null;
+    for (const [dx, dy] of AI_MARIO_DIRS) {
+        const ang = Math.atan2(dy, dx), q = Math.cos(ang - bear);
+        let hits = 0;
+        for (const b of bodies)
+            if (aiBatHitTick(me, c, ang, aiBallCopy(b), x => x.step()) >= 0)
+                hits++;
+        const sc = hits * 2 + q;
+        if (hits && (force || (q > 0.3 && (hits >= 2 || q > 0.7))) && (!best || sc > best.sc))
+            best = { ang, hits, q, sc };
+    }
+    restoreFx(fx);
+    return best;
+}
+function aiSweepRun(me, A, k, S) {
+    const c = me.casting('bat');
+    if (!c) {
+        A.sp = null;
+        A.spCool = 0.2;
+        return;
+    }
+    S.n++;
+    if (!c.charging)
+        return;                                // the swing is running
+    k[S.key] = true;                           // keep charging
+    if (S.n % 3 !== 0 && S.n < 200)
+        return;
+    const best = aiSweepAim(me, c, S.n >= 200);
+    if (best || S.n >= 200) {
+        const ang = best ? best.ang : 0, hx = Math.round(Math.cos(ang)), hy = Math.round(Math.sin(ang));
+        k[S.key] = false;
+        k.l = hx < 0; k.r = hx > 0; k.up = hy < 0; k.dn = hy > 0;
+        A.sp = null;
+        A.spCool = 0.4;
+    }
+}
+function aiSpSweep(me, A, k) {
+    if (me.casts.length)
+        return;
+    if (me.cd.bat <= 0 && !me.onBall && !me.rope && !me.pending) {
+        const near = aiSweepBodies(me, 40);
+        if (near.length >= 2 || (near.length === 1 && Math.hypot(near[0].vx, near[0].vy) < 150 && near[0] !== ball)) {
+            const key = aiKeyOf(me, 'bat');
+            k[key] = true;                     // start charging: the swing goes when it would send them at the player
+            A.sp = { id: 'sweep', n: 0, key, keep: true };
+            return;
+        }
+    }
+    aiSpMarionette(me, A, k);
+}
+
+// ---- BAT ----
+const aiBatProxy = me => Object.assign(Object.create(Player.prototype), { x: me.x, y: me.y, vx: me.vx, vy: me.vy, r: me.r, team: me.team, sim: true });
+const aiBatCast = (c0, ang) => ({ type: 'bat', t: BAT_T, t0: BAT_T, charging: false, charge: c0.charge, pow: c0.charge, hx: 0, hy: 0, inv: !!c0.inv, ang, hits: 0 });
+// After how many ticks does a swing aimed at ang (released now) catch `body`? -1 = it never does. Uses the real sweep maths (batStep) on a copy of the body.
+function aiBatHitTick(me, c0, ang, body, stepBody) {
+    const p = aiBatProxy(me), c = aiBatCast(c0, ang);
+    for (let n = 0; n < Math.round(BAT_T / DT) + 2; n++) {
+        batStep(p, c, body);
+        if (c.hits)
+            return n;
+        c.t -= DT;
+        stepBody(body);
+        p.x += p.vx * DT;
+        p.y += p.vy * DT;
+    }
+    return -1;
+}
+// What a swing aimed at ang does to the death ball: { hit: does the swing reach it, v: the value of the ball's future after it (aiRollWorld) }
+function aiBatBallValue(me, c0, ang) {
+    const fx = snapshotFx(), b = aiBallCopy(ball), p = aiBatProxy(me), c = aiBatCast(c0, ang), self = aiEnemySnap(me), foes = aiFoes(me).map(aiEnemySnap);
+    let hit = false;
+    for (let n = 0; n < Math.round(BAT_T / DT) + 2 && !hit; n++) {
+        batStep(p, c, b);
+        hit = c.hits !== 0;
+        c.t -= DT;
+        b.step();
+        aiEnemyStep(self);
+        for (const e of foes)
+            aiEnemyStep(e);
+        p.x += p.vx * DT;
+        p.y += p.vy * DT;
+    }
+    restoreFx(fx);
+    return { hit, v: hit ? aiRollWorld(aiGoalSign(me), aiEnemySnap(me), b, foes) : 0 };
+}
+// Would this swing hit a teammate, or send the ball somewhere bad?
+function aiBatSafe(me, c, ang) {
+    for (const m of players)
+        if (m !== me && m.team === me.team && m.alive && Math.hypot(m.x - me.x, m.y - me.y) < BAT_REACH + m.r + 60 && aiBatHitTick(me, c, ang, aiEnemySnap(m), aiEnemyStep) >= 0)
+            return false;
+    if (!(me.onBall && me.tball === ball) && Math.hypot(ball.x - me.x, ball.y - me.y) < BAT_REACH + ball.r + 80) {
+        const r = aiBatBallValue(me, c, ang);
+        if (r.hit && r.v < -100)
+            return false;
+    }
+    return true;
+}
+function aiBatRelease(A, k, ang) { // let go of the key with the arrows pointing the way: the swing aims along them
+    const hx = Math.round(Math.cos(ang)), hy = Math.round(Math.sin(ang));
+    k.sp = false;
+    k.l = hx < 0;
+    k.r = hx > 0;
+    k.up = hy < 0;
+    k.dn = hy > 0;
+    A.sp = null;
+    A.spCool = 0.3;
+}
+// One tick of a charging bat: should it go now?
+function aiBatDecide(me, A, S, k, c) {
+    // The ball is the primary objective. A charged bat is a scoring tool first;
+    // overcharging a nearby opponent is secondary and must never pre-empt a
+    // useful ball shot.
+    let ballBest = null, ballBase = 0;
+    const ballGap = Math.hypot(ball.x - me.x, ball.y - me.y);
+    if (S.n % 3 === 0 && !(me.onBall && me.tball === ball) && ballGap < AI_BAT_SEE) {
+        ballBase = aiPushValue(me, ball, 0, 0, 0, false);
+        for (const [dx, dy] of AI_MARIO_DIRS) {
+            const ang = Math.atan2(dy, dx), r = aiBatBallValue(me, c, ang);
+            if (r.hit && (!ballBest || r.v > ballBest.v))
+                ballBest = { v: r.v, ang };
+        }
+        // Even a modestly useful redirection is better than waiting for a
+        // full-charge melee opportunity. Keep the stricter threshold when the
+        // ball is already safe and the swing would add little value.
+        if (ballBest && aiBatSafe(me, c, ballBest.ang) &&
+            ((ballBest.v >= 200 && ballBest.v - ballBase >= 90) ||
+             (ballBase <= -250 && ballBest.v - ballBase >= 180) ||
+             (ballBest.v > ballBase + 45 && ballBest.v > 0))) {
+            aiBatRelease(A, k, ballBest.ang);
+            return true;
+        }
+    }
+
+    // A full-charge opponent overcharge is useful only when there is no
+    // worthwhile ball shot available. Do not chase an enemy just to spend the
+    // charge while the death ball is in a playable position.
+    if (c.charge >= BAT_OVERCHARGE_MIN - 0.01 && !(ballBest && ballBest.v > ballBase + 20)) {
+        let best = null;
+        for (const e of aiFoes(me)) {
+            if (Math.hypot(e.x - me.x, e.y - me.y) > BAT_REACH + e.r + AI_BAT_MELEE)
+                continue;
+            const ang = aiQuant(Math.atan2(e.y + e.vy * 0.06 - me.y, e.x + e.vx * 0.06 - me.x));
+            const n = aiBatHitTick(me, c, ang, aiEnemySnap(e), aiEnemyStep);
+            if (n >= 0 && (!best || n < best.n))
+                best = { ang, n };
+        }
+        if (best && aiBatSafe(me, c, best.ang)) {
+            aiBatRelease(A, k, best.ang);
+            return true;
+        }
+    }
+
+    // Never sit at maximum charge indefinitely. If no strategic shot or
+    // melee target appeared, cash out the swing toward the ball/attacking end
+    // rather than waiting for an incidental opponent contact.
+    if (c.charge >= 0.98) {
+        const ang = ballGap < AI_BAT_SEE
+            ? Math.atan2(ball.y - me.y, ball.x - me.x)
+            : (aiGoalSign(me) > 0 ? 0 : Math.PI);
+        if (aiBatSafe(me, c, ang)) {
+            aiBatRelease(A, k, ang);
+            return true;
+        }
+    }
+    return false;
+}
+function aiBatRun(me, A, k, S) {
+    const c = me.casting('bat');
+    if (!c) {
+        A.sp = null;
+        A.spCool = 0.2;
+        return;
+    }
+    S.n++;
+    if (!c.charging)
+        return;                                // the swing is running: nothing to hold
+    k.sp = true;                               // keep charging
+    aiBatDecide(me, A, S, k, c);
+}
+function aiSpBat(me, A, k) {
+    if (me.cd.bat > 0 || me.casts.length)
+        return;
+    k.sp = true;                               // start charging (and keep going: the swing is only let go for a reason)
+    A.sp = { id: 'bat', n: 0, keep: true };
+}
+
+// ---- BARBWIRE ----
+// Would hooking the nearest thing right now put the rope through `en` (in 0.04 s)? That is what the hook takes: the nearest thing in reach, no choice in it.
+function aiBarbLine(me, en, b) {
+    const near = aiNearest(me, b);
+    if (!near)
+        return false;
+    return distToSeg(en.x + en.vx * 0.04, en.y + en.vy * 0.04, me.x, me.y, near.p.x, near.p.y) < en.r + BARBWIRE_HALF_W - 4;
+}
+const aiBarbKill = (me, en) => { const e = ropeEnd(me); return !!e && distToSeg(en.x, en.y, me.x, me.y, e.x, e.y) < en.r + BARBWIRE_HALF_W; };
+// Keys of a barbwire jump (an invade jump that stops short of the crash): run up, grapple-jump to height, float over the enemy, and the moment a hook would put the rope through them, fire it and hold.
+function aiBarbKeys(me, en, B, k, b) {
+    B.t += DT;
+    if (B.fireT !== undefined) {               // the wire is out: hold it where it is
+        B.hold += DT;
+        k.sp = true;
+        k.z = true;
+        k.up = !me.ground;
+        if (B.hold > AI_BARB_HOLD || (!me.rope && !me.pending && B.hold > 0.2))
+            B.done = true;
+        return;
+    }
+    const taps = B.taps, jt = B.t - (B.run || 0), dx = en.x - me.x;
+    if (jt < 0) {
+        if (Math.abs(dx) > 10)
+            k[dx > 0 ? 'r' : 'l'] = true;
+        return;
+    }
+    k.up = jt < Math.max(AI_JUMP_HOLD, taps * AI_TAP_T + 0.2) || !me.ground && me.vy > 0 && me.y > en.y - 70; // (float while above them, so they stay below the rope)
+    if (taps && jt < taps * AI_TAP_T) {
+        const i = Math.floor(jt / AI_TAP_T);
+        k.z = i < taps && jt - i * AI_TAP_T < AI_TAP_ON;
+        k.x = true;
+        k[dx > 0 ? 'r' : 'l'] = Math.abs(dx) > 10;
+        return;
+    }
+    if (me.ground) {                           // taking off
+        k[dx > 0 ? 'r' : 'l'] = Math.abs(dx) > 10;
+        return;
+    }
+    const lead = dx + en.vx * 0.15 - me.vx * 0.1;  // line up over them
+    if (Math.abs(lead) > 6)
+        k[lead > 0 ? 'r' : 'l'] = true;
+    if (me.y < en.y - 12 && !me.rope && !me.pending && aiCanGrip(me) && aiBarbLine(me, en, b)) {
+        B.fireT = B.t;
+        B.hold = 0;
+        k.sp = true;
+        k.z = true;
+    }
+}
+function* aiBarbJob(me0, frozen, tgt, out) {
+    const S = aiSimNew(me0), en0 = aiEnemySnap(tgt);
+    let n = 0;
+    for (let i = 0; i < AI_PRE; i++) {
+        aiSimStep(S, frozen);
+        aiEnemyStep(en0);
+        if (aiDead(S))
+            return;
+    }
+    for (const run of AI_INVADE_RUNS) for (const taps of AI_BARB_TAPS) {
+        const V = aiSimFork(S), en = Object.assign({}, en0), B = { t: 0, taps, run };
+        for (let i = 0; i < 420; i++) {
+            const k = aiNoKeys();
+            aiBarbKeys(V.me, en, B, k, V.b);
+            const sc = aiSimStep(V, k);
+            aiEnemyStep(en);
+            if (aiDead(V) || (sc !== null && sc !== V.me.team))
+                break;
+            if (B.fireT !== undefined && aiBarbKill(V.me, en)) {
+                out.ok = true;
+                out.kind = 'barb';
+                out.taps = taps;
+                out.run = run;
+                return;
+            }
+            if (B.done || Math.hypot(V.me.x - en.x, V.me.y - en.y) < V.me.r + en.r + 2 || (V.me.ground && B.t > run + 0.3))
+                break;                         // the wire missed, or we crashed into them (a rope out then overcharges US), or we landed
+            if (++n % AI_SLICE === 0)
+                yield;
+        }
+    }
+}
+// Wire out by chance: an enemy close by happens to be right behind what the hook would take.
+function aiSpBarbwire(me, A, k) {
+    if (me.cd.barbwire > 0 || me.casts.length || me.onBall || me.rope || me.pending || !aiCanGrip(me))
+        return;
+    for (const e of aiFoes(me))
+        if (Math.hypot(e.x - me.x, e.y - me.y) < AI_BARB_NEAR && aiBarbLine(me, e, ball)) {
+            k.sp = true;
+            k.z = true;
+            A.sp = { id: 'barb', t: 0, keep: true };
+            return;
+        }
+}
+function aiBarbRun(me, A, k, S) {
+    S.t += DT;
+    k.sp = true;
+    k.z = true;
+    k.l = k.r = k.dn = false;                  // hold still: the line is what kills
+    if (S.t > AI_BARB_HOLD || (S.t > 0.2 && !me.rope && !me.pending) || !aiFoes(me).length) {
+        k.sp = false;
+        A.sp = null;
+        A.spCool = 0.6;
+    }
+}
+
+// ---- WARP ----
+
+// ---- EXPLODE / AWAKENED (Melee) ----
+// ---- EXPLODE ----
+// The kick explode() gives body q: [vx, vy] to add, or null when it is out of reach (the same maths).
+function aiBlastKick(me, q) {
+    const dx = q.x - me.x, dy = q.y - me.y, d = Math.hypot(dx, dy), reach = EXPLODE_R + q.r;
+    if (d > reach)
+        return null;
+    const nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : -1, power = Math.pow(1 - Math.min(1, d / reach), EXPLODE_FALLOFF);
+    let kick = EXPLODE_KICK_MIN + (EXPLODE_KICK_MAX - EXPLODE_KICK_MIN) * power;
+    const into = Math.min(0, q.vx * nx + q.vy * ny), mx = q.vx - into * nx, my = q.vy - into * ny, ms = Math.hypot(mx, my);
+    let ux = nx, uy = ny;
+    if (ms > 1e-6) {
+        const w = Math.min(1, ms / EXPLODE_AMP_SPEED) * EXPLODE_AMP_BLEND;
+        ux = nx * (1 - w) + (mx / ms) * w;
+        uy = ny * (1 - w) + (my / ms) * w;
+        const m = Math.hypot(ux, uy) || 1;
+        ux /= m;
+        uy /= m;
+        kick += ms * EXPLODE_AMP_GAIN;
+    }
+    return [ux * kick, uy * kick];
+}
+// Value of blasting now against not blasting: { v0, v1 }. b0 = the ball, foes = snapshots of the enemies.
+function aiExplodeValueFor(me, b0, foes) {
+    const atk = aiGoalSign(me), v0 = aiRollWorld(atk, aiEnemySnap(me), aiBallCopy(b0), foes.map(e => ({ ...e })));
+    const b = aiBallCopy(b0), sn = foes.map(e => ({ ...e }));
+    const kb = aiBlastKick(me, b);
+    if (kb) {
+        b.vx += kb[0];
+        b.vy += kb[1];
+        const s = Math.hypot(b.vx, b.vy);
+        if (s > BALL_VMAX && b.boost !== undefined)
+            b.boost = Math.max(b.boost, Math.min(1, (s - BALL_VMAX) / (PAD_MAX - BALL_VMAX)));
+    }
+    for (const e of sn) {
+        const ke = aiBlastKick(me, e);
+        if (ke) {
+            e.vx += ke[0];
+            e.vy += ke[1];
+        }
+    }
+    return { v0, v1: aiRollWorld(atk, aiEnemySnap(me), b, sn) };
+}
+// Pure tactical evaluation: callers can compare this with other special candidates
+// without pressing keys, changing cooldowns, or mutating the live AI plan.
+function aiEvaluateExplode(me) {
+    if (me.cd.explode > 0 || me.casts.length)
+        return null;
+    const foes = aiFoes(me), R = EXPLODE_R + 30;
+    if (!foes.some(q => Math.hypot(q.x - me.x, q.y - me.y) < R + q.r) && Math.hypot(ball.x - me.x, ball.y - me.y) > R + ball.r)
+        return null;
+    const result = aiExplodeValueFor(me, ball, foes.map(aiEnemySnap));
+    const gain = result.v1 - result.v0;
+    if (result.v1 < AI_EXPLODE_MIN || gain < AI_EXPLODE_GAIN)
+        return null;
+    return Object.freeze({
+        id: 'explode', score: gain, urgency: 1, confidence: 0.85,
+        reason: `blast rollout improves outcome by ${Math.round(gain)}`,
+        plan: Object.freeze({ releaseHeldBall: !!me.onBall, valueBefore: result.v0, valueAfter: result.v1 })
+    });
+}
+function aiExecuteExplode(me, A, k, candidate) {
+    if (!candidate) return false;
+    k.sp = true;
+    if (candidate.plan.releaseHeldBall)
+        k.z = false;                       // a held ball is let go in the same tick: the rope would eat the kick
+    A.spCool = 0.5;
+    return true;
+}
+function aiSpExplode(me, A, k) {
+    return aiExecuteExplode(me, A, k, aiEvaluateExplode(me));
+}
+// An invade jump that ends up close to the enemy and the ball with a blast that pays off.
+function* aiBlastJob(me0, frozen, tgt, out) {
+    const S = aiSimNew(me0), en0 = aiEnemySnap(tgt);
+    let n = 0;
+    for (let i = 0; i < AI_PRE; i++) {
+        aiSimStep(S, frozen);
+        aiEnemyStep(en0);
+        if (aiDead(S))
+            return;
+    }
+    for (const run of AI_INVADE_RUNS) for (const taps of AI_INVADE_TAPS) {
+        const V = aiSimFork(S), en = Object.assign({}, en0), I = { t: 0, taps, run };
+        for (let i = 0; i < 420; i++) {
+            const k = aiNoKeys();
+            aiInvadeKeys(V.me, en, I, k);
+            const sc = aiSimStep(V, k);
+            aiEnemyStep(en);
+            if (aiDead(V) || (sc !== null && sc !== V.me.team))
+                break;
+            if (i % 4 === 0 && (Math.hypot(V.me.x - en.x, V.me.y - en.y) < EXPLODE_R + en.r - 10 || Math.hypot(V.me.x - V.b.x, V.me.y - V.b.y) < EXPLODE_R + V.b.r - 10)) {
+                const r = aiExplodeValueFor(V.me, V.b, [en]);
+                n += 12;
+                if (r.v1 >= AI_EXPLODE_MIN && r.v1 - r.v0 >= AI_EXPLODE_GAIN) {
+                    out.ok = true;
+                    out.kind = 'blast';
+                    out.taps = taps;
+                    out.run = run;
+                    return;
+                }
+            }
+            if (Math.hypot(V.me.x - en.x, V.me.y - en.y) < V.me.r + en.r + 2 || (V.me.ground && I.t > run + 0.3))
+                break;
+            if (++n % AI_SLICE === 0)
+                yield;
+        }
+    }
+}
+
+// ---- AWAKENED ----
+// Slam keys: run (and hop) at the ball so that the crash sends it on. I = { t, taps, jump }.
+function aiSlamKeys(me, b, I, k) {
+    I.t += DT;
+    const dx = b.x - me.x;
+    if (!I.jump) {
+        if (Math.abs(dx) > 4)
+            k[dx > 0 ? 'r' : 'l'] = true;
+        return;
+    }
+    k.up = I.t < Math.max(0.35, I.taps * AI_TAP_T + 0.25);
+    if (I.taps) {
+        const i = Math.floor(I.t / AI_TAP_T);
+        k.z = i < I.taps && I.t - i * AI_TAP_T < AI_TAP_ON;
+        k.x = I.t < I.taps * AI_TAP_T;
+    }
+    if (Math.abs(dx) > 4)
+        k[dx > 0 ? 'r' : 'l'] = true;
+}
+const AI_SLAM_STYLES = [{ jump: false, taps: 0 }, { jump: true, taps: 0 }, { jump: true, taps: 2 }, { jump: true, taps: 3 }];
+// Does a run at the ball (awake: its crash is x3 and it cannot kill us) send it into their goal or into an enemy?
+function* aiSlamJob(me0, frozen, out) {
+    const S = aiSimNew(me0), atk = aiGoalSign(me0);
+    let n = 0;
+    for (let i = 0; i < AI_PRE; i++)
+        aiSimStep(S, frozen);
+    const foes0 = aiFoes(me0).map(aiEnemySnap);
+    for (const st of AI_SLAM_STYLES) {
+        const V = aiSimFork(S), I = { t: 0, taps: st.taps, jump: st.jump }, fl = foes0.map(e => ({ ...e }));
+        for (let i = 0; i < 300; i++) {
+            const k = aiNoKeys();
+            aiSlamKeys(V.me, V.b, I, k);
+            const sc = aiSimStep(V, k);
+            for (const e of fl)
+                aiEnemyStep(e);
+            if (sc !== null)
+                break;
+            if (Math.hypot(V.me.x - V.b.x, V.me.y - V.b.y) < V.me.r + V.b.r) {
+                crashShot(V.me, V.b);          // the real crash maths: awake, so we live and it is hit x3
+                const v = aiRollWorld(atk, null, aiBallCopy(V.b), fl);
+                if (v >= AI_SLAM_MIN) {
+                    out.ok = true;
+                    out.taps = st.taps;
+                    out.jump = st.jump;
+                    out.v = v;
+                    return;
+                }
+                break;
+            }
+            if (V.me.ground && I.t > 0.4 && st.jump)
+                break;
+            if (++n % AI_SLICE === 0)
+                yield;
+        }
+    }
+}
+function aiSpAwakened(me, A, k) {
+    if (me.cd.awakened > 0 || me.awakeT > 0 || me.casts.length)
+        return;
+    const foes = aiFoes(me);
+    if (!foes.length)
+        return;
+    const near = foes.some(q => Math.hypot(q.x - me.x, q.y - me.y) < AI_AWAKE_SEE), loose = Math.hypot(ball.x - me.x, ball.y - me.y) < 320 && !players.some(q => q.onBall && q.tball === ball);
+    if (near || loose) {
+        k.sp = true;
+        A.spCool = 0.5;
+    }
+}
+// Every tick while awake. Slam the ball when a look-ahead says it works, otherwise ram an enemy: one with a rope out first (whoever has their grapple out when two players touch is the one overcharged, and we cannot be).
+function aiAwakeRun(me, A, k) {
+    const Z = A.aw || (A.aw = { t: 0, next: 0, job: null, slam: null });
+    Z.t += DT;
+    const free = AIB === ball && !players.some(q => q.onBall && q.tball === ball) && !me.onBall;
+    if (Z.slam) {                              // a slam in progress
+        const gap = Math.hypot(ball.x - me.x, ball.y - me.y);
+        Z.slam.t += DT;
+        if (Z.slam.t > 2.5 || !free || (gap < me.r + ball.r + 6 && Z.slam.t > 0.3)) {
+            Z.slam = null;
+            Z.next = Z.t + 0.3;
+        } else {
+            Object.assign(k, aiNoKeys());
+            aiSlamKeys(me, ball, Z.slam.I, k);
+            A.job = A.E = A.X = A.V = A.R = null;
+            return;
+        }
+    }
+    if (Z.job) {                               // a slam look-ahead is running
+        const fx = snapshotFx(), r = Z.job.gen.next();
+        restoreFx(fx);
+        if (r.done) {
+            const o = Z.job.out;
+            Z.job = null;
+            Z.next = Z.t + 0.5;
+            if (o.ok && free) {
+                Z.slam = { t: 0, I: { t: 0, taps: o.taps, jump: o.jump } };
+                A.job = A.E = A.X = A.V = A.R = null;
+                aiSlamKeys(me, ball, Z.slam.I, Object.assign(k, aiNoKeys()));
+                return;
+            }
+        }
+    } else if (free && Z.t >= Z.next && Math.abs(ball.x - me.x) < 700 && Math.hypot(ball.vx, ball.vy) < 700) {
+        const out = {};
+        Z.job = { gen: aiSlamJob(me, aiNoKeys(), out), out };
+    }
+    // chase: the nearest enemy
+    let tgt = null, bd = Infinity;
+    for (const e of aiFoes(me)) {
+        const d = Math.hypot(e.x - me.x, e.y - me.y) - (e.rope || e.pending || e.onBall ? 250 : 0);
+        if (d < bd) {
+            bd = d;
+            tgt = e;
+        }
+    }
+    if (!tgt)
+        return;
+    A.invCool = Math.min(A.invCool || 0, 0.3); // (the invade pause is for a careful AI: ten seconds of power are not for waiting around)
+    const dx = tgt.x - me.x, dy = tgt.y - me.y, d = Math.hypot(dx, dy), s = aiSide(me), cross = (tgt.x - NETX) * (me.x - NETX) < 0;
+    if (A.V || (A.job && A.job.kind === 'invade'))
+        return;                                // a look-ahead jump at them is under way: let it
+    if (me.ground && !me.onBall && aiCanGrip(me) && (cross || d > 170) && A.invCool <= 0 && !A.job && !A.R) {
+        A.out = {};
+        A.job = { kind: 'invade', gen: aiInvadeGen(me, aiNoKeys(), tgt, A.out), out: A.out, tgt, frozen: aiNoKeys(), age: 0, done: false };
+        Object.assign(k, aiNoKeys());
+        return;
+    }
+    if (A.job && A.job.kind !== 'invade')
+        A.job = null;
+    A.R = A.E = A.X = null;
+    Object.assign(k, aiNoKeys());              // run at them
+    if (Math.abs(dx) > 8)
+        k[dx > 0 ? 'r' : 'l'] = true;
+    k.up = dy < -50 || (!me.ground && dy < 10);
+}
+
+// ---- which look-ahead an invade runs, and its keys ----
+function* aiInvadeGen(me0, frozen, tgt, out) {
+    if (me0.has('barbwire') && me0.cd.barbwire <= 0)
+        yield* aiBarbJob(me0, frozen, tgt, out);
+    else if (me0.has('explode') && me0.cd.explode <= 0)
+        yield* aiBlastJob(me0, frozen, tgt, out);
+    else {
+        if (me0.has('awakened') && me0.awakeT > 0)
+            out.minV = 40;                     // awake: any hard contact will do (they are thrown x3)
+        yield* aiInvadeJob(me0, frozen, tgt, out);
+    }
+}

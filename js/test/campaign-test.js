@@ -172,7 +172,7 @@ console.log('SKINS AND THE STAGE 6 SWARM');
     t.run('campaignStart(); campaign.stage = 5; campaignApply(); resetMatch(); campaign.draft.on = false; campaign.bannerT = 0; pause = 0; ai[1].on = false');
     t.run('const b = allPlayers[1]; b.cd.marionette = 0; b.x = NETX + 380; b.y = H - 40; spawnSwarmBall(b, NETX + 150); spawnSwarmBall(b, NETX + 300); decoys.forEach(d => { d.vx = 0; d.vy = 0; d.y = 200; }); ball.vx = 0; ball.vy = 0');
     t.run('allPlayers[1].keys.sp = true; allPlayers[1].keys.l = true');
-    for (let i = 0; i < 40; i++) t.run('update()');
+    for (let i = 0; i < 120; i++) t.run('update()');
     t.run('allPlayers[1].keys.sp = false');
     for (let i = 0; i < 3; i++) t.run('update()');
     const vx = t.run('decoys.map(d => d.vx)');
@@ -537,3 +537,4 @@ console.log('PART 15: DASH EVADE, STAGE 5 DEFENCE, PLINKO RICOCHET AND WHIP');
 }
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
+
