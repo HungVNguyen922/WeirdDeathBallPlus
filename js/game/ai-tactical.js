@@ -23,7 +23,11 @@ function aiTacticalLevel(me) {
 function aiTacticalTeamPlan(me, focus) {
     const allies = players.filter(q => q !== me && q.team === me.team && q.alive);
     if (!allies.length) return { role: 'solo', teammate: null, focus: focus || ball, supportTarget: null };
-    const target = focus || ball;
+    // Team roles must be assigned around the scoring objective, not whichever
+    // decoy/opponent the legacy focus heuristic happened to select. A decoy is
+    // a tactical hazard or setup tool; it is never a substitute for contesting
+    // the actual death ball when that ball is loose.
+    const target = ball;
     const score = p => {
         const d = Math.hypot(target.x - p.x, target.y - p.y);
         const gripPenalty = aiCanGrip(p) ? 0 : 220;
@@ -87,6 +91,132 @@ function aiTacticalAnticipation(me, state, level) {
     return best && best.confidence >= 0.22 ? best : null;
 }
 
+// TEMPO CONTROL
+// Off-ball players should always have a purposeful next position. This planner
+// balances pressure, defensive stabilization, counter windows and support lanes.
+// It emits a soft horizontal waypoint; urgent physics/interception handlers win.
+function aiTacticalOffensiveLane(me, anchor, atk, foes, preferredY, preferFlank) {
+    // Choose a real second dimension for the play: a clear high/low flank that
+    // approaches the ball without stacking directly on top of a teammate.
+    const flankY = anchor.y + (me.id % 2 ? -1 : 1) * 150;
+    const ys = [anchor.y - 190, anchor.y + 190, flankY, H * 0.34, H * 0.66, preferredY];
+    let best = null;
+    for (const rawY of ys) {
+        if (!Number.isFinite(rawY)) continue;
+        const y = Math.max(me.r + 42, Math.min(H - me.r - 78, rawY));
+        const nearest = foes.reduce((d, foe) => Math.min(d, Math.hypot(anchor.x - foe.x, y - foe.y)), 900);
+        const teammateCrowd = players.filter(q => q !== me && q.team === me.team && q.alive)
+            .reduce((d, mate) => Math.min(d, Math.hypot(mate.x - anchor.x, mate.y - y)), 900);
+        const verticalCost = Math.abs(y - anchor.y);
+        const currentCost = Math.abs(y - me.y);
+        const flankBonus = preferFlank && verticalCost >= 85 && verticalCost <= 230 ? 78 : 0;
+        const score = Math.min(420, nearest) * 0.58 + Math.min(260, teammateCrowd) * 0.20 + flankBonus -
+            verticalCost * 0.30 - currentCost * 0.10;
+        if (!best || score > best.score) best = { y, score, nearestEnemy: nearest };
+    }
+    return best || { y: Math.max(me.r + 42, Math.min(H - me.r - 78, preferredY || anchor.y)), score: 0 };
+}
+
+function aiTacticalTempoPlan(me, state, level, teamPlan, anticipation) {
+    if (me.onBall) return { mode: 'carrier', target: null, targetY: null, score: 0, risk: 0, reward: 0 };
+    const atk = aiGoalSign(me), ownGoalDir = -atk;
+    const foes = aiFoes(me).filter(q => q.alive);
+    const enemyCarrier = foes.find(q => q.onBall && q.tball === ball);
+    const allyCarrier = players.find(q => q !== me && q.team === me.team && q.alive && q.onBall && q.tball === ball);
+    const ballDist = Math.hypot(ball.x - me.x, ball.y - me.y);
+    const ownGoalThreat = (ball.x - NETX) * ownGoalDir > -100 ||
+        (enemyCarrier && (enemyCarrier.x - NETX) * ownGoalDir > -220);
+    const foeRecovering = foes.some(q => (q.stunT || 0) > 0.18 || (q.knockT || 0) > 0.18);
+    const goalSide = (x, offset) => x + ownGoalDir * offset;
+    let mode = 'press', targetX = ball.x - atk * 125, targetY = ball.y, reward = 0.48, risk = 0.35, reason = 'contest-next-ball-lane';
+
+    if (enemyCarrier) {
+        // Equalize tempo: protect the dangerous lane first, then close the gap
+        // without following the carrier deep into their attacking half.
+        mode = 'equalize';
+        targetX = goalSide(enemyCarrier.x, 185);
+        targetY = enemyCarrier.y;
+        reward = 0.68; risk = ownGoalThreat ? 0.28 : 0.52;
+        reason = 'deny-opponent-carrier-forward-lane';
+    } else if (allyCarrier) {
+        // Press the advantage without crowding the carrier: occupy a forward
+        // passing/rebound lane where a follow-up can be made immediately.
+        mode = 'support';
+        targetX = allyCarrier.x + atk * 210;
+        targetY = allyCarrier.y;
+        reward = 0.72; risk = 0.24;
+        reason = 'forward-support-for-teammate-possession';
+    } else if (foeRecovering && ballDist < 900) {
+        // A temporary recovery window is a tempo-steal opportunity. Contest it
+        // only when the ball is not already a direct own-goal emergency.
+        mode = 'steal';
+        targetX = ball.x - atk * 75;
+        targetY = ball.y;
+        reward = 0.78; risk = ownGoalThreat ? 0.72 : 0.34;
+        reason = 'exploit-opponent-recovery-window';
+    } else if ((ball.x - NETX) * atk > 120) {
+        // Keep pressure on the opponent's half, but stage behind the ball rather
+        // than sprinting blindly past it and surrendering the counter lane.
+        mode = 'press';
+        targetX = ball.x - atk * 115;
+        targetY = ball.y;
+        reward = 0.74; risk = 0.42;
+        reason = 'maintain-attacking-half-pressure';
+    } else if (teamPlan && teamPlan.role === 'support' && teamPlan.supportTarget) {
+        mode = 'support';
+        targetX = teamPlan.supportTarget.x;
+        targetY = teamPlan.supportTarget.y;
+        reward = 0.62; risk = 0.22;
+        reason = 'occupy-complementary-team-lane';
+    } else if (anticipation && anticipation.confidence >= 0.3) {
+        mode = 'counter';
+        targetX = anticipation.x;
+        targetY = anticipation.y;
+        reward = 0.61; risk = 0.26;
+        reason = 'hold-counter-interception-lane';
+    } else {
+        // Neutral tempo: stay active near the next contest instead of waiting
+        // passively at a fixed midline. This is intentionally a staging point.
+        mode = 'probe';
+        targetX = ball.x - atk * 115;
+        targetY = ball.y;
+        reward = 0.56; risk = 0.30;
+        reason = 'probe-next-contest-lane';
+    }
+
+    // Risk budget: a setup or tempo steal may justify exposure, but not when a
+    // likely goal threat is already developing. Scale commitment with skill.
+    const skill = aiTacticalClamp((level - 1) / 9);
+    const riskBudget = ownGoalThreat ? 0.34 + skill * 0.08 : 0.48 + skill * 0.20;
+    // A live combo/setup plan can justify measured exposure. It never erases
+    // imminent-goal risk; it only raises the value of a position when the planned
+    // sequence has a real setup target or a selected synergy follow-through.
+    const sequence = state && state.sequencePlan;
+    const synergy = state && state.synergyPlan;
+    const setupValue = (sequence && ['selected', 'executing', 'followup'].includes(sequence.phase) ? 0.12 : 0) +
+        (sequence && sequence.setupTarget ? 0.08 : 0) +
+        (synergy && synergy.expiresAtTick >= aiTickN ? 0.14 : 0);
+    const exposureCost = risk * (1 - riskBudget);
+    const emergencyCost = ownGoalThreat && (mode === 'steal' || mode === 'press') ? 0.24 : 0;
+    const value = reward + setupValue - exposureCost - emergencyCost;
+    const allowed = value > 0.24 && !(ownGoalThreat && mode === 'press' && setupValue < 0.18);
+    const anchor = mode === 'support' && teamPlan && teamPlan.supportTarget ? teamPlan.supportTarget :
+        mode === 'support' && allyCarrier ? allyCarrier : enemyCarrier || ball;
+    const lane = aiTacticalOffensiveLane(me, anchor, atk, foes, targetY,
+        ['press', 'support', 'probe'].includes(mode));
+    const finalMode = allowed ? mode : 'stabilize';
+    const crossNet = allowed && !ownGoalThreat && ['press', 'support', 'steal'].includes(mode) &&
+        (ball.x - NETX) * atk > 90 && (me.x - NETX) * atk < -me.r;
+    let finalX = allowed ? targetX : goalSide(ball.x, 205);
+    if (crossNet && (finalX - NETX) * atk < 130) finalX = NETX + atk * 150;
+    const crossY = typeof NET_GAP === 'number' ? Math.max(me.r + 18, NET_GAP - me.r - 18) : me.r + 48;
+    const finalY = allowed ? (crossNet ? Math.min(lane.y, crossY) : lane.y) :
+        Math.max(me.r + 45, Math.min(H - me.r - 80, ball.y));
+    return { mode: finalMode, targetX: finalX, targetY: finalY, crossNet, laneScore: lane.score,
+        nearestEnemyToLane: lane.nearestEnemy, score: value, reward, setupValue, exposureCost, risk, riskBudget, allowed,
+        reason: crossNet ? 'cross-net-to-join-the-attack' : allowed ? reason : 'protect-goal-before-recommitting' };
+}
+
 function aiTacticalEvaluate(me, state) {
     const level = aiTacticalLevel(me);
     const horizon = 0.6 + (level - 1) * 0.48; // 0.6 s at level 1; ~4.9 s at level 10
@@ -95,6 +225,7 @@ function aiTacticalEvaluate(me, state) {
     const candidates = [];
     const teamPlan = aiTacticalTeamPlan(me, state && state.fb ? state.fb : ball);
     const anticipation = aiTacticalAnticipation(me, state, level);
+    const tempo = aiTacticalTempoPlan(me, state, level, teamPlan, anticipation);
     const add = (intent, score, target, urgency, confidence, reason, data = {}) => {
         candidates.push({ intent, score, target: target || null, urgency, confidence, reason, ...data });
     };
@@ -201,7 +332,7 @@ function aiTacticalEvaluate(me, state) {
     return {
         level, horizon, intent: best.intent, target: best.target,
         score: best.score, urgency: best.urgency, confidence: best.confidence, eta: best.eta,
-        reason: best.reason, candidates, teamPlan, anticipation
+        reason: best.reason, candidates, teamPlan, anticipation, tempo
     };
 }
 
@@ -215,7 +346,13 @@ function aiTacticalBaseValue(decision) {
     const c = decision.candidates && decision.candidates.find(x => x.intent === decision.intent);
     const intent = decision.intent || (c && c.intent) || 'reposition';
     const values = { defend: 76, counter: 68, attack: 62, secure: 50, support: 44, reposition: 32 };
-    return (values[intent] || 32) + (c && c.urgency || decision.urgency || 0) * 10;
+    let value = (values[intent] || 32) + (c && c.urgency || decision.urgency || 0) * 10;
+    // A loose ball is the win condition. Give ordinary ball acquisition a
+    // meaningful priority over optional opponent harassment/setup actions.
+    const holder = players.some(q => q.alive && q.onBall && q.tball === ball);
+    if (!holder && decision.tempo && ['press', 'steal', 'probe'].includes(decision.tempo.mode))
+        value += 18;
+    return value;
 }
 
 // Per-special trigger assessment. This is intentionally a proposal layer: it
@@ -1043,6 +1180,19 @@ function aiTacticalSpecialProposal(me, A, id, slot) {
     const sequenceDelta = proposal.sequence ? proposal.sequence.scoreDelta : 0;
     const levelScale = 0.82 + level * 0.018;
     proposal.score = Math.max(0, Math.min(100, (36 + profile.fit + intentFit + sequenceDelta + coordination) * levelScale));
+    // Do not let a speculative Bat/harassment play outrank an available scoring
+    // objective. When the real ball is loose and far away, contest it first;
+    // opponent pressure is valuable only when it creates a direct ball advantage.
+    const ballHeld = players.some(q => q.alive && q.onBall && q.tball === ball);
+    const ballDistance = Math.hypot(ball.x - me.x, ball.y - me.y);
+    const ballOnAttackSide = (ball.x - NETX) * aiGoalSign(me) > 80;
+    const ballContestable = !ballHeld && ballDistance < 1150 && ballOnAttackSide &&
+        !decision.candidates?.some(c => c.intent === 'defend' && (c.urgency || 0) >= 0.82);
+    if (ballContestable && ['bat', 'barbwire', 'explode', 'marionette'].includes(id)) {
+        const actualBallPlay = id === 'bat' && ballDistance < BAT_REACH + ball.r + 95;
+        if (!actualBallPlay) proposal.score = Math.max(0, proposal.score - 30);
+        proposal.ballFirstAdjustment = actualBallPlay ? 'ball-in-swing-range' : 'defer-opponent-harassment-for-ball-contest';
+    }
     proposal.confidence = Math.min(0.98, profile.confidence + level * 0.012);
     proposal.reason = `${profile.reason} ${intentFit ? `It also supports ${intent}.` : ''} ${coordination ? `Team-role adjustment: ${coordination > 0 ? '+' : ''}${coordination}.` : ''}`.trim();
     return proposal;
@@ -1094,5 +1244,14 @@ function aiTacticalSelectFocus(me, state, currentFocus) {
         return currentFocus;
     if (decision.target && (decision.intent === 'defend' || decision.intent === 'counter' || decision.intent === 'secure'))
         return decision.target;
+    // Legacy focus ranking can prefer a nearby decoy or opponent. If the actual
+    // ball is loose on the attacking side, that preference must not strand both
+    // teammates in optional Bat/dodge behavior while nobody contests the score.
+    const ballHeld = players.some(q => q.alive && q.onBall && q.tball === ball);
+    const ballDist = Math.hypot(ball.x - me.x, ball.y - me.y);
+    const attackSide = (ball.x - NETX) * aiGoalSign(me) > 70;
+    const urgentDefend = decision.candidates && decision.candidates.some(c => c.intent === 'defend' && (c.urgency || 0) >= 0.82);
+    if (!ballHeld && attackSide && ballDist < 1250 && !urgentDefend)
+        return ball;
     return currentFocus;
 }

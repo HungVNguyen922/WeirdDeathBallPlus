@@ -474,13 +474,27 @@ function aiInvadeTarget(me, b) {
 // Safe to leave our half: nothing is going to score on us, and the death ball is not on top of us.
 function aiInvadeSafe(me) {
     const goal = aiLeft(me.team) ? -1 : 1;
-    for (const b of [ball, ...decoys])
-        if (aiForecast(b).end === goal)
+    // A stationary decoy near the net must not freeze the back-rank AI forever.
+    // Only suppress an invade for a genuinely imminent, goal-bound body; slow
+    // decoys are positional obstacles, not an automatic reason to abandon pressure.
+    for (const b of [ball, ...decoys]) {
+        const speed = Math.hypot(b.vx, b.vy), f = aiForecast(b);
+        if (f.end === goal && speed > 105 && f.path.length < 180)
             return false;
+    }
     return Math.hypot(ball.x - me.x, ball.y - me.y) > 320 || Math.hypot(ball.vx, ball.vy) < 120; // (a ball lying around near us is no danger; one moving about near us is)
 }
 
 // ---- teamwork (2v2) ----
+// A teammate pinned between hostile decoys is not actually in a position to
+// contest the ball. Let the other AI take over rather than preserving a useless
+// one-challenger assignment.
+function aiDecoyBoxed(p) {
+    const near = decoys.filter(q => q.team !== p.team &&
+        Math.abs(q.y - p.y) < p.r + q.r + 34 &&
+        Math.abs(q.x - p.x) < (p.r + q.r) * 2.35);
+    return near.length >= 2 || near.some(q => Math.hypot(q.x - p.x, q.y - p.y) < p.r + q.r + 24);
+}
 // Should we leave this ball to a teammate? Yes if they are holding it, or are clearly better placed for it (and able to grapple). Two defenders going for the same ball get in each other's way.
 function aiYield(me, b) {
     const dm = Math.hypot(b.x - me.x, b.y - me.y);
@@ -489,6 +503,8 @@ function aiYield(me, b) {
             continue;
         if (t.onBall && t.tball === b)
             return t;                          // they have it
+        if (aiDecoyBoxed(t))
+            continue;                          // trapped teammate: take over the contest
         if (!aiCanGrip(t))
             continue;                          // they cannot grapple right now: no use leaving it to them
         const dt = Math.hypot(b.x - t.x, b.y - t.y);
@@ -1363,6 +1379,9 @@ function* aiMobilityJob(me0, frozen, target, out) {
 function aiFree(i, me, A, k) { // keys for an AI that is not tethered
     A.mvGap = 0;
     A.retreat = false;
+    A.tempoJumpCool = Math.max(0, (A.tempoJumpCool || 0) - DT);
+    A.tempoJumpPulse = Math.max(0, (A.tempoJumpPulse || 0) - DT);
+    A.tempoWeightCool = Math.max(0, (A.tempoWeightCool || 0) - DT);
     const s = aiSide(me), b = AIB, dx = b.x - me.x, away = (me.x - NETX) * s > 0; // away: we are over the net, on their half (a dash shot carries us there)
     const left = aiLeft(me.team), lo = left || away ? me.r : NETX + me.r, hi = left && !away ? NETX - me.r : W - me.r; // the room to dodge in: our half, or the whole arena when we are on theirs (the dodge model clamps to it, so a clamp to the wrong half 'teleports' us to the net and hides the ball)
     const mine = (b.x - NETX) * s < 40 || (away && Math.abs(b.x - me.x) < 450);        // the ball is on our half (or right at the net)
@@ -1651,6 +1670,21 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
         tx = Math.max(lo, Math.min(hi, ball.x - s * (A.stand || AI_STAND)));
     } else
         tx = aiMid(me);                        // otherwise wait on the midline of our half (Midline Defense), not up against the net (Quell Rank Range)
+    // Tempo waypoint: off-ball movement should remain purposeful even when no
+    // immediate ball interception is available. It stages pressure, support, or
+    // defensive counterplay without overriding urgent saves or active rollouts.
+    const tempo = A.tactical && A.tactical.tempo;
+    const supportCommit = tempo && tempo.mode === 'support';
+    if (tempo && tempo.allowed && !arr && !aiUrgent(me) && !held &&
+        (!mine || supportCommit || tempo.mode === 'equalize' || tempo.mode === 'counter' || tempo.mode === 'stabilize')) {
+        const crossing = !!tempo.crossNet && (me.x - NETX) * aiGoalSign(me) < -me.r;
+        const tempoLo = crossing ? me.r + 35 : lo + 35;
+        const tempoHi = crossing ? W - me.r - 35 : hi - 35;
+        tx = Math.max(tempoLo, Math.min(tempoHi, tempo.targetX));
+        A.tempoPlan = { ...tempo, updatedAt: aiTickN, crossing };
+    } else {
+        A.tempoPlan = null;
+    }
     // Spatial setup waypoint: only when ordinary movement is free to plan, the
     // current playbook explicitly requests a location, and no higher-priority
     // tactical intent (defense, counter, or ball acquisition) needs control.
@@ -1671,6 +1705,7 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
     const anticipation = A.tactical && A.tactical.anticipation;
     if (anticipation && !me.onBall && !arr && !aiUrgent(me) &&
         anticipation.confidence >= 0.22 &&
+        (!A.tempoPlan || !A.tempoPlan.allowed || A.tempoPlan.mode === 'counter') &&
         (held || !mine || tacticalIntent === 'reposition' || tacticalIntent === 'support')) {
         tx = Math.max(lo + 35, Math.min(hi - 35, anticipation.x));
         A.anticipationPlan = { ...anticipation, updatedAt: aiTickN };
@@ -1702,8 +1737,8 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
         k.up = true;
         A.moveStallJump = Math.max(0, A.moveStallJump - DT);
     }
-    A.movementDecision = { targetX: tx, gap, mine, focusIsDecoy: AIB !== ball, intent: A.tactical && A.tactical.intent || 'legacy', stallT: A.moveStallT || 0,
-        reason: A.anticipationPlan ? A.anticipationPlan.reason : held ? 'enemy-ball-holder-retreat' : mine ? 'approach-focus' : neutralBall && A.neutralBallWait > 1.0 ? 'neutral-ball-contest' : 'midline-defense' };
+    A.movementDecision = { targetX: tx, targetY: A.tempoPlan && A.tempoPlan.targetY, gap, mine, focusIsDecoy: AIB !== ball, intent: A.tactical && A.tactical.intent || 'legacy', stallT: A.moveStallT || 0,
+        reason: A.tempoPlan ? A.tempoPlan.reason : A.anticipationPlan ? A.anticipationPlan.reason : held ? 'enemy-ball-holder-retreat' : mine ? 'approach-focus' : neutralBall && A.neutralBallWait > 1.0 ? 'neutral-ball-contest' : 'midline-defense', tempoMode: A.tempoPlan && A.tempoPlan.mode };
     A.jcool = Math.max(0, (A.jcool || 0) - DT);
     A.idle = mine && Math.hypot(b.vx, b.vy) < 30 ? (A.idle || 0) + DT : 0; // a resting ball on our half that we are not getting anywhere with:
     if (A.idle > 4) {
@@ -1761,13 +1796,38 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
             return;
         }
     }
+    // 2D tempo execution: a lane is only useful if the AI actually climbs or
+    // drops toward it. Use short, cooldown-gated jump/weight pulses so this does
+    // not become a permanent jump loop or override an imminent ball dodge.
+    const laneY = A.tempoPlan && A.tempoPlan.targetY;
+    if (!dodge && Number.isFinite(laneY) && !me.onBall && !me.rope && !me.pending) {
+        if (me.ground && laneY < me.y - 105 && A.tempoJumpCool <= 0 && !k.up) {
+            A.tempoJumpPulse = 0.11;
+            A.tempoJumpCool = 0.62;
+        }
+        if (A.tempoJumpPulse > 0) k.up = true;
+        if (!me.ground && laneY > me.y + 125 && A.tempoWeightCool <= 0 && !k.x) {
+            k.x = true;
+            A.tempoWeightCool = 0.24;
+        }
+    }
 }
 // An ENEMY decoy is solid and kills on touch, and none of the plans above (jobs, held swings, specials) look at it: they would walk, hop or swing straight into one. This runs last and overrides
 // the movement keys: steer out of its way, let go of whatever we hold if it is about to hit us, and dash clear when it is close.
 function aiDecoyReflex(me, A, k) {
     A.dcCool = Math.max(0, (A.dcCool || 0) - DT);
+    A.decoyEscapeCool = Math.max(0, (A.decoyEscapeCool || 0) - DT);
+    A.decoyEscapeT = Math.max(0, (A.decoyEscapeT || 0) - DT);
     if (!AI_DECOY_DODGE || me.invT > 0 || me.stunT > 0 || me.awakeT > 0)
         return;
+    // Do not let a failed grapple-hop rollout turn into a deadlock between
+    // nearby decoys. A plain UP jump is independent of grapple targeting and
+    // gives the normal shot planner a fresh approach once the player clears them.
+    if (A.decoyEscapeT > 0) {
+        k.z = false; k.x = false; k.up = true; k.dn = false;
+        k.l = false; k.r = false;
+        return;
+    }
     let d = null, bd = 1e9;
     for (const q of decoys) {
         const dist = Math.hypot(q.x - me.x, q.y - me.y);
@@ -1775,6 +1835,22 @@ function aiDecoyReflex(me, A, k) {
     }
     if (!d || bd > 380)
         return;
+    const closeDecoys = decoys.filter(q => q.team !== me.team &&
+        Math.abs(q.y - me.y) < me.r + q.r + 34 &&
+        Math.abs(q.x - me.x) < (me.r + q.r) * 2.35);
+    const boxed = closeDecoys.length >= 2 || bd < me.r + d.r + 24;
+    const incomingDeathBall = aiDodge(me, ball, me.r, W - me.r);
+    if (me.ground && boxed && !incomingDeathBall && A.decoyEscapeCool <= 0 && !me.onBall) {
+        // Cancel stale grapple/interception work: its nearest-body assumption is
+        // exactly what can keep choosing an unsafe grapple toward the decoy.
+        A.job = null; A.E = null; A.X = null; A.M = null; A.V = null;
+        A.rescueHold = null; A.pendingInterceptKind = null; A.interceptKind = null;
+        A.decoyEscapeT = 0.18; A.decoyEscapeCool = 0.95;
+        A.grappleDecision = { tick: aiTickN, status: 'bypassed', reason: 'plain-jump-decoy-escape' };
+        k.z = false; k.x = false; k.up = true; k.dn = false;
+        k.l = false; k.r = false;
+        return;
+    }
     const lo = me.r, hi = W - me.r, intent = (k.r ? 1 : 0) - (k.l ? 1 : 0);
     if (aiPathMin(me, d, intent, !!k.up, lo, hi) >= AI_THREAT)
         return;                                // what we were going to do is fine
