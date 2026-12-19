@@ -9,12 +9,30 @@ const check = (ok, msg) => { console.log((ok ? '  ok   ' : '  FAIL ') + msg); if
 const sim = loadSim();
 const loaded = SIM_FILES.includes('js/game/ai-tactical.js');
 check(loaded, 'Node simulation loads the tactical decision layer');
-check(SIM_FILES.includes('js/game/ai-sequence.js'), 'Node simulation loads the sequence planner after the tactical layer');
+check(SIM_FILES.includes('js/game/ai-sequence.js'), 'Node simulation loads the sequence planner before the tactical layer');
+check(SIM_FILES.includes('js/game/ai-planner.js'), 'Node simulation loads the V18 behavioral planner');
+check(SIM_FILES.includes('js/game/ai-evolved-profile.js'), 'Node simulation loads the optional evolved tactical profile');
 const browser = fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8');
 const worker = fs.readFileSync(path.join(__dirname, '../host/host-worker.js'), 'utf8');
-check(browser.indexOf('js/game/ai-specials.js') < browser.indexOf('js/game/ai-tactical.js') && browser.indexOf('js/game/ai-tactical.js') < browser.indexOf('js/game/ai-sequence.js') && browser.indexOf('js/game/ai-sequence.js') < browser.indexOf('js/game/campaign.js'), 'browser loads tactical layer after special handlers and before campaign');
-check(worker.indexOf("'game/ai-specials.js'") < worker.indexOf("'game/ai-tactical.js'") && worker.indexOf("'game/ai-tactical.js'") < worker.indexOf("'game/ai-sequence.js'") && worker.indexOf("'game/ai-sequence.js'") < worker.indexOf("'game/campaign.js'"), 'P2P worker uses the same tactical load order');
+check(browser.indexOf('js/game/ai-sequence.js') < browser.indexOf('js/game/ai-tactical.js') && browser.indexOf('js/game/ai-tactical.js') < browser.indexOf('js/game/ai-planner.js') && browser.indexOf('js/game/ai-planner.js') < browser.indexOf('js/game/ai-specials.js') && browser.indexOf('js/game/ai-specials.js') < browser.indexOf('js/game/campaign.js'), 'browser loads sequence, tactical, planner, and special layers before campaign');
+check(worker.indexOf("'game/ai-sequence.js'") < worker.indexOf("'game/ai-tactical.js'") && worker.indexOf("'game/ai-tactical.js'") < worker.indexOf("'game/ai-planner.js'") && worker.indexOf("'game/ai-planner.js'") < worker.indexOf("'game/ai-specials.js'") && worker.indexOf("'game/ai-specials.js'") < worker.indexOf("'game/campaign.js'"), 'P2P worker loads the behavioral planner in the same order');
 check(sim.run('typeof aiTacticalEvaluate === "function" && typeof aiTacticalSelectFocus === "function"'), 'shared tactical evaluator and focus selector are available');
+check(sim.run('typeof aiShotStyleValue === "function"'), 'held-ball planner exposes tactical shot-style evaluation');
+const shotStyles = sim.run(`(() => {
+    const mid = (GOAL_Y0 + GOAL_Y1) / 2;
+    const keeperLow = { y: GOAL_Y1 - 20, goalDistance: 0 };
+    const keeperHigh = { y: GOAL_Y0 + 20, goalDistance: 0 };
+    const sweep = aiShotStyleValue(GOAL_Y1 - 20, 700, 0, keeperHigh);
+    const plunge = aiShotStyleValue(GOAL_Y1 - 20, 300, 500, keeperHigh);
+    const driving = aiShotStyleValue(GOAL_Y0 + 20, 700, 0, keeperLow);
+    const rising = aiShotStyleValue(mid - 30, 250, -300, keeperLow);
+    const openHigh = aiShotStyleValue(GOAL_Y0 + 20, 700, 0, keeperLow);
+    const coveredHigh = aiShotStyleValue(GOAL_Y0 + 20, 700, 0, keeperHigh);
+    return { sweep, plunge, driving, rising, openHigh, coveredHigh };
+})()`);
+check(shotStyles.sweep.style === 'sweep' && shotStyles.plunge.style === 'plunge', 'low-lane shots distinguish a floor-skimming sweep from a steep plunge');
+check(shotStyles.driving.style === 'driving' && shotStyles.rising.style === 'rising', 'high-lane shots distinguish a flat drive from an upward rising shot');
+check(shotStyles.openHigh.value > shotStyles.coveredHigh.value, 'shot selection favors the goal lane opposite the goalkeeper');
 const lowHigh = sim.run(`(() => {
     const me = players[0], state = { fb: ball };
     setAILevel(1); const low = aiTacticalEvaluate(me, state);

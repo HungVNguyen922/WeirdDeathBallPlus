@@ -25,95 +25,97 @@ function aiInvadeEager(me, tgt) {
 
 
 // ================= HOPPER / BOOMERANG / PORTAL / SWAP / SMOKE =================
-// HOPPER   (passive: push into a wall, the net or the ceiling and you cling and crawl along it at HOPPER_CRAWL; the hop flies to the opposite surface.)
-//          OPENING: tethered to the ball at the net on a fresh round, run into the net and climb it: the rope hauls the ball up the net, which wins the early joust.
-//          RECOVER: invading and need to be home: hop to the ceiling, crawl home along it (1000 u/s), let go over our half.
-//          DROP:    an enemy on the floor within reach: hop to the ceiling, crawl over them, let go and fall on them (a crash that can also change the stage / overcharge them).
-// BOOMERANG: aimed sideways at an enemy near the floor WITH weight, the volley arcs down into the floor and sweeps them up; against an enemy up high or holding the ball, without weight it arcs up to disrupt.
-// PORTAL   : one on our half (placed at home) and one on theirs (placed while invading): walking into the far one drops us straight back home. See aiSpPortal.
-// SWAP     : swap with the ball when it is about to score on us and the swap puts it somewhere harmless; swap with an enemy who is hogging the ball on their half.
-// SMOKE    : just before an enemy projectile hits us, when invading an enemy who has the ball next to them, and while swinging a shot.
-const AI_HOP_HOME = 0.5;                   // the crawl home stops this fraction of NETX from our goal line... measured from the net: 0.5 = the middle of our half
-const AI_HOP_DROP_REACH = 760;             // u: an enemy this close (sideways) on the floor is worth a ceiling drop
-const AI_HOP_CLIMB_NEAR = 150;             // u: close enough to the net (and the ball) at the start of a round for the opening climb
-const AI_BOOM_RANGE = 650;                 // u: an enemy this far off gets a volley
-const AI_BOOM_MIN = 100;                   // u: nearer than this the volley is wasted on the spot
-const AI_BOOM_LOW = 110;                   // an enemy within this of the floor counts as on the ground (sweep) rather than up high (disrupt)
-const AI_SMOKE_PROJ = 320;                 // u: an enemy arrow / boomerang this close and flying at us makes us smoke
-const AI_SWAP_HOG = 1.5;                   // s an enemy must have held the ball on their half before we swap with them
-const AI_SWAP_AIM_T = 2.2;                 // s: give up aiming a swap after this long
-const AI_PORTAL_WALK = 420;                // u: walk to our far portal from this close
+// HOPPER is a transition tool: climb to the ceiling, traverse to the useful half,
+// then hop down (or release onto a wall and descend). Never idle on the ceiling.
+const AI_HOP_CLIMB_NEAR = 150;
+const AI_HOP_TRANSIT_MARGIN = 120;
+const AI_HOP_DROP_REACH = 760;
+const AI_BOOM_RANGE = 650;
+const AI_BOOM_MIN = 100;
+const AI_BOOM_LOW = 110;
+const AI_SMOKE_PROJ = 320;
+const AI_SWAP_HOG = 1.5;
+const AI_SWAP_AIM_T = 2.2;
+const AI_PORTAL_WALK = 420;
 const aiRound = () => score[0] + score[1];
 function aiSpHopper(me, A, k) {
-    if (me.hopT > 0 || me.casts.length)
+    if (me.hopT > 0 || me.casts.length) return;
+    const s = aiSide(me), atk = aiGoalSign(me), foes = aiFoes(me);
+    const forecast = aiForecast(ball), incoming = forecast.end === -atk && Math.hypot(ball.vx, ball.vy) > 300;
+    const ballAttack = (ball.x - NETX) * atk > -100;
+    const enemyHolder = foes.some(q => q.onBall && q.tball === ball);
+    const away = (me.x - NETX) * s > 40;
+
+    // A ceiling cling is always a transit opportunity. Pick the half that needs
+    // the player, then crawl there; the run state releases near the target.
+    if (me.clinging && me.surf === 'C' && !me.onBall && !A.sp) {
+        const defend = incoming || (away && ((ball.x - NETX) * s < -80 || aiUrgent(me)));
+        const targetX = defend ? NETX - s * AI_HOP_TRANSIT_MARGIN : NETX + s * AI_HOP_TRANSIT_MARGIN;
+        A.sp = { id:'hop', mode:'transit', targetX, defend, t:0, stage:1 };
         return;
-    const s = aiSide(me), rnd = aiRound();
-    // OPENING: holding the ball at the net as the round starts
+    }
+    // A wall cling is also a route, not a parking state: crawl down immediately.
+    if (me.clinging && (me.surf === 'L' || me.surf === 'R') && !me.onBall && !A.sp) {
+        A.sp = { id:'hop', mode:'wall-drop', t:0, stage:2 };
+        return;
+    }
+    // Opening climb with the ball remains a separate, rollout-validated play.
+    const rnd = aiRound();
     if (me.onBall && me.tball === ball && A.hclRound !== rnd && Math.abs(me.x - NETX) < AI_HOP_CLIMB_NEAR && Math.abs(ball.x - NETX) < AI_HOP_CLIMB_NEAR && Math.hypot(ball.vx, ball.vy) < 250 && (me.x - NETX) * s < 40) {
         A.hclRound = rnd;
         const pl = aiHclPlan(me);
-        if (pl)
-            A.sp = { id: 'hclimb', t: 0, T1: pl.T1, push: pl.push, T2: AI_HCL_T2, hs: { t: 0, dashT: null, plan: pl.plan, noDash: true } };
+        if (pl) A.sp = { id:'hclimb', t:0, T1:pl.T1, push:pl.push, T2:AI_HCL_T2, hs:{ t:0, dashT:null, plan:pl.plan, noDash:true } };
         return;
     }
-    if (me.cd.hopper > 0 || me.onBall || me.rope || me.pending || !me.ground || me.clinging)
-        return;
-    const foes = aiFoes(me);
-    if (!foes.length)
-        return;
-    const away = (me.x - NETX) * s > 40;
-    const held = foes.some(q => q.onBall && q.tball === ball), ballHome = (ball.x - NETX) * s < 40;
-    // DROP: an enemy standing on the floor close by, on our side of the net (or the net gap is open above us), and not about to shoot (they have no ball)
-    const prey = foes.filter(q => !netBetween(me, q) && Math.abs(q.x - me.x) < AI_HOP_DROP_REACH && Math.abs(q.x - me.x) > 60 && q.y > aiFloorY(q.x) - 70 && !q.onBall).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
-    if (prey && (away || A.hopDrop > 0) && !aiDodge(me, ball, me.r, W - me.r)) {
-        A.sp = { id: 'hop', mode: 'drop', tgt: prey.id, t: 0, stage: 0 };
-        return;
-    }
-    // RECOVER: over the net and the ball (or the enemy's hold on it) is our problem
-    if (away && (held || (ballHome && aiUrgent(me)) || (ballHome && Math.hypot(ball.vx, ball.vy) > 200)) && A.retCool <= 0) {
-        A.sp = { id: 'hop', mode: 'rec', t: 0, stage: 0 };
-        return;
-    }
+    if (me.cd.hopper > 0 || me.onBall || me.rope || me.pending || !me.ground || me.clinging) return;
+    // Invade when the ball / opponent's possession is on their half; return when
+    // a shot threatens home. Hopper is not spent on speculative enemy crashes.
+    const needTransit = (ballAttack || enemyHolder) && (me.x - NETX) * s > -80 && !aiUrgent(me);
+    const needSave = away && (incoming || (ball.x - NETX) * s < -80 || aiUrgent(me));
+    if (needTransit || needSave) A.sp = { id:'hop', mode:'transit', targetX: needSave ? NETX - s * AI_HOP_TRANSIT_MARGIN : NETX + s * AI_HOP_TRANSIT_MARGIN, defend:needSave, t:0, stage:0 };
 }
 function aiHopRun(me, A, k, S) {
     S.t += DT;
     const s = aiSide(me);
-    if (S.t > 4 || !me.has('hopper') || me.onBall) { A.sp = null; A.spCool = 0.5; return; }
-    if (S.stage === 0) { // start the hop (from the floor it flies to the ceiling)
-        if (me.hopT > 0 || me.clinging) { S.stage = 1; return; }
+    if (S.t > 5.5 || !me.has('hopper') || me.onBall) { A.sp = null; A.spCool = 0.5; return; }
+    if (S.stage === 0) { // launch from floor to ceiling
+        if (me.hopT > 0 || me.clinging) { S.stage = 1; S.t = 0; return; }
         if (me.cd.hopper > 0 || !me.ground) { A.sp = null; A.spCool = 0.5; return; }
         k.sp = S.t < 0.05;
         if (S.t > 0.3) { A.sp = null; A.spCool = 0.5; }
         return;
     }
-    if (me.hopT > 0)
-        return;                                // flying
-    if (!me.clinging || me.surf !== 'C') {     // landed somewhere that is not the ceiling, or fell
-        A.sp = null;
-        A.spCool = 1;
+    if (me.hopT > 0) return;
+    if (S.mode === 'wall-drop' || (S.stage >= 2 && (me.surf === 'L' || me.surf === 'R'))) {
+        if (!me.clinging || (me.surf !== 'L' && me.surf !== 'R')) { A.sp = null; A.spCool = 0.5; return; }
+        const floor = aiFloorY(me.x) - me.r;
+        if (me.y >= floor - 75 || S.t > 4.8) {
+            k.up = false; k.dn = true; k.l = k.r = false;
+            A.sp = null; A.spCool = 0.8; return;
+        }
+        k.up = false; k.dn = true; k.l = k.r = false;
         return;
     }
-    k.up = true;                               // stay stuck
-    k.l = k.r = false;
-    let tx, done = false;
-    if (S.mode === 'rec') {
-        tx = NETX - s * NETX * AI_HOP_HOME;
-        done = Math.abs(me.x - tx) < 40 || (me.x - NETX) * s < -NETX * 0.35;
-    } else {
-        const q = allPlayers[S.tgt];
-        if (!q || !q.alive) { A.sp = null; A.spCool = 1; k.up = false; k.dn = true; return; }
-        tx = q.x + q.vx * 0.22;
-        done = Math.abs(me.x - tx) < 22;
-    }
-    if (done || S.t > 3.2) {
-        k.up = false;
-        k.dn = true;                           // let go and fall (a crash for a drop, home for a recovery)
-        A.sp = null;
-        A.spCool = 1.5;
+    if (!me.clinging || me.surf !== 'C') { A.sp = null; A.spCool = 0.8; return; }
+    const tx = Math.max(me.r, Math.min(W - me.r, S.targetX));
+    k.up = true; k.l = k.r = false;
+    if (Math.abs(me.x - tx) <= 75) {
+        // If the hop has recharged, use it to go straight to the floor on this
+        // half. Otherwise release from the ceiling; never wait there for cooldown.
+        if (me.cd.hopper <= 0) {
+            k.up = false; k.sp = true;
+            S.stage = 3;
+            return;
+        }
+        k.up = false; k.dn = true;
+        A.sp = null; A.spCool = 0.8;
         return;
     }
-    k.r = tx > me.x;
-    k.l = tx < me.x;
+    if (S.t > 4.7) {
+        k.up = false; k.dn = true; A.sp = null; A.spCool = 0.8; return;
+    }
+    k.r = tx > me.x; k.l = tx < me.x;
+    if (S.stage === 3 && me.hopT <= 0 && !me.clinging) { A.sp = null; A.spCool = 0.8; }
 }
 // THE OPENING NET CLIMB. Walking up the net with the ball on the rope is only worth it if it does not get us killed (the ball whips round behind us faster than we can steer once we are
 // up there), so the plan is rolled forward first: climb for T1 s, then swing the ball with one of the usual tethered plans for T2 s. Only a plan that stays clear of the ball the whole way
@@ -237,10 +239,13 @@ function aiSpPortal(me, A, k) {
     if (me.casts.length || me.pcast || me.onBall || me.rope || me.pending)
         return;
     const s = aiSide(me), mine = portals.filter(q => q.owner === me), away = (me.x - NETX) * s > 80, home = (me.x - NETX) * s < -60;
-    if (mine.length >= 2) { // a pair: if we are over the net, walk into the one on their half and come out at home
-        const far = mine.find(q => (q.x - NETX) * s > 0);
-        if (away && far && me.ground && Math.abs(far.x - me.x) < AI_PORTAL_WALK && A.retCool <= 0)
-            A.sp = { id: 'pwalk', t: 0, pid: far.id };
+    if (mine.length >= 2) { // a pair can serve either direction: use the entry on our side to reach a loose ball across the net
+        const race = aiLooseBallRace(me), ballAcross = (ball.x - NETX) * s > me.r;
+        const entry = race && ballAcross && !away
+            ? mine.find(q => (q.x - NETX) * s < 0)
+            : mine.find(q => (q.x - NETX) * s > 0);
+        if (entry && me.ground && Math.abs(entry.x - me.x) < AI_PORTAL_WALK && ((race && ballAcross) || (away && A.retCool <= 0)))
+            A.sp = { id: 'pwalk', t: 0, pid: entry.id };
         return;
     }
     if (me.cd.portal > 0 || !me.ground)
@@ -288,7 +293,7 @@ function aiPortalRun(me, A, k, S) {
 function aiPwalkRun(me, A, k, S) {
     S.t += DT;
     const q = portals.find(o => o.id === S.pid);
-    if (!q || S.t > 3 || (me.x - NETX) * aiSide(me) < 0 || !me.ground) { A.sp = null; A.spCool = 1; return; }
+    if (!q || S.t > 3 || !me.ground) { A.sp = null; A.spCool = 1; return; }
     const dx = q.x - me.x;
     k.l = dx < -4;
     k.r = dx > 4;
@@ -300,13 +305,29 @@ function aiSpSwap(me, A, k) {
     const s = aiSide(me), foes = aiFoes(me), holder = foes.find(q => q.onBall && q.tball === ball);
     A.eHold = holder ? (A.eHold || 0) + 2 * DT : 0; // (this runs every other tick)
     // SAVE: the ball is about to score on us and would not if it were where we are
-    const f = aiForecast(ball), threat = f.end === -aiGoalSign(me) && f.path.length * DT < 1.3 && Math.hypot(ball.x - me.x, ball.y - me.y) > 220;
+    const f = aiForecast(ball), ceilingSave = !!(me.clinging && me.surf === 'C' || me.y < 115);
+    const threat = f.end === -aiGoalSign(me) && f.path.length * DT < (ceilingSave ? 2.0 : 1.55) && Math.hypot(ball.x - me.x, ball.y - me.y) > (ceilingSave ? 170 : 220);
     if (threat) {
-        const v0 = aiPushValue(me, ball, 0, 0, 0, false), v1 = aiPushValue(me, { ...ball, x: me.x, y: me.y }, 0, 0, 0, false);
-        if (v0 <= -300 && v1 > v0 + 300 && v1 > -200) {
+        const v0 = aiPushValue(me, ball, 0, 0, 0, false), v1 = aiPushValue(me, { ...ball, x: me.x, y: me.y, vx: 0, vy: 0 }, 0, 0, 0, false);
+        if ((v0 <= -250 && v1 > v0 + 220 && v1 > -240) || (ceilingSave && v0 <= -180 && v1 > v0 + 160 && v1 > -280)) {
             A.sp = { id: 'swap', tgt: 'ball', t: 0, dir: 0 };
             return;
         }
+    }
+    // CROSS-ARENA SCRAMBLE: if an opponent is already on the ball's side and
+    // closer to the loose ball, swap with them to instantly reach that half while
+    // displacing their positional advantage. The ball itself stays untouched.
+    if (aiLooseBallRace(me) && (ball.x - NETX) * s > me.r) {
+        const ballAngle = Math.atan2(ball.y - me.y, ball.x - me.x);
+        if (swapPick(me, ballAngle, false) === ball) {
+            A.sp = { id: 'swap', tgt: 'ball', t: 0, dir: 0 };
+            return;
+        }
+        const runner = foes.filter(q => q.alive && !q.casts.length && !q.scast && !q.pcast &&
+            (q.x - NETX) * (ball.x - NETX) > 0 &&
+            Math.hypot(ball.x - q.x, ball.y - q.y) + 180 < Math.hypot(ball.x - me.x, ball.y - me.y))
+            .sort((a, b) => Math.hypot(ball.x - a.x, ball.y - a.y) - Math.hypot(ball.x - b.x, ball.y - b.y))[0];
+        if (runner) { A.sp = { id: 'swap', tgt: runner.id, t: 0, dir: 0 }; return; }
     }
     // STEAL: an enemy sitting on the ball on their half, not about to shoot it at us
     if (holder && A.eHold > AI_SWAP_HOG && (ball.x - NETX) * s > 80 && Math.hypot(ball.vx, ball.vy) < 350 && !threat && me.ground && aiCanGrip(me) && !holder.casts.length) {
@@ -361,6 +382,16 @@ function aiWarpDanger(me) { // out invading, and the enemy is about to shoot (or
 }
 function aiSpWarp(me, A, k) {
     const w = me.warp, hx = aiWarpHomeX(me);
+    // A pre-positioned warp marker is a legitimate race shortcut when it is
+    // on the ball's half and materially closer to the live ball than we are.
+    const race = !aiCampaign() && aiLooseBallRace(me);
+    if (race && w && me.cd.warp <= 0 && !me.onBall && !me.rope && !me.pending &&
+        (w.x - NETX) * (ball.x - NETX) > 0 &&
+        Math.hypot(ball.x - w.x, ball.y - w.y) + 220 < Math.hypot(ball.x - me.x, ball.y - me.y)) {
+        k.z = false;
+        A.sp = { id: 'warpout', t: 0, race: true };
+        return;
+    }
     const offensive = !!(w && me.has('bat') && typeof aiTacticalWarpBatWindow === 'function' && aiFoes(me).some(q => aiTacticalWarpBatWindow(me, q)));
     if (w && me.cd.warp <= 0 && ((aiWarpDanger(me) && Math.hypot(ball.x - w.x, ball.y - w.y) > 140) || offensive)) {
         k.z = false;                           // the rope goes first: a rope left on its pivot would snap us back from the far end

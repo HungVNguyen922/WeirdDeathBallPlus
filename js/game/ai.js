@@ -282,6 +282,45 @@ function aiPathMin(me, b, dir, up, lo, hi) {
     return min;
 }
 // When will the free ball reach us (come within 50 u of our x, on its way to our goal)? { t, y } or null. Cheap and rough, like aiThreat.
+// A held-shot rollout should reward a forward lane and mildly favor an upward release
+// when it clears the upper goal obstruction. Flat shots into the pike and releases
+// that drift back toward our own half are explicitly worse than a clean rising arc.
+function aiShotLaneValue(plan, peakForward, pikeHit) {
+    if (pikeHit) return -120;
+    if (peakForward < -40) return -80;
+    const progress = Math.max(0, peakForward);
+    return Math.min(26, progress * 0.035) + (plan === 'shootU' && progress > 70 ? 12 : 0);
+}
+
+// Choose a scoring lane that attacks the space the goalkeeper is NOT covering.
+// The rollout still decides whether a shot actually scores; this only breaks ties
+// between viable releases and gives the AI four recognizable shot profiles.
+function aiShotStyleValue(y, vx, vy, keeper) {
+    const mid = (GOAL_Y0 + GOAL_Y1) / 2;
+    const flat = Math.abs(vy) <= Math.max(35, Math.abs(vx) * 0.35);
+    let style;
+    if (y > mid + (GOAL_Y1 - mid) * 0.3 && flat)
+        style = 'sweep';
+    else if (y > mid && vy > Math.abs(vx) * 0.45)
+        style = 'plunge';
+    else if (y < mid && flat)
+        style = 'driving';
+    else if (vy < -Math.max(45, Math.abs(vx) * 0.35))
+        style = 'rising';
+    else
+        style = 'neutral';
+
+    if (style === 'neutral') return { style, value: 0 };
+    if (!keeper || !Number.isFinite(keeper.y)) return { style, value: 5 };
+    const keeperIsLow = keeper.y > mid;
+    const shotIsHigh = y < mid;
+    const attacksOpenLane = keeperIsLow === shotIsHigh;
+    // A goalkeeper close to the goal line matters more than one caught upfield.
+    const proximity = Math.max(0, Math.min(1, 1 - keeper.goalDistance / (W * 0.28)));
+    const value = 5 + (attacksOpenLane ? 16 : -5) * proximity;
+    return { style, value };
+}
+
 // ---- which body are we thinking about? ----
 // There can be several balls on the field: the death ball and any decoys. A decoy scores like the death ball but never kills. Every prediction and look-ahead below works on ONE body, AIB:
 // the one we are tethered to, else the one that will reach our goal soonest, else (if the death ball is not on our half) the nearest decoy on our half, else the death ball. The death ball is the only
@@ -764,8 +803,14 @@ function aiHeldKeys(me, b, hs, k) {
         hs.dashT = hs.t;
         hs.nd = (hs.nd || 0) + 1;
     }
-    if ((shoot || loop || whip) && hs.n % 2 === 0 && (hs.dashT !== null ? hs.t - hs.dashT > 0.14 : hs.t > (loop ? 0.35 : 0.4)) && (!whip || (hs.nd || 0) >= 2) && (aiFlight(tb, me.team) || aiBallHit(tb, me) >= AI_HIT_MIN))
-        k.z = false;                           // it will score (or hit an enemy that cannot get out of the way): let go
+    // A deliberate overhand is not just a quick release: keep shaping the ball while
+    // it is still being pulled through the forward arc. The extra window lets the AI
+    // move the contact point farther upfield and react to a defender's commitment.
+    const overhandShape = plan === 'loopO' && hs.t < 0.78 && !aiRisky(tb, me) &&
+        (tb.y > me.y - 35 || Math.hypot(tb.vx, tb.vy) < 1050);
+    if (overhandShape) k.x = true;              // weighted pull helps draw the ball down/nearer during the shaping window
+    if ((shoot || loop || whip) && hs.n % 2 === 0 && (hs.dashT !== null ? hs.t - hs.dashT > 0.14 : hs.t > (loop ? (plan === 'loopO' ? 0.72 : 0.35) : 0.4)) && (!whip || (hs.nd || 0) >= 2) && (aiFlight(tb, me.team) || aiBallHit(tb, me) >= AI_HIT_MIN))
+        k.z = false;                           // release only after the overhand has had time to shape, unless it becomes unsafe
     else if (hs.t > (loop || whip ? AI_LOOP_MAX : AI_HOLD_MAX) && (plan !== 'pull' || !pulling) && plan !== 'push' && !aiRisky(tb, me))
         k.z = false;                           // could not line it up: give it up (but never into a bad spot: only a meter about to run out lets go of a ball that would end up in or near our goal)
     else if (hs.t > AI_STALL_MAX && plan === 'push' && !aiRisky(tb, me))
@@ -1037,7 +1082,7 @@ function* aiJumpJob(me0, frozen, delays, modes, out, styles = [0], robust = fals
         Object.assign(out, { ok: true, mode: best.mode, taps: best.taps, delay: best.delay, rescue: best.rescue });
 }
 function* aiHeldJob(me0, hs0, out) { // the best held plan from here (after the ticks this job takes)
-    const S = aiSimNew(me0), hs = { ...hs0 }, plans = aiCanDash(me0, hs0) ? ['shootU', 'shootF', 'sling', 'loopO', 'loopU', 'pull', 'push', 'hold', ...(hs0.opportunistic ? ['tap'] : []), 'drop', ...(AI_WHIP && me0.dashMin === 0 && me0.dashSlot() >= 0 && !(hs0.nd > 0) ? Object.keys(AI_WHIPS) : [])] : ['sling', 'slingU', 'loopO', 'loopU', 'pull', 'push', 'hold', ...(hs0.opportunistic ? ['tap'] : []), 'drop'], s = aiSide(me0), x0 = S.b.x;
+    const S = aiSimNew(me0), hs = { ...hs0 }, plans = aiCanDash(me0, hs0) ? ['shootU', 'shootF', 'sling', 'loopO', 'loopU', 'pull', 'push', 'hold', 'tap', 'drop', ...(AI_WHIP && me0.dashMin === 0 && me0.dashSlot() >= 0 && !(hs0.nd > 0) ? Object.keys(AI_WHIPS) : [])] : ['sling', 'slingU', 'loopO', 'loopU', 'pull', 'push', 'hold', 'tap', 'drop'], s = aiSide(me0), x0 = S.b.x;
     let n = 0;
     const R = out.race || null, atk = aiLeft(me0.team) ? 1 : -1; // R: another body about to score on us (see aiOtherThreat); atk: the goal we attack
     for (let i = 0; i < AI_PRE_H; i++) {       // we carry on with the current plan meanwhile
@@ -1070,16 +1115,20 @@ function* aiHeldJob(me0, hs0, out) { // the best held plan from here (after the 
     }
     for (const [plan, wv, pd] of variants) {
         const V = aiSimFork(S), h = { ...hs, plan, warp: wv, plink: pd };
-        let minD = 1e9, minY = 1e9, minHome = 1e9, v = null, relT = Infinity, scoreT = Infinity, relX = 0, dead = false; // minHome: the ball's closest approach to our goal line
+        let minD = 1e9, minY = 1e9, minBallY = 1e9, minHome = 1e9, v = null, relT = Infinity, scoreT = Infinity, relX = 0, dead = false, releaseX = 0, peakForward = 0, pikeHit = false, releaseHit = 0; // track both player and ball ceiling clearance
         const steps = plan === 'loopO' || plan === 'loopU' || AI_WHIPS[plan] ? AI_LOOP_STEPS : AI_HELD_STEPS; // a loop needs time to come round
         for (let i = 0; i < steps && v === null; i++) {
             const k = aiNoKeys();
             if (!V.me.onBall) {                // let go: where does it go, and does it then hit us?
                 relT = AI_PRE_H + i;
                 relX = V.me.x;
+                releaseX = V.b.x;
+                peakForward = 0;
+                pikeHit = false;
+                releaseHit = aiBallHit(V.b, V.me);
                 const rest = aiRestFromOwn(V.b, V.me.team);   // a toss that ends up upfield is a fine thing to do with a ball we cannot score with; dropping it near our own goal is not
                 const restV = rest > NETX + 40 ? 30 : rest > NETX * 0.6 ? 0 : -60 * (1 - rest / (NETX * 0.6));
-                v = Math.max(aiFlight(V.b, V.me.team) ? 200 - i * 0.05 : -40 + restV, aiBallHit(V.b, V.me) * (ai[V.me.id].chuck ? AI_CHUCK_MULT : 1) - 40) - (aiFlight(V.b, 1 - V.me.team) ? 300 : 0);
+                v = Math.max(aiFlight(V.b, V.me.team) ? 200 - i * 0.05 : -40 + restV, releaseHit * (ai[V.me.id].chuck ? AI_CHUCK_MULT : 1) - 40) - (aiFlight(V.b, 1 - V.me.team) ? 300 : 0);
                 let dk = null;
                 for (let j = 0; j < AI_AFTER_STEPS; j++) {
                     if (j % 8 === 0) {                 // after letting go the AI dodges (see aiFree): judge the release with that, not with the AI standing frozen
@@ -1095,6 +1144,9 @@ function* aiHeldJob(me0, hs0, out) { // the best held plan from here (after the 
                     const pv = V.b.vy > 0 ? Math.atan2(V.b.vy, Math.abs(V.b.vx)) : 0; // how steeply the ball is falling (for the plunge preference below)
                     const by0 = V.b.y, bvx0 = V.b.vx, bvy0 = V.b.vy; // (the ball as it is about to cross the line: where in the goal, and how flat)
                     const sc = aiSimStep(V, kk);
+                    peakForward = Math.max(peakForward, (V.b.x - releaseX) * s);
+                    const nearPike = s > 0 ? V.b.x > W - PL - BALL_R - 5 : V.b.x < PL + BALL_R + 5;
+                    if (nearPike && V.b.y < GOAL_Y0 + LEDGE_T + BALL_R) pikeHit = true;
                     minD = Math.min(minD, aiGap(V));
                     minY = Math.min(minY, V.me.y);
                     minHome = Math.min(minHome, aiLeft(V.me.team) ? V.b.x : W - V.b.x);
@@ -1106,7 +1158,14 @@ function* aiHeldJob(me0, hs0, out) { // the best held plan from here (after the 
                     if (sc !== null) {
                         if (sc === V.me.team) {
                             scoreT = relT + j + 1;
-                            v += (ai[V.me.id].plunge || 0) * Math.min(1, pv / (Math.PI / 3)); // plunge shots (a boss trait, ai[i].plunge): a score that comes down steeply is worth more
+                            const goalX = atk > 0 ? W : 0;
+                            const guard = V.foes.reduce((best, foe) => {
+                                const goalDistance = Math.abs(goalX - foe.x);
+                                return !best || goalDistance < best.goalDistance ? { y: foe.y, goalDistance } : best;
+                            }, null);
+                            const shotStyle = aiShotStyleValue(by0, bvx0, bvy0, guard);
+                            v += shotStyle.value;
+                            v += (ai[V.me.id].plunge || 0) * Math.min(1, pv / (Math.PI / 3)); // campaign plunge preference
                             const mid = (GOAL_Y0 + GOAL_Y1) / 2, flat = Math.abs(bvy0) < 0.35 * Math.abs(bvx0);
                             if (flat && by0 < mid)                  // DRIVING (ai[i].drive): a flat, fast shot into the top half of the goal
                                 v += (ai[V.me.id].drive || 0) * Math.min(1, Math.abs(bvx0) / 700);
@@ -1119,6 +1178,29 @@ function* aiHeldJob(me0, hs0, out) { // the best held plan from here (after the 
                     if (++n % AI_SLICE_H === 0)
                         yield;
                 }
+                if (relT < Infinity)
+                    v += aiShotLaneValue(plan, peakForward, pikeHit);
+                // A short tap can be a deliberate aerial set: release a modest,
+                // recoverable ball, then re-grapple-hop into a stronger follow-up
+                // instead of forcing a weak ceiling-bound shot immediately.
+                if (plan === 'tap' && relT < Infinity) {
+                    const setSpeed = Math.hypot(V.b.vx, V.b.vy);
+                    const setRoom = (NETX - V.b.x) * s;
+                    const setGap = Math.hypot(V.b.x - V.me.x, V.b.y - V.me.y);
+                    const recoverableSet = V.b.y < aiFloorY(V.b.x) - 115 && V.b.y > V.b.r + 85 &&
+                        setSpeed > 70 && setSpeed < 420 && setRoom > 110 &&
+                        setGap < 430 && !aiRisky(V.b, V.me);
+                    if (recoverableSet) v += 24;
+                    else if (releaseHit < AI_HIT_MIN && !pikeHit && scoreT === Infinity)
+                        v -= 145; // a loose aerial toss is not a scoring attempt merely because it crossed the net
+                }
+                // A release that simply gifts a slow/high ball to the opponent is worse than
+                // keeping the tether and shaping a real attack. Score/hit rollouts already
+                // carry their own reward and are exempt from this possession penalty.
+                if (relT < Infinity && v < 180 && releaseHit < AI_HIT_MIN && !pikeHit && scoreT === Infinity &&
+                    (V.b.x - NETX) * s > 35 && Math.hypot(V.b.vx, V.b.vy) < 560 &&
+                    V.b.y < aiFloorY(V.b.x) - 180)
+                    v -= 175;
                 if (R && !dead && scoreT === Infinity) { // did not score inside the look-ahead: does it still, later? (only worth knowing in a race)
                     const e = aiRollEnd(V.b);
                     if (e.end === atk)
@@ -1140,6 +1222,7 @@ function* aiHeldJob(me0, hs0, out) { // the best held plan from here (after the 
             }
             minD = Math.min(minD, aiGap(V));
             minY = Math.min(minY, V.me.y);
+            minBallY = Math.min(minBallY, V.b.y);
             minHome = Math.min(minHome, aiLeft(V.me.team) ? V.b.x : W - V.b.x);
             if (++n % AI_SLICE_H === 0)
                 yield;
@@ -1172,7 +1255,12 @@ function* aiHeldJob(me0, hs0, out) { // the best held plan from here (after the 
         if (minHome < NETX * AI_GOAL_BUFFER)
             v -= (NETX * AI_GOAL_BUFFER - minHome) * AI_GOAL_PEN; // dragged or swung the ball right up to our own goal line: even if it did not go in during the look-ahead, that is a coin flip we do not need
         if (minY < AI_CEIL_MARGIN)
-            v -= (AI_CEIL_MARGIN - minY) * AI_CEIL_PEN; // a plan that flings us up into the ceiling (fast ball + rope) ends with us and the ball in the same corner
+            v -= (AI_CEIL_MARGIN - minY) * AI_CEIL_PEN;
+        // A release that simply sends the ball into the ceiling usually gives
+        // away possession and creates no useful follow-up. Penalize the ball's
+        // ceiling skim independently of the player's own altitude.
+        if (minBallY < ball.r + 54)
+            v -= (ball.r + 54 - minBallY) * 1.25;
         if (AI_LOW && !AI_WHIPS[plan] && minY < AI_ALT_SOFT) v -= (AI_ALT_SOFT - minY) * AI_ALT_PEN; // stay low: coming down from a high float is where shots get through
         if (me0.counterT > 0) { // the Aerial Counter Boost is charged: the release is boosted (it is in the look-ahead already), so shoot it rather than sit on it
             if (v >= 90 && /^(shoot|sling|loop|whip)/.test(plan))
@@ -1263,6 +1351,14 @@ const AI_MOBILITY_COOLDOWN = 1.0;
 function aiMobilityKeys(me, M, k) {
     M.t += DT;
     const t = M.t;
+    if (M.kind === 'weighted-cross' && t >= 0.45) {
+        // The weighted grapple is the launch, not the whole crossing. Once the
+        // floor anchor has released, keep steering laterally through the upper
+        // net opening instead of wasting the launch by returning to normal AI.
+        k.z = false; k.x = false; k.up = true;
+        k.l = M.dir < 0; k.r = M.dir > 0;
+        return;
+    }
     if (M.kind === 'wall-arrest') {
         k.z = t < 0.42;
         k.x = false;
@@ -1290,7 +1386,7 @@ function aiMobilityAnchor(me, kind) {
     if (kind === 'wall') return !me.ropeGround && (me.rope.x <= 2 * PL || me.rope.x >= W - 2 * PL);
     return false;
 }
-function aiMobilityValue(S, targetStart, start) {
+function aiMobilityValue(S, targetStart, start, crossingRace = false) {
     const target = S.b;
     const dx = target.x - S.me.x, dy = target.y - S.me.y;
     const d = Math.hypot(dx, dy) || 1;
@@ -1302,10 +1398,18 @@ function aiMobilityValue(S, targetStart, start) {
     const verticalFit = Math.max(-100, 100 - Math.max(0, Math.abs(dy) - 180) * 0.35);
     const heightGain = start.y - S.me.y;
     const upwardSpeed = Math.max(0, -S.me.vy);
-    return (startD - endD) * 0.8 + toward * 0.22 + verticalFit * 0.12 + heightGain * 0.22 + upwardSpeed * 0.10;
+    const approach = (startD - endD) * 0.8 + toward * 0.22 + verticalFit * 0.12 + heightGain * 0.22 + upwardSpeed * 0.10;
+    if (!crossingRace) return approach;
+    const startSide = Math.sign(start.x - NETX), endSide = Math.sign(S.me.x - NETX);
+    const crossed = startSide && endSide && startSide !== endSide;
+    const netProgress = Math.abs(start.x - NETX) - Math.abs(S.me.x - NETX);
+    // A cross-arena scramble is won by getting over the net, not by making a
+    // small diagonal improvement in Euclidean distance while remaining stuck.
+    return approach + netProgress * 2.4 + (crossed ? 950 : 0);
 }
-function* aiMobilityJob(me0, frozen, target, out) {
+function* aiMobilityJob(me0, frozen, target, out, crossingRace = false) {
     const base = aiSimNew(me0), start = { x: base.me.x, y: base.me.y }, targetStart = { x: base.b.x, y: base.b.y };
+    const horizon = crossingRace ? 180 : AI_MOBILITY_HORIZON;
     let n = 0;
     for (let i = 0; i < AI_PRE; i++) {
         aiSimStep(base, frozen);
@@ -1315,36 +1419,46 @@ function* aiMobilityJob(me0, frozen, target, out) {
     // Baselines are important: a grapple is not automatically better than running.
     for (const dir of [-1, 0, 1]) for (const jump of [false, true]) {
         const V = aiSimFork(base);
-        for (let i = 0; i < AI_MOBILITY_HORIZON; i++) {
+        for (let i = 0; i < horizon; i++) {
             const k = aiNoKeys(); k.l = dir < 0; k.r = dir > 0; k.up = jump && i < 52;
             aiSimStep(V, k);
             if (aiDead(V)) break;
             if (++n % AI_SLICE === 0) yield;
         }
-        if (!aiDead(V)) candidates.push({ kind: jump ? 'baseline-jump' : 'baseline-run', dir, value: aiMobilityValue(V, targetStart, start) });
+        if (!aiDead(V)) {
+            const kind = jump ? 'baseline-jump' : 'baseline-run';
+            const bias = typeof aiPlannerMobilityBias === 'function' ? aiPlannerMobilityBias(me0, kind, crossingRace, aiUrgent(me0) ? 1 : 0) : 0;
+            candidates.push({ kind, dir, value: aiMobilityValue(V, targetStart, start) + bias, plannerBias: bias });
+        }
     }
     const baseline = candidates.length ? candidates.reduce((m, q) => Math.max(m, q.value), -1e9) : -100;
     let best = null;
     // Weighted launches off the floor: straight up and diagonally steered in either direction.
-    for (const dir of [-1, 0, 1]) for (const reverse of [false, true]) {
-        const V = aiSimFork(base), M = { kind: 'weighted-floor', dir, reverse, t: 0 }, launch = { ok: false, invalid: false };
-        for (let i = 0; i < AI_MOBILITY_HORIZON; i++) {
-            const k = aiNoKeys(); aiMobilityKeys(V.me, M, k);
+    for (const dir of (crossingRace ? [Math.sign(targetStart.x - start.x)] : [-1, 0, 1])) for (const reverse of [false, true]) {
+        const V = aiSimFork(base), M = { kind: crossingRace ? 'weighted-cross' : 'weighted-floor', dir, reverse, t: 0 }, launch = { ok: false, invalid: false };
+        for (let i = 0; i < horizon; i++) {
+            const k = aiNoKeys();
+            aiMobilityKeys(V.me, M, k);
             aiSimStep(V, k);
             if (V.me.onBall || V.me.tball) { launch.invalid = true; break; }
             if (V.me.ropeGround && V.me.rope) launch.ok = true;
             if (aiDead(V)) break;
             if (++n % AI_SLICE === 0) yield;
         }
+        // The rollout is only the launch decision window. The live executor carries
+        // momentum through the full crossing, so requiring a complete net crossing
+        // inside this short simulation rejected every useful launch.
         if (launch.ok && !launch.invalid && !aiDead(V)) {
-            const value = aiMobilityValue(V, targetStart, start);
-            if (!best || value > best.value) best = { kind: 'weighted-floor', dir, reverse, value, anchor: 'floor' };
+            const kind = crossingRace ? 'weighted-cross' : 'weighted-floor';
+            const plannerBias = typeof aiPlannerMobilityBias === 'function' ? aiPlannerMobilityBias(me0, kind, crossingRace, aiUrgent(me0) ? 1 : 0) : 0;
+            const value = aiMobilityValue(V, targetStart, start, crossingRace) + plannerBias;
+            if (!best || value > best.value) best = { kind, dir, reverse, value, plannerBias, anchor: 'floor' };
         }
     }
     // Wall tethering is only considered while airborne and close enough that a wall
     // can actually be the nearest hook. It is accepted only if the live physics
     // confirms a wall pivot and the player survives the fall/approach.
-    if (!base.me.ground) for (const dir of [-1, 1]) {
+    if (!crossingRace && !base.me.ground) for (const dir of [-1, 1]) {
         const V = aiSimFork(base), M = { kind: 'wall-arrest', dir, t: 0 }, anchor = { ok: false };
         for (let i = 0; i < 30; i++) {
             const k = aiNoKeys(); aiMobilityKeys(V.me, M, k);
@@ -1361,19 +1475,42 @@ function* aiMobilityJob(me0, frozen, target, out) {
                 if (++n % AI_SLICE === 0) yield;
             }
             if (!aiDead(V)) {
-                const value = aiMobilityValue(V, targetStart, start);
-                if (!best || value > best.value) best = { kind: 'wall-arrest', dir, value, anchor: 'wall' };
+                const plannerBias = typeof aiPlannerMobilityBias === 'function' ? aiPlannerMobilityBias(me0, 'wall-arrest', crossingRace, aiUrgent(me0) ? 1 : 0) : 0;
+                const value = aiMobilityValue(V, targetStart, start) + plannerBias;
+                if (!best || value > best.value) best = { kind: 'wall-arrest', dir, value, plannerBias, anchor: 'wall' };
             }
         }
     }
-    if (best && best.value >= baseline + AI_MOBILITY_MIN_GAIN) {
+    const requiredGain = typeof aiPlannerMobilityThreshold === 'function' ? aiPlannerMobilityThreshold(me0, crossingRace) : AI_MOBILITY_MIN_GAIN;
+    if (best && (crossingRace || best.value >= baseline + requiredGain)) {
         out.ok = true;
         out.plan = best;
         out.gain = best.value - baseline;
+        if (typeof aiPlannerRecord === 'function')
+            aiPlannerRecord(me0, 'mobility-selection', { action: best.kind, plannerBias: best.plannerBias || 0, gain: out.gain, crossingRace });
     } else {
         out.reason = best ? 'insufficient-advantage' : 'no-valid-surface-anchor';
         out.gain = best ? best.value - baseline : null;
     }
+}
+
+// When a loose ball has cleared both players, the next play is a race for possession,
+// not another invade. This symmetric test lets either AI break off combat and pursue it.
+function aiLooseBallRace(me) {
+    if (players.some(q => q.alive && q.onBall && q.tball === ball)) return false;
+    const foes = players.filter(q => q.alive && q.team !== me.team);
+    if (!foes.length) return false;
+    const foe = foes.reduce((best, q) => !best || Math.hypot(q.x - ball.x, q.y - ball.y) < Math.hypot(best.x - ball.x, best.y - ball.y) ? q : best, null);
+    const a = ball.x - me.x, b = ball.x - foe.x;
+    const myGap = Math.hypot(a, ball.y - me.y), foeGap = Math.hypot(b, ball.y - foe.y);
+    // An unattended ball is a race even when it lies between the players or
+    // one AI is already on the ball's half. Requiring both players to be on the
+    // same horizontal side of it incorrectly left the attacking-side AI in its
+    // ordinary combat/stand-off plan. Keep a minimum separation so this does
+    // not steal normal close-range grapple attempts.
+    const maxRaceGap = Math.max(1800, W * 0.9);
+    return myGap > 135 && foeGap > 135 && myGap < maxRaceGap && foeGap < maxRaceGap &&
+        (Math.abs(a) > 75 || Math.abs(b) > 75);
 }
 
 function aiFree(i, me, A, k) { // keys for an AI that is not tethered
@@ -1382,9 +1519,22 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
     A.tempoJumpCool = Math.max(0, (A.tempoJumpCool || 0) - DT);
     A.tempoJumpPulse = Math.max(0, (A.tempoJumpPulse || 0) - DT);
     A.tempoWeightCool = Math.max(0, (A.tempoWeightCool || 0) - DT);
-    const s = aiSide(me), b = AIB, dx = b.x - me.x, away = (me.x - NETX) * s > 0; // away: we are over the net, on their half (a dash shot carries us there)
-    const left = aiLeft(me.team), lo = left || away ? me.r : NETX + me.r, hi = left && !away ? NETX - me.r : W - me.r; // the room to dodge in: our half, or the whole arena when we are on theirs (the dodge model clamps to it, so a clamp to the wrong half 'teleports' us to the net and hides the ball)
-    const mine = (b.x - NETX) * s < 40 || (away && Math.abs(b.x - me.x) < 450);        // the ball is on our half (or right at the net)
+    const s = aiSide(me), raceBall = aiLooseBallRace(me), b = raceBall ? ball : AIB, dx = b.x - me.x, away = (me.x - NETX) * s > 0; // away: we are over the net, on their half (a dash shot carries us there)
+    const left = aiLeft(me.team), lo = left || away || raceBall ? me.r : NETX + me.r, hi = left && !away && !raceBall ? NETX - me.r : W - me.r; // the room to dodge in: our half, or the whole arena when racing across the net
+    const mine = raceBall || (b.x - NETX) * s < 40 || (away && Math.abs(b.x - me.x) < 450); // a clear loose-ball scramble overrides combat and home-half waiting
+    if (raceBall) {
+        AIB = A.fb = ball; // forecasts and grapple-arrival checks must follow the real ball, not a nearby decoy
+        // A loose-ball race invalidates every opponent-targeted invade. In
+        // particular, Bow/Bat matchups must never keep two AIs fighting while
+        // the ball is unattended on the other side of the arena.
+        A.E = A.X = A.V = A.R = A.M = null;
+        if (A.job && A.job.kind !== 'held' && !(A.job.kind === 'mobility' && A.job.crossingRace)) { A.job = null; A.out = null; }
+        // Preserve both the evaluator and its committed executor. Cancelling either
+        // every race tick makes a crossing impossible to complete.
+        if (A.M && A.M.kind !== 'weighted-cross') A.M = null;
+        A.invadePressureT = 0;
+        A.invCool = Math.max(0, A.invCool || 0);
+    }
     const heldNear = players.some(q => q.team !== me.team && q.alive && q.onBall && q.tball === ball) && (mine || Math.abs(ball.x - NETX) < 300); // an enemy has the ball near the net: it can be swung down at our goal
     const neutralBall = Math.hypot(ball.vx, ball.vy) < 38 && Math.abs(ball.x - NETX) < 220;
     A.neutralBallWait = neutralBall ? (A.neutralBallWait || 0) + DT : 0;
@@ -1423,32 +1573,35 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
             if ((me.ground && A.V.t > (A.V.run || 0) + 0.3) || A.V.done) {
                 A.V = null;
                 A.invCool = AI_INVADE_CD;
+                A.invadePressureT = Math.max(A.invadePressureT || 0, 2.4);
                 A.cool = 0.3;
             }
             return;
         }
     }
     if (A.M) { // carry out a mobility macro only for its short, simulated window
-        const threat = aiDodge(me, ball, lo, hi);
+        const threat = (raceBall && A.M.kind === 'weighted-cross') ? null : aiDodge(me, ball, lo, hi);
         if (threat) {
             A.M = null; A.mobilityCool = 0.35;
             k.l = threat.dir < 0; k.r = threat.dir > 0; k.up = threat.up;
             A.grappleMobilityDecision = { tick: aiTickN, status: 'aborted', reason: 'ball-threat' };
             return;
         }
-        if ((A.M.kind === 'wall-arrest' && (me.ground || !me.rope || me.onBall)) ||
+        const crossedForRace = A.M.kind === 'weighted-cross' && raceBall && A.M.startSide && Math.sign(me.x - NETX) !== A.M.startSide;
+        if (crossedForRace || (A.M.kind === 'weighted-cross' && A.M.t > (A.M.commitDuration || 3.0)) ||
+            (A.M.kind === 'wall-arrest' && (me.ground || !me.rope || me.onBall)) ||
             (A.M.kind === 'weighted-floor' && A.M.t > 0.14 && !me.rope && !me.pending)) {
             A.M = null; A.mobilityCool = AI_MOBILITY_COOLDOWN;
         } else {
             aiMobilityKeys(me, A.M, k);
-            if (A.M.t > 0.48 || (A.M.kind === 'wall-arrest' && A.M.t > 0.42 && !me.rope)) {
+            if ((A.M.kind === 'weighted-cross' && A.M.t > (A.M.commitDuration || 3.0)) || (A.M.kind !== 'weighted-cross' && A.M.t > (A.M.commitDuration || 0.48)) || (A.M.kind === 'wall-arrest' && A.M.t > 0.42 && !me.rope)) {
                 A.M = null; A.mobilityCool = AI_MOBILITY_COOLDOWN;
             }
             return;
         }
     }
     if (A.job && A.job.kind === 'mobility') {
-        const J = A.job, threat = aiDodge(me, ball, lo, hi);
+        const J = A.job, threat = J.crossingRace ? null : aiDodge(me, ball, lo, hi);
         if (threat) {
             A.job = null; A.mobilityCool = 0.35;
             k.l = threat.dir < 0; k.r = threat.dir > 0; k.up = threat.up;
@@ -1460,7 +1613,7 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
         if (J.done && J.age >= AI_PRE) {
             A.job = null;
             if (J.out.ok) {
-                A.M = { ...J.out.plan, t: 0 };
+                A.M = { ...J.out.plan, t: 0, commitDuration: typeof aiPlannerCommitDuration === 'function' ? aiPlannerCommitDuration(me, J.out.plan.kind) : undefined, startSide: Math.sign(me.x - NETX) };
                 A.grappleMobilityDecision = { tick: aiTickN, status: 'committed', ...J.out.plan, gain: J.out.gain };
                 aiMobilityKeys(me, A.M, k);
             } else {
@@ -1481,6 +1634,7 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
             A.job = null;
             if (J.out.ok && J.tgt.alive) {
                 A.V = { t: 0, taps: J.out.taps, run: J.out.run, tgt: J.tgt, kind: J.out.kind };
+                A.invadePressureT = Math.max(A.invadePressureT || 0, 3.2);
                 aiStats.invades++;
                 aiInvKeys(me, A.V.tgt, A.V, k);
             } else
@@ -1560,7 +1714,7 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
         }
         return;
     }
-    const grip0 = aiCanGrip(me), mate = AI_TEAMWORK ? aiYield(me, b) : null;
+    const grip0 = aiCanGrip(me), mate = !raceBall && AI_TEAMWORK ? aiYield(me, b) : null;
     if (mate) {                                // a teammate has this ball (or is better placed): back them up (cover behind them) and stay clear of the death ball
         const anchor = s > 0 ? Math.min(b.x, mate.x) : Math.max(b.x, mate.x);
         const tx = Math.max(lo + 24, Math.min(hi, anchor - s * AI_SUPPORT_GAP));
@@ -1589,7 +1743,21 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
         return;
     }
     A.retCool = Math.max(0, (A.retCool || 0) - DT);
-    if (AI_AWAY && away) { // across the net: crash somebody if a look-ahead finds a hard hit, grab the ball if it is close, otherwise get home
+    A.invadePressureT = Math.max(0, (A.invadePressureT || 0) - DT);
+    A.splitLaunchT = Math.max(0, (A.splitLaunchT || 0) - DT);
+    // A strategic split is not just a stationary decoy: commit the active,
+    // forward division to an invade while its rear copy remains home as cover.
+    if (!raceBall && A.splitLaunchT > 0 && me.clones && me.clones.length && me.ground && grip0 && !A.job && A.invCool <= 0 && aiInvadeSafe(me)) {
+        const launchTarget = aiInvadeTarget(me, ball);
+        if (launchTarget) {
+            A.out = {};
+            A.job = { kind: 'invade', gen: aiInvadeGen(me, aiNoKeys(), launchTarget, A.out), out: A.out, tgt: launchTarget, frozen: aiNoKeys(), age: 0, done: false, splitLaunch: true };
+            A.splitLaunchT = 0;
+            Object.assign(k, aiNoKeys());
+            return;
+        }
+    }
+    if (!raceBall && AI_AWAY && away) { // across the net: crash somebody only when no loose-ball race is active
         const tgt = aiInvadeTarget(me, b);
         if (me.ground && grip0 && tgt && A.invCool <= 0 && aiInvadeSafe(me)) {
             A.out = {};
@@ -1597,14 +1765,20 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
             Object.assign(k, aiNoKeys());
             return;
         }
-        const ballClose = grip0 && Math.hypot(b.x - me.x, b.y - me.y) < 380;
-        if (!ballClose && A.retCool <= 0) {
+        const ballClose = grip0 && Math.hypot(b.x - me.x, b.y - me.y) < 560;
+        const keepPressure = (A.invadePressureT || 0) > 0;
+        if (keepPressure && !ballClose && me.ground) {
+            const pressureTarget = aiInvadeTarget(me, b);
+            if (pressureTarget) { const px = pressureTarget.x - me.x; k.l = px < -12; k.r = px > 12; k.up = pressureTarget.y < me.y - 65; }
+            return;
+        }
+        if (!ballClose && !keepPressure && A.retCool <= 0) {
             if (!me.ground) { A.R = { t: 0, j: 0, taps: 3, run: 0 }; aiRetreatKeys(me, A.R, k); return; }
             A.out = {};
             A.job = { kind: 'retreat', gen: aiRetreatJob(me, aiNoKeys(), A.out), out: A.out, frozen: aiNoKeys(), age: 0, done: false };
             return;
         }
-    } else if (AI_AWAY && !heldNear && !players.some(q => q !== me && q.team === me.team) && grip0 && me.ground && A.invCool <= 0 && aiInvadeSafe(me)) { // 1v1: an enemy holding the ball is busy: go and crash them
+    } else if (!raceBall && AI_AWAY && !heldNear && !players.some(q => q !== me && q.team === me.team) && grip0 && me.ground && A.invCool <= 0 && aiInvadeSafe(me)) { // 1v1: an enemy holding the ball is busy: go and crash them
         const tgt = aiInvadeTarget(me, b);
         if (tgt && (tgt.onBall || aiInvadeEager(me, tgt))) {
             A.out = {};
@@ -1617,7 +1791,8 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
     const grip = aiCanGrip(me), ready = grip && me.ground && (A.cool <= 0 || b !== A.heldBody) && (A.jcool || 0) <= 0, cnt = ready && aiCounterable(me, b), arr = ready ? (aiArrival(me) || (cnt ? aiCounterArrival(me) : null) || aiInterceptArrival(me)) : null; // (the sulking cooldown after a throw only applies to the body we just threw) // (no grip, no grab: with the grapple spent or locked out we only keep clear)
     A.grappleDecision = { tick: aiTickN, status: arr ? 'evaluating' : 'not-seeking', reason: arr ? (arr.kind || 'incoming-shot') : !me.ground ? 'not-grounded' : me.gCool > 0 ? 'grapple-cooldown' : me.gCharge <= AI_GRIP_MIN ? 'grip-meter-low' : A.cool > 0 && b === A.heldBody ? 'post-release-cooldown' : A.jcool > 0 ? 'jump-recovery' : 'no-predicted-window' };
     const urgent = arr ? aiUrgent(me) : false; // goal-bound shots may use the graze-rescue rollout; ordinary passes must pass the clean-grab safety test
-    if (arr && arr.t > (urgent ? 0.1 : 0.3) && arr.t < 1.9) {
+    const ballAcrossNet = (me.x - NETX) * (ball.x - NETX) < 0;
+    if (arr && (!raceBall || !ballAcrossNet && Math.hypot(ball.x - me.x, ball.y - me.y) < 420) && arr.t > (urgent ? 0.1 : 0.3) && arr.t < 1.9) {
         // launch as early as the reaction time allows, then later: the look-ahead takes the first (earliest) one that latches the ball and holds it. 2 or 4 grapple-jump taps are the usual winners;
         // fast, high shots need the taps, slow ones a plain jump.
         const last = Math.round(arr.t * 120) + 6, delays = [...new Set([0, 6, 14, 24, 36, 50, 66].map(d => Math.max(AI_PRE, AI_PRE + d)).filter(d => d <= last))];
@@ -1651,10 +1826,15 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
         if (!me.ground && me.y < aiFloorY(me.x) - 70 && !aiDodge(me, ball, lo, hi))
             k.x = true;                        // up in the air near the net (a contest that did not land): weight it, drop to the floor fast and get running (the weight key makes us fall quicker)
     }
-    else if (grip && !arr && aiCounterable(me, b) && (cnt0 = aiCounterArrival(me))) { // an opponent's shot is on its way over: stand under where it will pass, ready to jump and grab it out of the air
+    else if (raceBall) {
+        // The loose-ball race outranks generic counter-positioning: the AI must
+        // move to acquire this ball, not stand under a forecast lane or wait for
+        // the opponent to make the first move.
+        const leadX = b.x + Math.max(-100, Math.min(100, b.vx * 0.16));
+        tx = Math.max(lo, Math.min(hi, leadX));
+    } else if (grip && !arr && aiCounterable(me, b) && (cnt0 = aiCounterArrival(me))) { // an opponent's shot is on its way over: stand under where it will pass, ready to jump and grab it out of the air
         tx = Math.max(lo, Math.min(hi, cnt0.x));
-    }
-    else if (AI_CONTEST && grip && mine && !arr && aiUrgent(me)) { // the ball is going in and no jump is planned: go and stand where it will be, do not wait on the midline
+    } else if (AI_CONTEST && grip && mine && !arr && aiUrgent(me)) { // the ball is going in and no jump is planned: go and stand where it will be, do not wait on the midline
         const f = aiForecast(), p = f.path.length ? f.path[Math.min(f.path.length - 1, Math.max(0, aiTickN - f.stamp) + 45)] : b;
         tx = Math.max(lo, Math.min(hi, p.x + (me.x >= p.x ? 1 : -1) * (A.stand || AI_STAND)));
     } else if (grip && mine && Math.abs(dx) < 500) {
@@ -1675,7 +1855,7 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
     // defensive counterplay without overriding urgent saves or active rollouts.
     const tempo = A.tactical && A.tactical.tempo;
     const supportCommit = tempo && tempo.mode === 'support';
-    if (tempo && tempo.allowed && !arr && !aiUrgent(me) && !held &&
+    if (!raceBall && tempo && tempo.allowed && !arr && !aiUrgent(me) && !held &&
         (!mine || supportCommit || tempo.mode === 'equalize' || tempo.mode === 'counter' || tempo.mode === 'stabilize')) {
         const crossing = !!tempo.crossNet && (me.x - NETX) * aiGoalSign(me) < -me.r;
         const tempoLo = crossing ? me.r + 35 : lo + 35;
@@ -1691,7 +1871,7 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
     const spatial = A.sequencePlan && A.sequencePlan.action === 'accelerator' &&
         A.sequencePlan.phase === 'selected' && A.sequencePlan.setupTarget;
     const tacticalIntent = A.tactical && A.tactical.intent;
-    if (spatial && (!tacticalIntent || tacticalIntent === 'reposition' || tacticalIntent === 'support') &&
+    if (!raceBall && spatial && (!tacticalIntent || tacticalIntent === 'reposition' || tacticalIntent === 'support') &&
         !aiUrgent(me) && Math.hypot(ball.x - me.x, ball.y - me.y) > 360 && !A.sp) {
         const sx = Math.max(lo + 90, Math.min(hi - 90, spatial.x));
         tx = sx;
@@ -1703,7 +1883,7 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
     // soft waypoint: immediate saves, planned interceptions, and held-ball
     // execution above retain priority over strategic lane positioning.
     const anticipation = A.tactical && A.tactical.anticipation;
-    if (anticipation && !me.onBall && !arr && !aiUrgent(me) &&
+    if (!raceBall && anticipation && !me.onBall && !arr && !aiUrgent(me) &&
         anticipation.confidence >= 0.22 &&
         (!A.tempoPlan || !A.tempoPlan.allowed || A.tempoPlan.mode === 'counter') &&
         (held || !mine || tacticalIntent === 'reposition' || tacticalIntent === 'support')) {
@@ -1738,7 +1918,7 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
         A.moveStallJump = Math.max(0, A.moveStallJump - DT);
     }
     A.movementDecision = { targetX: tx, targetY: A.tempoPlan && A.tempoPlan.targetY, gap, mine, focusIsDecoy: AIB !== ball, intent: A.tactical && A.tactical.intent || 'legacy', stallT: A.moveStallT || 0,
-        reason: A.tempoPlan ? A.tempoPlan.reason : A.anticipationPlan ? A.anticipationPlan.reason : held ? 'enemy-ball-holder-retreat' : mine ? 'approach-focus' : neutralBall && A.neutralBallWait > 1.0 ? 'neutral-ball-contest' : 'midline-defense', tempoMode: A.tempoPlan && A.tempoPlan.mode };
+        reason: raceBall ? 'cross-arena-loose-ball-race' : A.tempoPlan ? A.tempoPlan.reason : A.anticipationPlan ? A.anticipationPlan.reason : held ? 'enemy-ball-holder-retreat' : mine ? 'approach-focus' : neutralBall && A.neutralBallWait > 1.0 ? 'neutral-ball-contest' : 'midline-defense', tempoMode: A.tempoPlan && A.tempoPlan.mode };
     A.jcool = Math.max(0, (A.jcool || 0) - DT);
     A.idle = mine && Math.hypot(b.vx, b.vy) < 30 ? (A.idle || 0) + DT : 0; // a resting ball on our half that we are not getting anywhere with:
     if (A.idle > 4) {
@@ -1786,13 +1966,28 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
     } else if (AI_MOBILITY && !aiCampaign() && grip && !me.onBall && !me.casts.length && !A.job && !A.E && !A.X && !A.V && A.cool <= 0) {
         A.mobilityCool = Math.max(0, (A.mobilityCool || 0) - DT);
         const targetGap = Math.hypot(b.x - me.x, b.y - me.y);
+        const crossingRace = raceBall && (me.x - NETX) * (b.x - NETX) < 0;
         const nearSurface = me.ground || (!me.ground && (me.x < 170 || me.x > W - 170));
-        // Don't spend a rollout on ordinary close-range catches or while the ball is
-        // already in an interception window. Mobility is setup, not a replacement for ENGAGE.
-        if (A.mobilityCool <= 0 && nearSurface && targetGap > 210 && targetGap < 900) {
+        // Do not try to grapple-hop from the net's foot. Move into open floor
+        // first so the nearest-hook rule can select a floor anchor, then launch
+        // diagonally across the arena. This staging step is persistent and
+        // deliberately suppresses the ordinary UP-to-climb behavior.
+        if (crossingRace && me.ground && Math.abs(me.x - NETX) < 360) {
+            const awayFromNet = me.x < NETX ? -1 : 1;
+            k.l = awayFromNet < 0; k.r = awayFromNet > 0;
+            k.up = false; k.x = false; k.z = false;
+            A.grappleMobilityDecision = { tick: aiTickN, status: 'staging', reason: 'move-to-open-floor-before-weighted-cross', targetGap };
+            return;
+        }
+        const ballBehind = b === ball && (me.x - b.x) * s > 35;
+        const urgentRecovery = ballBehind && targetGap > 115 && targetGap < 1150;
+        // A ball that has already passed us is a recovery sprint, not a normal
+        // approach. Include that case even at shorter range; the weighted-floor
+        // rollout must beat running/jumping before it is committed.
+        if (A.mobilityCool <= 0 && nearSurface && (crossingRace ? targetGap < 1900 : (raceBall ? targetGap > 220 && targetGap < 1900 : ((targetGap > 210 && targetGap < 1100) || urgentRecovery)))) {
             A.out = {};
-            A.job = { kind: 'mobility', gen: aiMobilityJob(me, { ...k }, b, A.out), out: A.out, frozen: { ...k }, age: 0, done: false };
-            A.grappleMobilityDecision = { tick: aiTickN, status: 'evaluating', targetGap };
+            A.job = { kind: 'mobility', crossingRace, gen: aiMobilityJob(me, { ...k }, b, A.out, crossingRace), out: A.out, frozen: { ...k }, age: 0, done: false };
+            A.grappleMobilityDecision = { tick: aiTickN, status: 'evaluating', targetGap, crossingRace };
             return;
         }
     }
@@ -1899,11 +2094,75 @@ function aiParry(me, A) {
     } else
         A.pMiss = AI_PARRY_MISS_T;
 }
+// Bounded planner + loose-ball deadlock escape. Look-ahead jobs normally finish in a
+// handful of slices; if one remains active too long it must not monopolize the
+// controller indefinitely. The fallback is deliberately limited to a nearby,
+// genuinely loose death ball (never a teammate's possession or an enemy carrier).
+function aiStallRecovery(me, A, k) {
+    const held = players.some(q => q.alive && q.onBall && q.tball === ball);
+    const teammateHolding = players.some(q => q !== me && q.alive && q.team === me.team && q.onBall && q.tball === ball);
+    const dist = Math.hypot(ball.x - me.x, ball.y - me.y);
+    const active = me.alive && !me.onBall && !held && !teammateHolding && dist < 920;
+    const WDG = A.__stallWatch || (A.__stallWatch = { x: me.x, y: me.y, t: 0, lastDist: dist });
+    const moved = Math.hypot(me.x - WDG.x, me.y - WDG.y);
+    const closing = dist < WDG.lastDist - 2.5;
+    if (!active || moved > 5 || closing) {
+        WDG.x = me.x; WDG.y = me.y; WDG.t = 0; WDG.lastDist = dist;
+        return false;
+    }
+    WDG.t += DT;
+    WDG.lastDist = dist;
+    if (WDG.t < 0.72) return false;
+
+    // Reclaim control from a stale look-ahead and take a direct, executable step.
+    if (A.job && A.job.kind !== 'held') {
+        A.job = null; A.out = null; A.jcool = Math.max(A.jcool || 0, 0.12);
+    }
+    if (A.E || A.X || A.M || A.V) {
+        A.E = A.X = A.M = A.V = null;
+        A.rescueHold = null;
+    }
+    const dx = ball.x - me.x, dy = ball.y - me.y;
+    k.l = dx < -14; k.r = dx > 14;
+    // If the ball is across the net, jump through the open upper gap rather than
+    // repeatedly running into the net. Short pulses avoid permanent jump-lock.
+    const across = (ball.x - NETX) * aiSide(me) < -me.r;
+    if (across && me.ground && Math.abs(me.x - NETX) < 150) {
+        A.__stallJump = Math.max(A.__stallJump || 0, 0.16);
+    }
+    if ((A.__stallJump || 0) > 0) {
+        k.up = true;
+        A.__stallJump = Math.max(0, A.__stallJump - DT);
+    } else if (me.ground && dy < -125 && Math.abs(dx) < 420) {
+        k.up = true;
+    }
+    if (dist < RANGE - 12 && dist > me.r + ball.r + 8 && aiCanGrip(me) &&
+        (A.cool || 0) <= 0 && (A.jcool || 0) <= 0)
+        k.z = true;
+    A.movementDecision = { targetX: ball.x, targetY: ball.y, gap: dx, mine: true,
+        focusIsDecoy: false, intent: 'stall-recovery', reason: 'loose-ball-deadlock-escape', stallT: WDG.t };
+    // Reset the watchdog only after a real attempt, so it can retry if the first
+    // jump/grapple was blocked but cannot spam an input every frame.
+    if (WDG.t > 1.15) WDG.t = 0.25;
+    return true;
+}
+
 function aiDrive(i) {
     if (i <= aiLastI)
         aiTickN++;                             // a new tick (aiDrive runs once per AI per tick, in order)
     aiLastI = i;
     const me = players[i], A = ai[i], k = aiNoKeys();
+    // Planner watchdog: a generator that monopolizes the decision loop is not a
+    // valid plan. Keep held-ball shaping intact; bound only free-movement jobs.
+    if (A.job && A.job.kind !== 'held') {
+        const limits = { jump: 150, cross: 150, mobility: 210, invade: 240, retreat: 210 };
+        const limit = limits[A.job.kind] || 210;
+        if (A.job.age > limit) {
+            A.job = null; A.out = null;
+            A.jcool = Math.max(A.jcool || 0, 0.12);
+            A.invCool = Math.max(A.invCool || 0, 0.12);
+        }
+    }
     if (typeof aiSequenceAdvance === 'function')
         aiSequenceAdvance(me, A);
     AIB = A.fb = aiPickFocus(me, A);           // initial focus from the established focus rules
@@ -1982,6 +2241,9 @@ function aiDrive(i) {
         }
         aiFree(i, me, A, k);
     }
+    // If ordinary strategy has produced no physical progress toward a nearby
+    // loose death ball, bypass the stand-off fallback and make a direct attempt.
+    aiStallRecovery(me, A, k);
     if (AI_SPECIALS) aiSpecial(me, A, k);
     aiDecoyReflex(me, A, k);
     aiParry(me, A);

@@ -20,8 +20,8 @@ const decoy = sim.run(`(() => { resetMatch(); const me=players[0]; me.x=180; me.
 check(decoy.nearestDecoy && decoy.rejectsBallAnchor, 'nearest decoy and ball anchors are rejected as environmental mobility pivots');
 const close = plan(`const me=players[0]; me.x=180; me.y=FLOOR_Y-me.r; me.ground=true; me.gCharge=4; me.gCool=0; ball.x=190; ball.y=FLOOR_Y-ball.r; ball.vx=0; ball.vy=0; AIB=ball;`);
 check(!close.ok, 'planner does not manufacture a mobility maneuver when the target is already too close');
-const live = sim.run(`(() => { resetMatch(); const me=players[0], A=ai[0]; me.x=180; me.y=FLOOR_Y-me.r; me.ground=true; me.gCharge=4; me.gCool=0; ball.x=520; ball.y=FLOOR_Y-220; ball.vx=0; ball.vy=0; AIB=ball; aiFree(0,me,A,aiNoKeys()); return A.job && A.job.kind; })()`);
-check(live === 'mobility', 'live free-play AI schedules the grapple mobility search when there is setup room');
+const live = sim.run(`(() => { resetMatch(); const me=players[0], A=ai[0]; me.x=180; me.y=FLOOR_Y-me.r; me.ground=true; me.gCharge=4; me.gCool=0; ball.x=520; ball.y=FLOOR_Y-220; ball.vx=0; ball.vy=0; AIB=ball; aiFree(0,me,A,aiNoKeys()); return { job:A.job&&A.job.kind, status:A.grappleMobilityDecision?.status, reason:A.grappleMobilityDecision?.reason }; })()`);
+check(live.status === 'staging' && live.reason === 'move-to-open-floor-before-weighted-cross', 'live free-play AI stages away from the net before searching for a weighted cross');
 const abort = sim.run(`(() => { resetMatch(); const me=players[0], A=ai[0]; me.x=180; me.y=FLOOR_Y-me.r; me.ground=true; me.gCharge=4; me.gCool=0; ball.x=250; ball.y=FLOOR_Y-30; ball.vx=-600; ball.vy=0; AIB=ball; A.M={kind:'weighted-floor',dir:1,t:0}; aiFree(0,me,A,aiNoKeys()); return { active:!!A.M, status:A.grappleMobilityDecision.status, reason:A.grappleMobilityDecision.reason }; })()`);
 check(!abort.active && abort.status === 'aborted' && abort.reason === 'ball-threat', 'an emerging ball threat immediately cancels a mobility macro for defensive movement');
 if (fails) process.exit(1);
