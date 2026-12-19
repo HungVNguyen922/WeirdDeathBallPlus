@@ -401,7 +401,7 @@ const gameMenu = (() => {
     function labelCamp() {
         if (!campBtn || typeof campaign === 'undefined')
             return;
-        campBtn.textContent = campaign.on ? `Campaign: Stage ${campaign.stage + 1}/${campaignStages().length}` : campaignHome.on ? 'Campaign: Menu' : 'Campaign: Off';
+        campBtn.textContent = campaign.on ? (rogueOn() ? `Roguelike: Act ${rogue.act + 1}` : `Campaign: Stage ${campaign.stage + 1}/${campaignStages().length}`) : campaignHome.on ? 'Campaign: Menu' : 'Campaign: Off';
         campBtn.classList.toggle('on', campaign.on || campaignHome.on);
         campBtn.disabled = !!net.on;
         campBtn.title = net.on ? 'The campaign is solo play: leave the online room first.' : campTitle;
@@ -411,7 +411,7 @@ const gameMenu = (() => {
             if (net.on)
                 return;
             if (campaign.on) {
-                gameDialog.ask({ title: 'Quit the campaign?', text: 'The run is lost.', ok: 'Quit', cancel: 'Keep playing', focus: 'cancel' }).then(yes => {
+                gameDialog.ask({ title: rogueOn() ? 'Quit the run?' : 'Quit the campaign?', text: 'The run is lost.', ok: 'Quit', cancel: 'Keep playing', focus: 'cancel' }).then(yes => {
                     if (!yes)
                         return;
                     campaignStop(true);

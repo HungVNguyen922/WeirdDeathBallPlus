@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "updatedAt": "2026-12-17T08:05:42.944Z",
+  "latestEvolution": {
+    "reportPath": "C:\\Users\\hungi\\Documents\\WeirdDeathBallPlus\\training-progress.json",
+    "generation": 63
+  },
+  "currentChampion": {
+    "path": "C:\\Users\\hungi\\Documents\\WeirdDeathBallPlus\\js\\training\\checkpoints\\champion.json",
+    "generation": 59,
+    "fitness": 229.46351882157285,
+    "savedAt": "2026-12-17T07:44:50.996Z"
+  },
+  "latestEvaluation": {
+    "path": "C:\\Users\\hungi\\Documents\\WeirdDeathBallPlus\\js\\training\\evaluations\\latest.json",
+    "note": "Updated only when evaluate-champion.js is run; evolution does not imply a fresh held-out evaluation."
+  }
+}

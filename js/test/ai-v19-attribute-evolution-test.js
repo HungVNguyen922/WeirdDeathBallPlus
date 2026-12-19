@@ -18,5 +18,5 @@ assert(trainer.includes('function genomeChanges(before,after)'),'mutations must 
 assert(trainer.includes('mutationChanges:parentGenome?genomeChanges(parentGenome,child):[]'),'offspring must persist their parent and changed genes');
 assert(dashboardServer.includes('production-v19-progress.json')&&dashboardServer.includes('production-v19-checkpoints'), 'dashboard must follow V19 reports and champion checkpoints');
 assert(dashboardHtml.includes('Attributes C/O/D/T/S')&&dashboardHtml.includes('bestGenomeStats?.activeGenes'), 'dashboard must display attribute deltas and active genome dimensions');
-assert(trainer.includes('v19-incumbent-relative-attribute-selection'),'fitness version must identify the new relative attribute objective');
+assert(trainer.includes('v24-outcome-aware-mobility-and-competitive-selection'),'fitness version must identify the V24 outcome-aware objective');
 console.log('V19 attribute selection, paired production reference, validation gates, and mutation lineage checks passed');

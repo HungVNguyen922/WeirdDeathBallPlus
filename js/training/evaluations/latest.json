@@ -1,0 +1,1569 @@
+{
+  "schema": 1,
+  "kind": "champion-held-out-evaluation",
+  "createdAt": "2026-12-16T23:03:42.811Z",
+  "champion": {
+    "path": "C:\\Users\\hungi\\Documents\\WeirdDeathBallPlus\\js\\training\\checkpoints\\champion.json",
+    "generation": 13,
+    "trainingFitness": 426.15491723355507,
+    "bestEver": true
+  },
+  "config": {
+    "seedsCount": 12,
+    "maxTicks": 7200,
+    "seedBase": 910000,
+    "nativeLoadouts": 10,
+    "sides": [
+      0,
+      1
+    ],
+    "archiveOpponents": 5
+  },
+  "native": {
+    "matches": 24,
+    "wins": 20,
+    "draws": 3,
+    "losses": 1,
+    "winRate": 0.8333333333333334,
+    "averageGoalDifferential": 3,
+    "goalsFor": 95,
+    "goalsAgainst": 23,
+    "averageFitness": 343.9583333333333,
+    "bySide": [
+      {
+        "side": 0,
+        "matches": 12,
+        "wins": 10,
+        "draws": 1,
+        "losses": 1,
+        "winRate": 0.8333333333333334,
+        "averageGoalDifferential": 3,
+        "goalsFor": 48,
+        "goalsAgainst": 12,
+        "averageFitness": 342.5833333333333
+      },
+      {
+        "side": 1,
+        "matches": 12,
+        "wins": 10,
+        "draws": 2,
+        "losses": 0,
+        "winRate": 0.8333333333333334,
+        "averageGoalDifferential": 3,
+        "goalsFor": 47,
+        "goalsAgainst": 11,
+        "averageFitness": 345.3333333333333
+      }
+    ],
+    "byLoadout": [
+      {
+        "loadout": "portal+bat",
+        "matches": 4,
+        "wins": 2,
+        "draws": 2,
+        "losses": 0,
+        "winRate": 0.5,
+        "averageGoalDifferential": 1.5,
+        "goalsFor": 12,
+        "goalsAgainst": 6,
+        "averageFitness": 181
+      },
+      {
+        "loadout": "warp+arrow",
+        "matches": 4,
+        "wins": 4,
+        "draws": 0,
+        "losses": 0,
+        "winRate": 1,
+        "averageGoalDifferential": 4,
+        "goalsFor": 18,
+        "goalsAgainst": 2,
+        "averageFitness": 451.5
+      },
+      {
+        "loadout": "dash+explode",
+        "matches": 2,
+        "wins": 2,
+        "draws": 0,
+        "losses": 0,
+        "winRate": 1,
+        "averageGoalDifferential": 3.5,
+        "goalsFor": 8,
+        "goalsAgainst": 1,
+        "averageFitness": 400.5
+      },
+      {
+        "loadout": "swap+mines",
+        "matches": 2,
+        "wins": 2,
+        "draws": 0,
+        "losses": 0,
+        "winRate": 1,
+        "averageGoalDifferential": 5,
+        "goalsFor": 10,
+        "goalsAgainst": 0,
+        "averageFitness": 555
+      },
+      {
+        "loadout": "hopper+boomerang",
+        "matches": 2,
+        "wins": 0,
+        "draws": 1,
+        "losses": 1,
+        "winRate": 0,
+        "averageGoalDifferential": -0.5,
+        "goalsFor": 3,
+        "goalsAgainst": 4,
+        "averageFitness": -62
+      },
+      {
+        "loadout": "invaders+awakened",
+        "matches": 2,
+        "wins": 2,
+        "draws": 0,
+        "losses": 0,
+        "winRate": 1,
+        "averageGoalDifferential": 3,
+        "goalsFor": 8,
+        "goalsAgainst": 2,
+        "averageFitness": 353
+      },
+      {
+        "loadout": "barbwire+boomerang",
+        "matches": 2,
+        "wins": 2,
+        "draws": 0,
+        "losses": 0,
+        "winRate": 1,
+        "averageGoalDifferential": 5,
+        "goalsFor": 10,
+        "goalsAgainst": 0,
+        "averageFitness": 555
+      },
+      {
+        "loadout": "mines+arrow",
+        "matches": 2,
+        "wins": 2,
+        "draws": 0,
+        "losses": 0,
+        "winRate": 1,
+        "averageGoalDifferential": 3,
+        "goalsFor": 8,
+        "goalsAgainst": 2,
+        "averageFitness": 353
+      },
+      {
+        "loadout": "bat+explode",
+        "matches": 2,
+        "wins": 2,
+        "draws": 0,
+        "losses": 0,
+        "winRate": 1,
+        "averageGoalDifferential": 4,
+        "goalsFor": 10,
+        "goalsAgainst": 2,
+        "averageFitness": 455
+      },
+      {
+        "loadout": "warp+portal",
+        "matches": 2,
+        "wins": 2,
+        "draws": 0,
+        "losses": 0,
+        "winRate": 1,
+        "averageGoalDifferential": 2,
+        "goalsFor": 8,
+        "goalsAgainst": 4,
+        "averageFitness": 253
+      }
+    ],
+    "rows": [
+      {
+        "seed": 910000,
+        "side": 0,
+        "opponentLoadout": "portal+bat",
+        "ticks": 7200,
+        "for": 4,
+        "against": 1,
+        "diff": 3,
+        "won": true,
+        "draw": false,
+        "fitness": 358,
+        "metrics": {
+          "kills": 2,
+          "goals": 4,
+          "possessionTicks": 0,
+          "grappleTicks": 2861,
+          "stationaryTicks": 160,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 910000,
+        "side": 1,
+        "opponentLoadout": "portal+bat",
+        "ticks": 7200,
+        "for": 4,
+        "against": 1,
+        "diff": 3,
+        "won": true,
+        "draw": false,
+        "fitness": 358,
+        "metrics": {
+          "kills": 2,
+          "goals": 4,
+          "possessionTicks": 0,
+          "grappleTicks": 2861,
+          "stationaryTicks": 160,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 917919,
+        "side": 0,
+        "opponentLoadout": "warp+arrow",
+        "ticks": 7200,
+        "for": 4,
+        "against": 1,
+        "diff": 3,
+        "won": true,
+        "draw": false,
+        "fitness": 353,
+        "metrics": {
+          "kills": 1,
+          "goals": 4,
+          "possessionTicks": 0,
+          "grappleTicks": 2632,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 917919,
+        "side": 1,
+        "opponentLoadout": "warp+arrow",
+        "ticks": 7200,
+        "for": 4,
+        "against": 1,
+        "diff": 3,
+        "won": true,
+        "draw": false,
+        "fitness": 353,
+        "metrics": {
+          "kills": 1,
+          "goals": 4,
+          "possessionTicks": 0,
+          "grappleTicks": 2632,
+          "stationaryTicks": 500,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 925838,
+        "side": 0,
+        "opponentLoadout": "dash+explode",
+        "ticks": 7200,
+        "for": 4,
+        "against": 0,
+        "diff": 4,
+        "won": true,
+        "draw": false,
+        "fitness": 453,
+        "metrics": {
+          "kills": 1,
+          "goals": 4,
+          "possessionTicks": 0,
+          "grappleTicks": 2400,
+          "stationaryTicks": 12,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 925838,
+        "side": 1,
+        "opponentLoadout": "dash+explode",
+        "ticks": 7200,
+        "for": 4,
+        "against": 1,
+        "diff": 3,
+        "won": true,
+        "draw": false,
+        "fitness": 348,
+        "metrics": {
+          "kills": 0,
+          "goals": 4,
+          "possessionTicks": 0,
+          "grappleTicks": 2632,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 933757,
+        "side": 0,
+        "opponentLoadout": "swap+mines",
+        "ticks": 7200,
+        "for": 5,
+        "against": 0,
+        "diff": 5,
+        "won": true,
+        "draw": false,
+        "fitness": 555,
+        "metrics": {
+          "kills": 1,
+          "goals": 5,
+          "possessionTicks": 0,
+          "grappleTicks": 2880,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 933757,
+        "side": 1,
+        "opponentLoadout": "swap+mines",
+        "ticks": 7200,
+        "for": 5,
+        "against": 0,
+        "diff": 5,
+        "won": true,
+        "draw": false,
+        "fitness": 555,
+        "metrics": {
+          "kills": 1,
+          "goals": 5,
+          "possessionTicks": 0,
+          "grappleTicks": 2880,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 941676,
+        "side": 0,
+        "opponentLoadout": "hopper+boomerang",
+        "ticks": 7200,
+        "for": 2,
+        "against": 3,
+        "diff": -1,
+        "won": false,
+        "draw": false,
+        "fitness": -131,
+        "metrics": {
+          "kills": 1,
+          "goals": 2,
+          "possessionTicks": 0,
+          "grappleTicks": 2400,
+          "stationaryTicks": 98,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 941676,
+        "side": 1,
+        "opponentLoadout": "hopper+boomerang",
+        "ticks": 7200,
+        "for": 1,
+        "against": 1,
+        "diff": 0,
+        "won": false,
+        "draw": true,
+        "fitness": 7,
+        "metrics": {
+          "kills": 1,
+          "goals": 1,
+          "possessionTicks": 0,
+          "grappleTicks": 1440,
+          "stationaryTicks": 129,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 949595,
+        "side": 0,
+        "opponentLoadout": "invaders+awakened",
+        "ticks": 7200,
+        "for": 4,
+        "against": 1,
+        "diff": 3,
+        "won": true,
+        "draw": false,
+        "fitness": 353,
+        "metrics": {
+          "kills": 1,
+          "goals": 4,
+          "possessionTicks": 0,
+          "grappleTicks": 2880,
+          "stationaryTicks": 190,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 949595,
+        "side": 1,
+        "opponentLoadout": "invaders+awakened",
+        "ticks": 7200,
+        "for": 4,
+        "against": 1,
+        "diff": 3,
+        "won": true,
+        "draw": false,
+        "fitness": 353,
+        "metrics": {
+          "kills": 1,
+          "goals": 4,
+          "possessionTicks": 0,
+          "grappleTicks": 2880,
+          "stationaryTicks": 190,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 957514,
+        "side": 0,
+        "opponentLoadout": "barbwire+boomerang",
+        "ticks": 7200,
+        "for": 5,
+        "against": 0,
+        "diff": 5,
+        "won": true,
+        "draw": false,
+        "fitness": 555,
+        "metrics": {
+          "kills": 1,
+          "goals": 5,
+          "possessionTicks": 0,
+          "grappleTicks": 2797,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 957514,
+        "side": 1,
+        "opponentLoadout": "barbwire+boomerang",
+        "ticks": 7200,
+        "for": 5,
+        "against": 0,
+        "diff": 5,
+        "won": true,
+        "draw": false,
+        "fitness": 555,
+        "metrics": {
+          "kills": 1,
+          "goals": 5,
+          "possessionTicks": 0,
+          "grappleTicks": 2816,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 965433,
+        "side": 0,
+        "opponentLoadout": "mines+arrow",
+        "ticks": 7200,
+        "for": 4,
+        "against": 1,
+        "diff": 3,
+        "won": true,
+        "draw": false,
+        "fitness": 353,
+        "metrics": {
+          "kills": 1,
+          "goals": 4,
+          "possessionTicks": 0,
+          "grappleTicks": 2555,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 965433,
+        "side": 1,
+        "opponentLoadout": "mines+arrow",
+        "ticks": 7200,
+        "for": 4,
+        "against": 1,
+        "diff": 3,
+        "won": true,
+        "draw": false,
+        "fitness": 353,
+        "metrics": {
+          "kills": 1,
+          "goals": 4,
+          "possessionTicks": 0,
+          "grappleTicks": 2555,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 973352,
+        "side": 0,
+        "opponentLoadout": "bat+explode",
+        "ticks": 7200,
+        "for": 5,
+        "against": 1,
+        "diff": 4,
+        "won": true,
+        "draw": false,
+        "fitness": 455,
+        "metrics": {
+          "kills": 1,
+          "goals": 5,
+          "possessionTicks": 0,
+          "grappleTicks": 2880,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 973352,
+        "side": 1,
+        "opponentLoadout": "bat+explode",
+        "ticks": 7200,
+        "for": 5,
+        "against": 1,
+        "diff": 4,
+        "won": true,
+        "draw": false,
+        "fitness": 455,
+        "metrics": {
+          "kills": 1,
+          "goals": 5,
+          "possessionTicks": 0,
+          "grappleTicks": 2880,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 981271,
+        "side": 0,
+        "opponentLoadout": "warp+portal",
+        "ticks": 7200,
+        "for": 4,
+        "against": 2,
+        "diff": 2,
+        "won": true,
+        "draw": false,
+        "fitness": 253,
+        "metrics": {
+          "kills": 1,
+          "goals": 4,
+          "possessionTicks": 0,
+          "grappleTicks": 2880,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 981271,
+        "side": 1,
+        "opponentLoadout": "warp+portal",
+        "ticks": 7200,
+        "for": 4,
+        "against": 2,
+        "diff": 2,
+        "won": true,
+        "draw": false,
+        "fitness": 253,
+        "metrics": {
+          "kills": 1,
+          "goals": 4,
+          "possessionTicks": 0,
+          "grappleTicks": 2880,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 989190,
+        "side": 0,
+        "opponentLoadout": "portal+bat",
+        "ticks": 7200,
+        "for": 2,
+        "against": 2,
+        "diff": 0,
+        "won": false,
+        "draw": true,
+        "fitness": 4,
+        "metrics": {
+          "kills": 0,
+          "goals": 2,
+          "possessionTicks": 0,
+          "grappleTicks": 2400,
+          "stationaryTicks": 39,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 989190,
+        "side": 1,
+        "opponentLoadout": "portal+bat",
+        "ticks": 7200,
+        "for": 2,
+        "against": 2,
+        "diff": 0,
+        "won": false,
+        "draw": true,
+        "fitness": 4,
+        "metrics": {
+          "kills": 0,
+          "goals": 2,
+          "possessionTicks": 0,
+          "grappleTicks": 2400,
+          "stationaryTicks": 28,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 997109,
+        "side": 0,
+        "opponentLoadout": "warp+arrow",
+        "ticks": 7200,
+        "for": 5,
+        "against": 0,
+        "diff": 5,
+        "won": true,
+        "draw": false,
+        "fitness": 550,
+        "metrics": {
+          "kills": 0,
+          "goals": 5,
+          "possessionTicks": 0,
+          "grappleTicks": 2880,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      },
+      {
+        "seed": 997109,
+        "side": 1,
+        "opponentLoadout": "warp+arrow",
+        "ticks": 7200,
+        "for": 5,
+        "against": 0,
+        "diff": 5,
+        "won": true,
+        "draw": false,
+        "fitness": 550,
+        "metrics": {
+          "kills": 0,
+          "goals": 5,
+          "possessionTicks": 0,
+          "grappleTicks": 2880,
+          "stationaryTicks": 156,
+          "interceptTicks": 0,
+          "wastedSpecialTicks": 0
+        }
+      }
+    ]
+  },
+  "historicalLeague": [
+    {
+      "opponent": "champion-g0010.json",
+      "generation": 10,
+      "trainingFitness": 213.98855140640126,
+      "matches": 16,
+      "wins": 8,
+      "draws": 8,
+      "losses": 0,
+      "winRate": 0.5,
+      "averageGoalDifferential": 3.5,
+      "goalsFor": 56,
+      "goalsAgainst": 0,
+      "averageFitness": null,
+      "rows": [
+        {
+          "seed": 1410000,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1514729,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1417919,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1522648,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1425838,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1530567,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1433757,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1538486,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1441676,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1546405,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1449595,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1554324,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1457514,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1562243,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1465433,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1570162,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        }
+      ]
+    },
+    {
+      "opponent": "champion-g0011.json",
+      "generation": 11,
+      "trainingFitness": 279.53708884291575,
+      "matches": 16,
+      "wins": 8,
+      "draws": 8,
+      "losses": 0,
+      "winRate": 0.5,
+      "averageGoalDifferential": 3.5,
+      "goalsFor": 56,
+      "goalsAgainst": 0,
+      "averageFitness": null,
+      "rows": [
+        {
+          "seed": 1410000,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1514729,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1417919,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1522648,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1425838,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1530567,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1433757,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1538486,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1441676,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1546405,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1449595,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1554324,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1457514,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1562243,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1465433,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1570162,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        }
+      ]
+    },
+    {
+      "opponent": "champion-g0012.json",
+      "generation": 12,
+      "trainingFitness": 228.10027441713055,
+      "matches": 16,
+      "wins": 8,
+      "draws": 8,
+      "losses": 0,
+      "winRate": 0.5,
+      "averageGoalDifferential": 3.5,
+      "goalsFor": 56,
+      "goalsAgainst": 0,
+      "averageFitness": null,
+      "rows": [
+        {
+          "seed": 1410000,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1514729,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1417919,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1522648,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1425838,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1530567,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1433757,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1538486,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1441676,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1546405,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1449595,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1554324,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1457514,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1562243,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1465433,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1570162,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        }
+      ]
+    },
+    {
+      "opponent": "champion-g0014.json",
+      "generation": 14,
+      "trainingFitness": 351.942641786592,
+      "matches": 16,
+      "wins": 8,
+      "draws": 8,
+      "losses": 0,
+      "winRate": 0.5,
+      "averageGoalDifferential": 3.5,
+      "goalsFor": 56,
+      "goalsAgainst": 0,
+      "averageFitness": null,
+      "rows": [
+        {
+          "seed": 1410000,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1514729,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1417919,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1522648,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1425838,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1530567,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1433757,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1538486,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1441676,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1546405,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1449595,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1554324,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1457514,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1562243,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1465433,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1570162,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        }
+      ]
+    },
+    {
+      "opponent": "champion-g0015.json",
+      "generation": 15,
+      "trainingFitness": 252.1885947826431,
+      "matches": 16,
+      "wins": 8,
+      "draws": 8,
+      "losses": 0,
+      "winRate": 0.5,
+      "averageGoalDifferential": 3.5,
+      "goalsFor": 56,
+      "goalsAgainst": 0,
+      "averageFitness": null,
+      "rows": [
+        {
+          "seed": 1410000,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1514729,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1417919,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1522648,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1425838,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1530567,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1433757,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1538486,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1441676,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1546405,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1449595,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1554324,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1457514,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1562243,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        },
+        {
+          "seed": 1465433,
+          "championSide": 0,
+          "ticks": 7200,
+          "for": 7,
+          "against": 0,
+          "diff": 7,
+          "won": true,
+          "draw": false
+        },
+        {
+          "seed": 1570162,
+          "championSide": 1,
+          "ticks": 7200,
+          "for": 0,
+          "against": 0,
+          "diff": 0,
+          "won": false,
+          "draw": true
+        }
+      ]
+    }
+  ]
+}
