@@ -141,40 +141,13 @@ function aiBatRelease(A, k, ang) { // let go of the key with the arrows pointing
 }
 // One tick of a charging bat: should it go now?
 function aiBatDecide(me, A, S, k, c) {
-    // The ball is the primary objective. A charged bat is a scoring tool first;
-    // overcharging a nearby opponent is secondary and must never pre-empt a
-    // useful ball shot.
-    let ballBest = null, ballBase = 0;
-    const ballGap = Math.hypot(ball.x - me.x, ball.y - me.y);
-    if (S.n % 3 === 0 && !(me.onBall && me.tball === ball) && ballGap < AI_BAT_SEE) {
-        ballBase = aiPushValue(me, ball, 0, 0, 0, false);
-        for (const [dx, dy] of AI_MARIO_DIRS) {
-            const ang = Math.atan2(dy, dx), r = aiBatBallValue(me, c, ang);
-            if (r.hit && (!ballBest || r.v > ballBest.v))
-                ballBest = { v: r.v, ang };
-        }
-        // Even a modestly useful redirection is better than waiting for a
-        // full-charge melee opportunity. Keep the stricter threshold when the
-        // ball is already safe and the swing would add little value.
-        if (ballBest && aiBatSafe(me, c, ballBest.ang) &&
-            ((ballBest.v >= 200 && ballBest.v - ballBase >= 90) ||
-             (ballBase <= -250 && ballBest.v - ballBase >= 180) ||
-             (ballBest.v > ballBase + 45 && ballBest.v > 0))) {
-            aiBatRelease(A, k, ballBest.ang);
-            return true;
-        }
-    }
-
-    // A full-charge opponent overcharge is useful only when there is no
-    // worthwhile ball shot available. Do not chase an enemy just to spend the
-    // charge while the death ball is in a playable position.
-    if (c.charge >= BAT_OVERCHARGE_MIN - 0.01 && !(ballBest && ballBest.v > ballBase + 20)) {
+    // 1) melee: a FULL charge that catches an enemy also overcharges them (their grapple is torn away and locked out)
+    if (c.charge >= BAT_OVERCHARGE_MIN - 0.01) {
         let best = null;
         for (const e of aiFoes(me)) {
             if (Math.hypot(e.x - me.x, e.y - me.y) > BAT_REACH + e.r + AI_BAT_MELEE)
                 continue;
-            const ang = aiQuant(Math.atan2(e.y + e.vy * 0.06 - me.y, e.x + e.vx * 0.06 - me.x));
-            const n = aiBatHitTick(me, c, ang, aiEnemySnap(e), aiEnemyStep);
+            const ang = aiQuant(Math.atan2(e.y + e.vy * 0.06 - me.y, e.x + e.vx * 0.06 - me.x)), n = aiBatHitTick(me, c, ang, aiEnemySnap(e), aiEnemyStep);
             if (n >= 0 && (!best || n < best.n))
                 best = { ang, n };
         }
@@ -183,16 +156,43 @@ function aiBatDecide(me, A, S, k, c) {
             return true;
         }
     }
-
-    // Never sit at maximum charge indefinitely. If no strategic shot or
-    // melee target appeared, cash out the swing toward the ball/attacking end
-    // rather than waiting for an incidental opponent contact.
-    if (c.charge >= 0.98) {
-        const ang = ballGap < AI_BAT_SEE
-            ? Math.atan2(ball.y - me.y, ball.x - me.x)
-            : (aiGoalSign(me) > 0 ? 0 : Math.PI);
-        if (aiBatSafe(me, c, ang)) {
-            aiBatRelease(A, k, ang);
+    // 2) Clear hostile decoys out of the player's immediate operating space.
+    // They are lethal on contact, so a charged Bat is a proactive cleanup tool,
+    // not merely an emergency dodge after the decoy has boxed us in.
+    if (S.n % 3 === 0 && !me.onBall && !aiDodge(me, ball, me.r, W - me.r)) {
+        const nearby = decoys.filter(d => d.team !== me.team &&
+            Math.hypot(d.x - me.x, d.y - me.y) < BAT_REACH + d.r + 105)
+            .sort((a, b) => Math.hypot(a.x-me.x,a.y-me.y) - Math.hypot(b.x-me.x,b.y-me.y));
+        for (const d of nearby) {
+            let clear = null;
+            for (const [dx, dy] of AI_MARIO_DIRS) {
+                const ang = Math.atan2(dy, dx);
+                const hit = aiBatHitTick(me, c, ang, aiBallCopy(d), q => q.step());
+                if (hit < 0 || !aiBatSafe(me, c, ang)) continue;
+                // Prefer a swing that carries the decoy away from our own goal
+                // and away from the player's current position.
+                const awayGoal = (dx * aiGoalSign(me));
+                const awayPlayer = dx * (d.x - me.x) + dy * (d.y - me.y);
+                const score = awayGoal * 1.8 + awayPlayer / Math.max(1, Math.hypot(d.x-me.x,d.y-me.y)) - hit * 0.08;
+                if (!clear || score > clear.score) clear = { ang, score };
+            }
+            if (clear) {
+                aiBatRelease(A, k, clear.ang);
+                return true;
+            }
+        }
+    }
+    // 3) the ball: deflect a shot that would score on us (or kill us), or hit one into their goal / an enemy
+    if (S.n % 3 === 0 && !(me.onBall && me.tball === ball) && Math.hypot(ball.x - me.x, ball.y - me.y) < AI_BAT_SEE) {
+        const v0 = aiPushValue(me, ball, 0, 0, 0, false);
+        let best = null;
+        for (const [dx, dy] of AI_MARIO_DIRS) {
+            const ang = Math.atan2(dy, dx), r = aiBatBallValue(me, c, ang);
+            if (r.hit && (!best || r.v > best.v))
+                best = { v: r.v, ang };
+        }
+        if (best && ((best.v >= 200 && best.v - v0 >= 200) || (v0 <= -300 && best.v - v0 >= 300)) && aiBatSafe(me, c, best.ang)) {
+            aiBatRelease(A, k, best.ang);
             return true;
         }
     }
@@ -395,6 +395,30 @@ function aiExecuteExplode(me, A, k, candidate) {
     return true;
 }
 function aiSpExplode(me, A, k) {
+    // Explode is a useful decoy-clearing displacement even when the ball
+    // rollout itself is neutral. Prefer kicking a hostile decoy away from our
+    // goal and out of our immediate operating space before considering combat.
+    if (me.cd.explode <= 0 && !me.casts.length && !me.onBall && !aiDodge(me, ball, me.r, W - me.r)) {
+        let best = null;
+        for (const d of decoys) {
+            if (d.team === me.team) continue;
+            const kick = aiBlastKick(me, d);
+            if (!kick) continue;
+            const gap = Math.hypot(d.x - me.x, d.y - me.y);
+            const nx = kick[0] / Math.max(1, Math.hypot(kick[0], kick[1]));
+            const ny = kick[1] / Math.max(1, Math.hypot(kick[0], kick[1]));
+            const awayGoal = nx * aiGoalSign(me);
+            const awaySelf = ((d.x - me.x) * nx + (d.y - me.y) * ny) / Math.max(1, gap);
+            const threat = Math.max(0, 520 - gap) / 520;
+            const score = threat * 180 + awayGoal * 95 + awaySelf * 45 + Math.hypot(...kick) * 0.025;
+            if (score > 95 && (!best || score > best.score)) best = { score };
+        }
+        if (best) {
+            k.sp = true;
+            A.spCool = 0.5;
+            return;
+        }
+    }
     return aiExecuteExplode(me, A, k, aiEvaluateExplode(me));
 }
 // An invade jump that ends up close to the enemy and the ball with a blast that pays off.
@@ -494,11 +518,15 @@ function* aiSlamJob(me0, frozen, out) {
 function aiSpAwakened(me, A, k) {
     if (me.cd.awakened > 0 || me.awakeT > 0 || me.casts.length)
         return;
-    const foes = aiFoes(me);
-    if (!foes.length)
-        return;
-    const near = foes.some(q => Math.hypot(q.x - me.x, q.y - me.y) < AI_AWAKE_SEE), loose = Math.hypot(ball.x - me.x, ball.y - me.y) < 320 && !players.some(q => q.onBall && q.tball === ball);
-    if (near || loose) {
+    const foes = aiFoes(me), holder = players.some(q => q.onBall && q.tball === ball);
+    const ballGap = Math.hypot(ball.x - me.x, ball.y - me.y);
+    const atk = aiGoalSign(me), ballInAttackLane = (ball.x - NETX) * atk > 80;
+    // Awakened is also a ball-control special: the crash cannot kill us and
+    // its knockback is tripled. Do not require an enemy to be nearby.
+    const looseBallOpportunity = !holder && !me.onBall && ballGap < 760 &&
+        (ballInAttackLane || ballGap < 430 || Math.hypot(ball.vx, ball.vy) < 520);
+    const combatOpportunity = foes.some(q => Math.hypot(q.x - me.x, q.y - me.y) < AI_AWAKE_SEE);
+    if (looseBallOpportunity || combatOpportunity) {
         k.sp = true;
         A.spCool = 0.5;
     }
@@ -507,7 +535,23 @@ function aiSpAwakened(me, A, k) {
 function aiAwakeRun(me, A, k) {
     const Z = A.aw || (A.aw = { t: 0, next: 0, job: null, slam: null });
     Z.t += DT;
-    const free = AIB === ball && !players.some(q => q.onBall && q.tball === ball) && !me.onBall;
+    const sideSign = aiSide(me), ballOnOurHalf = (ball.x - NETX) * sideSign < -40;
+    const free = !players.some(q => q.onBall && q.tball === ball) && !me.onBall;
+    const ballGap = Math.hypot(ball.x - me.x, ball.y - me.y);
+    // Keep the normal defensive midline when the loose ball is genuinely far
+    // away (or someone already controls it). But a nearby loose ball remains
+    // contestable on either half: never abandon a reachable scoring chance
+    // solely because it crossed the net.
+    if (!ballOnOurHalf && (!free || ballGap > 820)) {
+        Z.job = null;
+        Z.slam = null;
+        Z.next = Z.t + 0.35;
+        A.job = A.E = A.X = A.V = A.R = null;
+        const tx = aiMid(me), gap = tx - me.x;
+        if (Math.abs(gap) > 18) k[gap > 0 ? 'r' : 'l'] = true;
+        A.movementDecision = { targetX: tx, gap, mine: false, intent: 'defend', reason: 'awakened-midline-hold' };
+        return;
+    }
     if (Z.slam) {                              // a slam in progress
         const gap = Math.hypot(ball.x - me.x, ball.y - me.y);
         Z.slam.t += DT;
@@ -520,6 +564,12 @@ function aiAwakeRun(me, A, k) {
             A.job = A.E = A.X = A.V = A.R = null;
             return;
         }
+    }
+    // A moving ball invalidates the old look-ahead. Rebuild it from the
+    // current state rather than committing a jump planned for its old spot.
+    if (Z.job && (!free || Math.hypot(ball.x - Z.job.bx, ball.y - Z.job.by) > 115)) {
+        Z.job = null;
+        Z.next = Z.t;
     }
     if (Z.job) {                               // a slam look-ahead is running
         const fx = snapshotFx(), r = Z.job.gen.next();
@@ -535,35 +585,46 @@ function aiAwakeRun(me, A, k) {
                 return;
             }
         }
-    } else if (free && Z.t >= Z.next && Math.abs(ball.x - me.x) < 700 && Math.hypot(ball.vx, ball.vy) < 700) {
+    } else if (free && Z.t >= Z.next && Math.abs(ball.x - me.x) < 900 && Math.hypot(ball.vx, ball.vy) < 900) {
         const out = {};
-        Z.job = { gen: aiSlamJob(me, aiNoKeys(), out), out };
+        Z.job = { gen: aiSlamJob(me, aiNoKeys(), out), out, bx: ball.x, by: ball.y };
     }
-    // chase: the nearest enemy
-    let tgt = null, bd = Infinity;
-    for (const e of aiFoes(me)) {
-        const d = Math.hypot(e.x - me.x, e.y - me.y) - (e.rope || e.pending || e.onBall ? 250 : 0);
-        if (d < bd) {
-            bd = d;
-            tgt = e;
+    // A loose death ball is the primary objective. Awakened's crash is a
+    // powerful way to move it, but chasing a distant opponent while the ball
+    // is available simply wastes the transformation. Only chase a carrier
+    // when the ball is actually held; otherwise re-target the live ball.
+    let tgt = null, ballTarget = false, bd = Infinity;
+    if (free) {
+        tgt = ball;
+        ballTarget = true;
+    } else {
+        for (const e of aiFoes(me)) {
+            const d = Math.hypot(e.x - me.x, e.y - me.y) - (e.rope || e.pending || e.onBall ? 250 : 0);
+            if (d < bd) { bd = d; tgt = e; }
         }
     }
     if (!tgt)
         return;
-    A.invCool = Math.min(A.invCool || 0, 0.3); // (the invade pause is for a careful AI: ten seconds of power are not for waiting around)
+    A.invCool = Math.min(A.invCool || 0, 0.3);
     const dx = tgt.x - me.x, dy = tgt.y - me.y, d = Math.hypot(dx, dy), s = aiSide(me), cross = (tgt.x - NETX) * (me.x - NETX) < 0;
+    // Cancel stale enemy-targeted movement/look-ahead when the ball becomes
+    // loose. The old invade target must not keep the AI committed across-net.
+    if (ballTarget) {
+        if (A.V && A.V.tgt !== ball) A.V = null;
+        if (A.job && A.job.kind === 'invade' && A.job.tgt !== ball) A.job = null;
+    }
     if (A.V || (A.job && A.job.kind === 'invade'))
-        return;                                // a look-ahead jump at them is under way: let it
+        return;
     if (me.ground && !me.onBall && aiCanGrip(me) && (cross || d > 170) && A.invCool <= 0 && !A.job && !A.R) {
         A.out = {};
-        A.job = { kind: 'invade', gen: aiInvadeGen(me, aiNoKeys(), tgt, A.out), out: A.out, tgt, frozen: aiNoKeys(), age: 0, done: false };
+        A.job = { kind: 'invade', gen: aiInvadeGen(me, aiNoKeys(), tgt, A.out), out: A.out, tgt, frozen: aiNoKeys(), age: 0, done: false, ballTarget };
         Object.assign(k, aiNoKeys());
         return;
     }
     if (A.job && A.job.kind !== 'invade')
         A.job = null;
     A.R = A.E = A.X = null;
-    Object.assign(k, aiNoKeys());              // run at them
+    Object.assign(k, aiNoKeys());
     if (Math.abs(dx) > 8)
         k[dx > 0 ? 'r' : 'l'] = true;
     k.up = dy < -50 || (!me.ground && dy < 10);

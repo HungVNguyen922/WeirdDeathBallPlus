@@ -1,0 +1,15 @@
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const root = path.resolve(__dirname, '..');
+const ai = fs.readFileSync(path.join(root, 'game/ai.js'), 'utf8');
+const player = fs.readFileSync(path.join(root, 'physics/player.js'), 'utf8');
+assert(ai.includes('function aiDiagRecord('), 'AI decision diagnostics are installed');
+assert(ai.includes('secondsSinceProgress'), 'job generator progress age is recorded');
+assert(ai.includes('targetStableSeconds'), 'target stability is recorded');
+assert(ai.includes('generatedKeys') && ai.includes('appliedKeys'), 'generated and post-lag directional inputs are recorded');
+assert(ai.includes('window.__wdbAiDebug'), 'browser debug API is exposed');
+assert(ai.includes('controller: ai[i] && ai[i].aiDiag && ai[i].aiDiag.controllerReceived'), 'controller receipt is included in snapshots');
+assert(player.includes('controllerReceived'), 'Player.step records the keys actually received');
+assert(player.includes('positionAfter') && player.includes('velocityAfter'), 'Player.step records resulting movement');
+console.log('AI stall diagnostics: 8 assertions passed');

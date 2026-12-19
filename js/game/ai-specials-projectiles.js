@@ -84,11 +84,43 @@ function aiArrowAng(me, S, charge) {
 }
 function aiArrowPlan(me) {
     const dist = Math.hypot(ball.x - me.x, ball.y - me.y);
-    if (dist < 1000) { // shoot the death ball when a rollout says it saves a goal or scores one
-        const S = { kind: 'ball' }, ch = 0.8, V = ARROW_V_MIN + (ARROW_V_MAX - ARROW_V_MIN) * ch, n = Math.round(dist / V * 120), ang = aiArrowAng(me, S, ch);
-        const v = aiPushValue(me, ball, n, Math.cos(ang) * V * ARROW_BALL_K, Math.sin(ang) * V * ARROW_BALL_K, false), v0 = aiPushValue(me, ball, 0, 0, 0, false);
-        if (v >= v0 + 150 && v > -100)
-            return { kind: 'ball', charge: ch };
+    if (dist < 1000) { // score the actual projectile path and impact, not just the vector to the ball
+        const ch = 0.8, S = { kind: 'ball' }, v0 = aiPushValue(me, ball, 0, 0, 0, false);
+        let best = null;
+        const goal = aiGoalSign(me), candidates = [
+            { x: me.x, y: me.y },
+            { x: ball.x - goal * 220, y: aiFloorY(ball.x - goal * 220) - me.r - 12 },
+            { x: ball.x - goal * 320, y: aiFloorY(ball.x - goal * 320) - me.r - 12 }
+        ];
+        for (const spot of candidates) {
+            if (!aiSpotOk(spot.x, spot.y, me.r)) continue;
+            const shooter = spot.x === me.x && spot.y === me.y ? me : { ...me, x: spot.x, y: spot.y };
+            const base = aiArrowAng(shooter, S, ch);
+            // A small angular search matters: the best arrow may clip the ball
+            // from below/behind rather than hit its centre on the direct line.
+            for (const off of [0, -0.10, 0.10, -0.20, 0.20]) {
+                const ang = wrapAng(base + off);
+                let hit = null;
+                if (typeof aiTacticalArrowImpact === 'function')
+                    hit = aiTacticalArrowImpact(shooter, { kind: 'ball', charge: ch }, false, ang);
+                else {
+                    const V = ARROW_V_MIN + (ARROW_V_MAX - ARROW_V_MIN) * ch;
+                    const n = Math.round(Math.hypot(ball.x - shooter.x, ball.y - shooter.y) / V * 120);
+                    hit = { hit: true, value: aiPushValue(me, ball, n, Math.cos(ang) * V * ARROW_BALL_K, Math.sin(ang) * V * ARROW_BALL_K, false) };
+                }
+                if (hit && hit.hit) {
+                    const forward = hit.vx * goal;
+                    // A useful pass does not have to score inside the short
+                    // rollout horizon. Reward real forward impulse, but reject
+                    // sideways/backward arrows and extreme ceiling launches.
+                    const value = hit.value + forward * 0.28 - Math.max(0, -hit.vy - 650) * 0.18;
+                    if (forward > 250 && (!best || value > best.value))
+                        best = { value, angle: ang, setup: { x: spot.x, y: spot.y } };
+                }
+            }
+        }
+        if (best && best.value >= v0 + 90 && best.value > -100)
+            return { kind: 'ball', charge: ch, ricochetAngle: best.angle, setup: best.setup };
     }
     let best = null, bd = 900; // cover fire: an enemy in the air, or one holding the ball (setting up a shot)
     for (const e of players)
@@ -106,6 +138,20 @@ function aiSpArrow(me, A, k) {
     const selected = A.tactical && A.tactical.selectedAction;
     const cached = selected && selected.id === 'arrow' && selected.trigger && selected.trigger.plan;
     const plan = cached || aiArrowPlan(me);
+    if (plan && plan.kind === 'ball' && plan.setup) {
+        const dx = plan.setup.x - me.x, dy = plan.setup.y - me.y;
+        if (Math.hypot(dx, dy) > 26) {
+            // Reposition behind the ball before firing so the Arrow's impulse
+            // has a useful forward component. Keep moving rather than charging
+            // from a bad side of the ball.
+            k.l = dx < -12; k.r = dx > 12;
+            k.up = dy < -95 && me.ground;
+            k.x = dy > 115 && !me.ground;
+            A.arrowSetup = { ...plan.setup };
+            return;
+        }
+        A.arrowSetup = null;
+    }
     if (plan) { k.sp = true; A.sp = { id: 'arrow', t: 0, ...plan }; }
 }
 function aiArrowRun(me, A, k, S) {
@@ -434,6 +480,20 @@ function aiDashEvade(me, A, k) {
     return true;
 }
 function aiSpDash(me, A, k) {
+    // During a cross-arena loose-ball race, dash is a traversal assist, not a
+    // combat action. Use it only after the player is already above the net's
+    // floor-level obstruction; dashing horizontally into the net is wasted.
+    const looseRace = !aiCampaign() && typeof aiLooseBallRace === 'function' && aiLooseBallRace(me);
+    const across = (me.x - NETX) * (ball.x - NETX) < 0;
+    if (looseRace && across && me.dashSlot() >= 0 && !me.onBall && !me.casts.length &&
+        me.y < aiFloorY(NETX) - me.r - 45) {
+        const dir = Math.sign(ball.x - me.x);
+        if (dir && aiDashSafe(me, dir, null)) {
+            k[aiDashKey(me)] = true; k.r = dir > 0; k.l = dir < 0; k.up = false; k.dn = false;
+            A.spCool = 0.18;
+            return;
+        }
+    }
     if (me.dashSlot() >= 0 && !me.onBall && !me.casts.length && ball.vy > 250 && ball.vy > 1.5 * Math.abs(ball.vx) && (ball.x - NETX) * aiSide(me) < 60) { // a steep shot is coming down on our half: it will land and roll to our goal, so dash back past where it lands and meet it there
         const g = -aiSide(me), f = aiForecast();
         let land = null;

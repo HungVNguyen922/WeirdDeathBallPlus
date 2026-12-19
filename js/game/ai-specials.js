@@ -114,11 +114,27 @@ function aiSpecialRun(me, A, k) {
 function aiSpecial(me, A, k) {
     A.spCool = Math.max(0, (A.spCool || 0) - DT);
     if (me.stunT > 0) { A.sp = null; return; }
-    if (me.awakeT > 0 && me.has('awakened'))
+    if (me.awakeT > 0 && me.has('awakened')) {
         aiAwakeRun(me, A, k);
-    else if (A.aw)
+        return; // the awakened movement plan owns the tick; do not overlay a weapon attack
+    } else if (A.aw)
         A.aw = null;
     const sl = me.slots(), k2 = sl.length > 1 && !aiCampaign() && !A.combo && sl[1][0] === 'sp2' ? new Proxy(k, { get: (t, q) => q === 'sp' ? t.sp2 : t[q], set: (t, q, v) => { t[q === 'sp' ? 'sp2' : q] = v; return true; } }) : null;
+    const looseRace = !aiCampaign() && typeof aiLooseBallRace === 'function' && aiLooseBallRace(me);
+    if (looseRace) {
+        // During a cross-arena loose-ball race, stop charging/firing combat
+        // specials at the opponent. Only retain genuine traversal shortcuts.
+        const travel = new Set(['portal', 'swap', 'warp', 'hopper', 'dash']);
+        if (A.sp && !travel.has(A.sp.id)) A.sp = null;
+        if (A.sp) { aiSpecialRun(me, A, A.spSlot === 1 && k2 ? k2 : k); return; }
+        for (let slot = 0; slot < sl.length; slot++) {
+            if (!travel.has(sl[slot][1])) continue;
+            const keys = slot === 1 && k2 ? k2 : k;
+            aiSpecialOne(me, A, keys, sl[slot][1], slot);
+            if (A.sp || k.sp || k.sp2) return;
+        }
+        return; // no useful shortcut equipped: release the special keys and race with movement/grapple
+    }
     if (A.sp) { aiSpecialRun(me, A, A.spSlot === 1 && k2 ? k2 : k); return; }
     // Campaign bosses have authored, stage-specific combos and behavior switches.
     // Preserve that legacy policy while the general-purpose AI uses shared arbitration.
@@ -152,7 +168,7 @@ function aiSpecialOne(me, A, k, slotId, slot) {
         A.job = null;
         return;
     }
-    if (slot === 0 && !A.sp && !aiCampaign() && aiLevel < 10) { // a lower level gets round to its special less often: now and then it just does not think of it for a while
+    if (!A.sp && !aiCampaign() && aiLevel < 10) { // apply the difficulty gate to the selected action, regardless of which slot won arbitration
         A.lvT = Math.max(0, (A.lvT || 0) - DT);
         if (A.lvT > 0)
             return;
