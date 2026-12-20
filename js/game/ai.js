@@ -2245,9 +2245,38 @@ function aiDrive(i) {
     // loose death ball, bypass the stand-off fallback and make a direct attempt.
     aiStallRecovery(me, A, k);
     if (AI_SPECIALS) aiSpecial(me, A, k);
+    aiWallGuard(me, A, k);                 // Wallless stage: the keeper's weighted grapple hops overrule the plans above
     aiDecoyReflex(me, A, k);
     aiParry(me, A);
     Object.assign(me.keys, aiLag(A, k));
+}
+// ---- Wallless goal guard (see aiWallGuard below).
+// On the Wallless stage the goal mouths reach the ceiling, so a high shot is a goal unless the keeper is up there to meet it. The AI nearest her own goal reacts to a shot (the ball flying at
+// her goal at speed) that will arrive above her, or is already above her: WEIGHT held and the grapple tapped (a weighted grapple jump off the floor chains higher each time; in the air the tap
+// re-hooks the nearest surface), and the moment the ball is within reach the grapple is held to grab it. Runs after the normal special logic each tick, so it owns the movement keys while it applies.
+function aiWallGuard(me, A, k) {
+    if (me.sim || !me.alive || !(me.stunT <= 0 || me.stunT === undefined) || typeof STG === 'undefined' || !STG.wallless || me.onBall) {
+        A.wgT = 0;
+        return;
+    }
+    const atk = aiGoalSign(me), gx = atk > 0 ? 0 : W, toward = -atk * ball.vx;      // her own goal line, and how fast the ball is flying at it
+    if (toward < 250 || Math.abs(ball.x - gx) > W * 0.8 || Math.abs(me.x - gx) > W * 0.45) {
+        A.wgT = 0;
+        return;
+    }
+    const t = Math.min(1.5, Math.abs(ball.x - gx) / toward), arrives = ball.y + ball.vy * t;
+    if (!(arrives < me.y - 45 || ball.y < me.y - 60)) {                               // it will not come in above her: the ordinary defence is enough
+        A.wgT = 0;
+        return;
+    }
+    A.wgT = (A.wgT || 0) + DT;
+    k.x = true;
+    if (Math.hypot(ball.x - me.x, ball.y - me.y) < playerReach(me)) {
+        k.z = true;                                                                      // in reach: grab it
+        return;
+    }
+    k.z = A.wgT % 0.26 < 0.16;                                                           // hop, hop, hop
+    k.dn = false;
 }
 // Reaction delay: A.lvl (0..1, default 1 = none) is how sharp this computer player is. Below 1 it acts on what it decided a few ticks ago (up to AI_LAG_MAX ticks at lvl 0), which
 // spoils the timing of its planned jumps and releases: the campaign uses it to make the early bosses beatable. The queue is dropped whenever the level changes.

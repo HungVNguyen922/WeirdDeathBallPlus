@@ -8,6 +8,26 @@ function nativeRowValue(r){const m=r.metrics||{},diff=r.score[0]-r.score[1],thre
 function duelValue(score,metrics,ticks){const m=metrics||{},d=score[0]-score[1],threat=Math.max(1,m.defensiveThreatTicks||0),inactiveRatio=(m.defensiveInactiveTicks||0)/threat;return d*100+(d>0?40:d===0?0:-40)+Math.min(12,(m.possessionTicks||0)/Math.max(1,ticks)*12)+Math.min(6,(m.successfulInterceptions||0)*1.5)+clamp(m.ballInfluenceGain||0,-15,25)*1.35+clamp(m.specialBallInfluenceGain||0,-7,10)*.55+Math.min(8,(m.defensiveSaves||0)*2)+Math.min(4,(m.attackingBallProgressTicks||0)/160)+Math.min(5,(m.attributedGoalsFor||0)*2.5)-Math.min(8,(m.unattributedGoalsFor||0)*4)-Math.min(12,(m.uncontestedGoalsAgainst||0)*6)-Math.min(6,inactiveRatio*6)+(m.kills||0)*3-(m.deaths||0)*3;}
 parentPort.on('message',task=>{try{
  const env=new DeathBallEnvironment({seed:1,opponentAI:true,special:'warp',special2:'dash',opponentSpecial:'portal',opponentSpecial2:'bat'});
+ // Holdout is a true two-genome duel. Both policies run in the same match,
+ // then swap player slots; candidate scores are always re-oriented to candidate.
+ if(task.holdoutPair){
+  if(!task.incumbentGenome)throw new Error('Holdout pair requires an incumbent genome');
+  const rows=[];let total=0;
+  for(const seed of task.seeds){const candidateLoadout=LOADOUTS[(seed>>>0)%LOADOUTS.length],incumbentLoadout=LOADOUTS[((seed>>>0)+3)%LOADOUTS.length],mirrors=[];
+   for(const candidateSide of [0,1]){const g0=candidateSide===0?task.genome:task.incumbentGenome,g1=candidateSide===0?task.incumbentGenome:task.genome;const l0=candidateSide===0?candidateLoadout:incumbentLoadout,l1=candidateSide===0?incumbentLoadout:candidateLoadout;
+    env.resetDuel(seed,g0,g1,{special0:l0[0],special20:l0[1],special1:l1[0],special21:l1[1]});
+    // Verify the actual per-player profile map after reset, not just the input genomes.
+    const assigned=JSON.parse(env.sim.run('JSON.stringify([0,1].map(i=>AI_EVOLVED_POLICY_PROFILES[i]?.genome||null))'));
+    const assignmentValid=JSON.stringify(assigned)===JSON.stringify([g0,g1]);
+    let ticks=0;for(;ticks<maxTicks&&!env.done;ticks++)env.stepDuelPolicy();
+    const raw=env.score(),score=candidateSide===0?raw:[raw[1],raw[0]],opponentScore=[score[1],score[0]],metrics=env.duelMetrics[candidateSide],opponentMetrics=env.duelMetrics[1-candidateSide],fitness=duelValue(score,metrics,ticks),opponentFitness=duelValue(opponentScore,opponentMetrics,ticks);
+    mirrors.push({candidateSide,ticks,rawScore:raw,score,fitness,opponentFitness,assignmentValid,assignedGenomeDistinct:JSON.stringify(assigned[0])!==JSON.stringify(assigned[1]),metrics:{decisionCount:metrics.decisionCount,executedKeyFrames:metrics.executedKeyFrames,selectedActions:metrics.selectedActions,goalsFor:metrics.goalsFor,ballInfluenceGain:metrics.ballInfluenceGain,defensiveSaves:metrics.defensiveSaves,kills:metrics.kills,deaths:metrics.deaths},opponentMetrics:{decisionCount:opponentMetrics.decisionCount,executedKeyFrames:opponentMetrics.executedKeyFrames,selectedActions:opponentMetrics.selectedActions,goalsFor:opponentMetrics.goalsFor,ballInfluenceGain:opponentMetrics.ballInfluenceGain,defensiveSaves:opponentMetrics.defensiveSaves,kills:opponentMetrics.kills,deaths:opponentMetrics.deaths}});
+   }
+   const pairedFitness=(mirrors[0].fitness+mirrors[1].fitness)/2,incumbentPairedFitness=(mirrors[0].opponentFitness+mirrors[1].opponentFitness)/2,pairedDelta=pairedFitness-incumbentPairedFitness;total+=pairedFitness;rows.push({seed,pairedFitness,incumbentPairedFitness,pairedDelta,profileAttributionValid:mirrors.every(m=>m.assignmentValid&&m.assignedGenomeDistinct),mirrors,candidateScores:mirrors.map(x=>x.score)});
+  }
+  const genomesDistinct=JSON.stringify(task.genome)!==JSON.stringify(task.incumbentGenome),profileAttributionValid=rows.every(x=>x.profileAttributionValid);
+  env.close();parentPort.postMessage({id:task.id,holdoutPair:true,nativeFitness:total/Math.max(1,rows.length),incumbentNativeFitness:rows.reduce((a,x)=>a+x.incumbentPairedFitness,0)/Math.max(1,rows.length),pairedMeanDelta:rows.reduce((a,x)=>a+x.pairedDelta,0)/Math.max(1,rows.length),seedResults:rows,episodes:rows.map(x=>({seed:x.seed,pairedSeedFitness:x.pairedFitness,incumbentPairedFitness:x.incumbentPairedFitness,pairedDelta:x.pairedDelta,mirrors:x.mirrors})),genomesDistinct,profileAttributionValid});return;
+ }
  const nativeEpisodes=[],traces=[],weaknesses=[];
  for(let ei=0;ei<task.seeds.length;ei++){const seed=task.seeds[ei],candidateLoadout=LOADOUTS[(seed>>>0)%LOADOUTS.length],opponentLoadout=LOADOUTS[((seed>>>0)+3)%LOADOUTS.length],paired=[];
   for(const policySide of [0,1]){env.reset(seed,{policy:task.genome,incumbentProfile:task.incumbentGenome||null,policySide,special:candidateLoadout[0],special2:candidateLoadout[1],opponentSpecial:opponentLoadout[0],opponentSpecial2:opponentLoadout[1]});let steps=0;const trace=[];

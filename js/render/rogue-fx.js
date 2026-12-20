@@ -71,6 +71,33 @@ function drawRogueWorldFx() { // augment and boss effects, in arena coordinates
         cx.beginPath(); cx.arc(e.x, e.y, e.r + 6 + 4 * pu, 0, 7); cx.stroke();
         cx.globalAlpha = 1;
     }
+    if (typeof ROGUE_FX2 !== 'undefined') {
+        for (const h of ROGUE_FX2.holes) { // a swap black hole: a dark disc with a spinning rim
+            const R = 2 * PL, sp = tm / 180;
+            cx.globalAlpha = 0.45;
+            cx.fillStyle = '#000';
+            cx.beginPath(); cx.arc(h.b.x, h.b.y, R, 0, 7); cx.fill();
+            cx.globalAlpha = 0.9; cx.strokeStyle = h.kill ? '#ff1744' : '#b388ff'; cx.lineWidth = 3; cx.setLineDash([14, 10]); cx.lineDashOffset = -sp * 10;
+            cx.beginPath(); cx.arc(h.b.x, h.b.y, R, 0, 7); cx.stroke();
+            cx.setLineDash([]); cx.lineDashOffset = 0; cx.globalAlpha = 1;
+        }
+        const ch = ROGUE_FX2.chain;
+        if (ch && ch.length > 1) { // a reel chain
+            cx.strokeStyle = '#ffd54f'; cx.lineWidth = 3; cx.globalAlpha = 0.85; cx.setLineDash([8, 5]);
+            cx.beginPath(); cx.moveTo(ch[0].x, ch[0].y);
+            for (let i = 1; i < ch.length; i++)
+                cx.lineTo(ch[i].x, ch[i].y);
+            cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1;
+        }
+    }
+    const rfx = typeof rogue !== 'undefined' && rogue.mods ? rogue.mods.fx : null;
+    if (rfx && rfx.portalSize && typeof portals !== 'undefined' && typeof PORTAL_R !== 'undefined') // a bigger portal: a faint outer ring
+        for (const p of portals)
+            if (p.owner === me) {
+                cx.strokeStyle = me.color; cx.globalAlpha = 0.35 + 0.15 * Math.sin(tm / 200); cx.lineWidth = 2; cx.setLineDash([6, 6]);
+                cx.beginPath(); cx.arc(p.x, p.y, PORTAL_R * (1 + rfx.portalSize), 0, 7); cx.stroke();
+                cx.setLineDash([]); cx.globalAlpha = 1;
+            }
     for (const a of F.anchors || []) { // barbwire anchors
         cx.fillStyle = '#e8e8e4'; cx.strokeStyle = me.color; cx.lineWidth = 3;
         cx.beginPath(); cx.arc(a.x, a.y, 7, 0, 7); cx.fill(); cx.stroke();

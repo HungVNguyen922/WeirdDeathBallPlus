@@ -10,7 +10,7 @@ function setNetGap(){} function stageApply(){} function resetMatch(){score=[0,0]
 var cx = new Proxy({}, { get: (t, k) => k in t ? t[k] : (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
 var FX_GOLD='#fd4', fxClamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)), fxOutBack=u=>fxClamp(u), fxOutCubic=u=>fxClamp(u), sideRgb=()=>'1,2,3', iconGlyph=()=>{}, pickSp=id=>({id,name:id.toUpperCase(),icon:id}), PICK_DESC={};
 var drawBanner=()=>{}; var projectiles=[], pegs=[], ball={}, projOf=()=>[], PROJ_TYPES={}, EXPLODE_R=200;`);
-for (const f of ['js/game/campaign.js', 'js/game/rogue-squad.js', 'js/game/rogue.js', 'js/game/rogue-augments.js', 'js/game/rogue-bosses.js', 'js/render/campaign-fx.js', 'js/render/rogue-fx.js'])
+for (const f of ['js/game/campaign.js', 'js/game/rogue-squad.js', 'js/game/rogue.js', 'js/game/rogue-perks2.js', 'js/game/rogue-augments.js', 'js/game/rogue-augments2.js', 'js/game/rogue-bosses.js', 'js/render/campaign-fx.js', 'js/render/rogue-fx.js'])
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8') + '\n;', ctx, { filename: f });
 R('campaign.def = ROGUE_DEF; campaign.practice = null; campaignStart(); campaignDraftPick(0); campaign.draft.lock = 0.001; campaignHold();');
 let n = 0;

@@ -3,8 +3,8 @@
 //   2. SQUADS: a stage def may carry `squad: [{special, special2, ...}]` (1 or 2 extra enemies, ids 2 and 3, all on team 1). Every enemy has two specials.
 //      rogueSquadApply(def) lays out the roster (layoutRoster, like Flex mode) and configures the extra players; it is a plain function of a stage def, so the campaign could call it too.
 //   3. PAIRS: the six boss combos (ROGUE_PAIRS), each a normal stage def (duo: both specials played on their own keys).
-//   4. A small AI for Reel (the game has the special but ai-specials.js has no handler for it): wraps aiSpecialAttempt / aiSpecialRun.
-const ROGUE_SQUAD = { grace: 0, deadly: [], reelOn: false };
+//   (The AI for Reel and Katana is in game/ai-specials-utility.js and ai-specials-melee.js.)
+const ROGUE_SQUAD = { grace: 0, deadly: [] };
 
 // ---- the six pairs. Each: a campaign-style stage def. Skins are borrowed from the campaign bosses. ----
 function rogueDuo(boss, a, b, skin, extra) {
@@ -53,7 +53,6 @@ function rogueSquadClear() { // nobody extra
     ROGUE_SQUAD.deadly = [];
 }
 function rogueSquadApply(def) { // before resetMatch(): the roster takes effect on the next newRound()
-    rogueInstallAI();
     rogueSquadClear();
     const ex = (def && def.squad) || [], ids = [0, 1], teams = [0, 1];
     ex.forEach((e, i) => { ids.push(2 + i); teams.push(1); });
@@ -93,53 +92,4 @@ function rogueDeadlyTick() {
             return;
         }
     }
-}
-
-// ---- a small AI for REEL (the game has the special, but ai-specials.js has no handler for it) ----
-// Press the special with a rope out: pay out (flings the hooked thing), then hold weight to reel in. A hooked player is flung then hauled in; a tethered ball is reeled in when it is
-// heading for her goal, otherwise paid out. Multi-tick: the plan {id:'rreel'} holds the key for a moment.
-function rogueAiReel(me, A, k) {
-    if (!me.rope || me.sim)
-        return;
-    let S = null;
-    if (me.tp >= 0)
-        S = { id: 'rreel', t: 0, payT: me.cd.reel <= 0 ? 0.3 : 0, max: 1.8 };
-    else if (me.onBall && me.tball === ball) {
-        const threat = typeof aiForecast === 'function' && typeof aiGoalSign === 'function' && aiForecast(ball).end === -aiGoalSign(me);
-        S = threat ? { id: 'rreel', t: 0, payT: -1, max: 0.7 } : (me.cd.reel <= 0 ? { id: 'rreel', t: 0, payT: 99, max: 0.45 } : null);
-    }
-    if (!S)
-        return;
-    A.sp = S;
-    k.sp = true;
-    k.x = S.payT <= 0;
-}
-function rogueAiReelRun(me, A, k, S) {
-    S.t += DT;
-    if (!me.rope || S.t > S.max) {
-        A.sp = null;
-        A.spCool = 0.8;
-        return;
-    }
-    k.sp = true;
-    k.x = S.t >= S.payT;
-}
-function rogueInstallAI() {
-    if (ROGUE_SQUAD.reelOn || typeof aiSpecialAttempt !== 'function' || typeof aiSpecialRun !== 'function')
-        return;
-    ROGUE_SQUAD.reelOn = true;
-    const attempt = aiSpecialAttempt, run = aiSpecialRun;
-    aiSpecialAttempt = function (context) {
-        if (context.id !== 'reel')
-            return attempt(context);
-        const before = context.state.sp;
-        rogueAiReel(context.me, context.state, context.keys);
-        const planChanged = context.state.sp !== before;
-        return { available: true, started: planChanged || !!context.keys.sp, planChanged, keepLookahead: false };
-    };
-    aiSpecialRun = function (me, A, k) {
-        if (A.sp && A.sp.id === 'rreel')
-            return rogueAiReelRun(me, A, k, A.sp);
-        return run(me, A, k);
-    };
 }

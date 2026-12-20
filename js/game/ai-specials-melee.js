@@ -642,3 +642,77 @@ function* aiInvadeGen(me0, frozen, tgt, out) {
         yield* aiInvadeJob(me0, frozen, tgt, out);
     }
 }
+
+// ---- Katana (physics/katana.js). Eight aim directions (the arrow keys), so eight lines are scored, as a poke (range 3 PL, shoves the ball / players) and as a full charge (a global line that cuts
+// 25% of every player on it, and shoves): a line through the death ball scores for the way it would send it (toward the goal she attacks: big; ball already heading there: bigger; toward her own: bad),
+// a line through an enemy scores (a full charge cuts), a line through both scores extra, an enemy holding the ball is worth more. Hold the key with the arrows on that line, let go.
+// A multi-tick plan { id: 'katana' } (aiKatanaRun, dispatched from aiSpecialRun in ai-specials.js).
+// --- Katana AI ---
+const AI_KAT_DIRS = [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [1, 1], [-1, -1], [-1, 1]];
+function aiKatanaLines(me) { // the best line to cut along right now: { score, dx, dy, full } or null
+    const atk = aiGoalSign(me), foes = aiFoes(me), mates = players.filter(q => q !== me && q.alive && q.team === me.team), heading = aiForecast(ball).end;
+    let best = null;
+    for (const [dx, dy] of AI_KAT_DIRS) {
+        const m = Math.hypot(dx, dy), ux = dx / m, uy = dy / m;
+        for (const full of [false, true]) {
+            if (!full && me.cd.katana > 0)
+                continue;
+            const len = full ? KATANA_GLOBAL : KATANA_RANGE, hw = full ? KATANA_FULL_W : KATANA_W, T = full ? KATANA_DELAY + 0.1 : 0.08;
+            const ex = me.x + ux * len, ey = me.y + uy * len, touches = (x, y, r) => distToSeg(x, y, me.x, me.y, ex, ey) < r + hw;
+            const ballOn = touches(ball.x + ball.vx * T, ball.y + ball.vy * T, ball.r);
+            let score = 0, foeOn = 0;
+            if (ballOn) {
+                const g = ux * atk;
+                if (g > 0.35)
+                    score += 2.5 * g + (heading === atk ? 2.5 : 0) + (full ? 0.5 : 0);     // toward the goal she attacks: bigger if it is already going there
+                else if (g < -0.35)
+                    score -= 4 * -g;                                                       // toward her own goal
+                else
+                    score += 0.3;
+                if (heading === -atk && g > 0)
+                    score += 2;                                                            // a save: it turns a shot against her around
+            }
+            for (const q of foes)
+                if (touches(q.x + q.vx * T, q.y + q.vy * T, q.r) && !(q.awakeT > 0) && !(q.invT > 0)) {
+                    foeOn++;
+                    score += (full ? 4 : 1) + (q.onBall ? (full ? 2 : 1.5) : 0);
+                }
+            for (const q of mates)
+                if (touches(q.x, q.y, q.r))
+                    score -= full ? 5 : 1.5;
+            if (ballOn && foeOn)
+                score += 2;                                                                // one line, both: pressure the goal and cut them down
+            if (!best || score > best.score)
+                best = { score, dx, dy, full };
+        }
+    }
+    return best;
+}
+function aiSpKatana(me, A, k) {
+    if (me.sim || me.cd.katana > 0 || me.casts.length || me.onBall || me.rope || me.pending || (A.katT || 0) > 0)
+        return;
+    const b = aiKatanaLines(me);
+    if (!b || b.score < (b.full ? 5 : 3))
+        return;
+    const hold = b.full ? KATANA_FULL_T + 0.06 : KATANA_MIN_T + 0.8 * (KATANA_FULL_T - KATANA_MIN_T);
+    A.sp = { id: 'katana', t: 0, hold, dx: b.dx, dy: b.dy };
+    k.sp = true;
+    k.l = b.dx < 0; k.r = b.dx > 0; k.up = b.dy < 0; k.dn = b.dy > 0;
+}
+function aiKatanaRun(me, A, k, S) {
+    S.t += DT;
+    if (!me.alive || me.stunT > 0) {
+        A.sp = null;
+        return;
+    }
+    k.l = S.dx < 0; k.r = S.dx > 0; k.up = S.dy < 0; k.dn = S.dy > 0; // (the arrows only point: let go and it cuts along the last direction pointed)
+    if (S.t < S.hold + DT)
+        k.sp = true;
+    else {
+        k.sp = false;
+        A.sp = null;
+        A.spCool = 0.5;
+        A.katT = 1.2;
+    }
+}
+// --- end Katana AI ---

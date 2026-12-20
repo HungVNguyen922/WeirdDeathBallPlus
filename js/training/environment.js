@@ -146,7 +146,7 @@ class DeathBallEnvironment{
   this.reset(seed,{...options,opponentAI:true,policySide:0,policy:genome0});
   this.sim.run(`ai[0].on=true;ai[1].on=true;players[0].special='${options.special0||'warp'}';players[0].special2='${options.special20||'dash'}';players[1].special='${options.special1||'portal'}';players[1].special2='${options.special21||'bat'}'`);
   this.setProfiles({0:genome0,1:genome1});
-  this.duelMetrics=[0,1].map(()=>({decisionCount:0,actionFrames:0,possessionTicks:0,grappleTicks:0,successfulInterceptions:0,ballInfluenceGain:0,specialBallInfluenceGain:0,defensiveSaves:0,attackingBallProgressTicks:0,goalsFor:0,attributedGoalsFor:0,unattributedGoalsFor:0,uncontestedGoalsAgainst:0,defensiveThreatTicks:0,defensiveInactiveTicks:0,defensiveResponseTicks:0,defensiveUnableTicks:0,kills:0,deaths:0,agencyWindow:[],currentThreatTicks:0,currentThreatInactiveTicks:0,currentThreatResponseTicks:0,currentThreatUnableTicks:0,intents:{},techniques:{}}));this.duelSpecialInfluenceRemaining=[0,0];
+  this.duelMetrics=[0,1].map(()=>({decisionCount:0,actionFrames:0,executedKeyFrames:{},selectedActions:{},possessionTicks:0,grappleTicks:0,successfulInterceptions:0,ballInfluenceGain:0,specialBallInfluenceGain:0,defensiveSaves:0,attackingBallProgressTicks:0,goalsFor:0,attributedGoalsFor:0,unattributedGoalsFor:0,uncontestedGoalsAgainst:0,defensiveThreatTicks:0,defensiveInactiveTicks:0,defensiveResponseTicks:0,defensiveUnableTicks:0,kills:0,deaths:0,agencyWindow:[],currentThreatTicks:0,currentThreatInactiveTicks:0,currentThreatResponseTicks:0,currentThreatUnableTicks:0,intents:{},techniques:{}}));this.duelSpecialInfluenceRemaining=[0,0];
   return [this.observeFor(0),this.observeFor(1)];
  }
  stepDuelPolicy(){
@@ -154,8 +154,8 @@ class DeathBallEnvironment{
   const before=[this.observeFor(0),this.observeFor(1)];this.sim.run('update()');this.ticks++;
   const observations=[this.observeFor(0),this.observeFor(1)],decisions=[];
   for(let i=0;i<2;i++){
-   const t=JSON.parse(this.sim.run(`JSON.stringify((()=>{const x=ai[${i}]?.tactical;return x?{intent:x.intent,reason:x.reason,score:x.score}:null})())`));
-   decisions.push(t);const m=this.duelMetrics[i],b0=before[i],b1=observations[i];m.actionFrames++;if(t?.intent){m.intents[t.intent]=(m.intents[t.intent]||0)+1;m.decisionCount++;}
+   const snapshot=JSON.parse(this.sim.run(`JSON.stringify((()=>{const x=ai[${i}]?.tactical,k=players[${i}]?.keys||{};return {decision:x?{intent:x.intent,reason:x.reason,score:x.score,selectedAction:x.selectedAction?{kind:x.selectedAction.kind,id:x.selectedAction.id,score:x.selectedAction.score}:null}:null,keys:Object.fromEntries(Object.entries(k).filter(([key,value])=>!!value).map(([key])=>[key,true]))}})())`));const t=snapshot.decision;
+   decisions.push({...t,executedKeys:snapshot.keys});const m=this.duelMetrics[i],b0=before[i],b1=observations[i];m.actionFrames++;for(const key of Object.keys(snapshot.keys))m.executedKeyFrames[key]=(m.executedKeyFrames[key]||0)+1;if(t?.selectedAction?.id){m.selectedActions[t.selectedAction.id]=(m.selectedActions[t.selectedAction.id]||0)+1;}if(t?.intent){m.intents[t.intent]=(m.intents[t.intent]||0)+1;m.decisionCount++;}
    if(b1.self.holdsBall)m.possessionTicks++;if(b1.self.rope||b1.self.pending)m.grappleTicks++;if(b1.self.holdsBall&&!b0.self.holdsBall)m.successfulInterceptions++;if(b0.opponent.alive&&!b1.opponent.alive)m.kills++;if(b0.self.alive&&!b1.self.alive)m.deaths++;
    const scored=b1.score[0]>b0.score[0],conceded=b1.score[1]>b0.score[1];if(scored)m.goalsFor++;
    const activated=[b0.self.special,b0.self.special2].filter(id=>id&&Number(b0.self.cd?.[id]||0)<=0&&Number(b1.self.cd?.[id]||0)>0);
@@ -169,7 +169,7 @@ class DeathBallEnvironment{
    else if(!beforeThreat&&!afterThreat){m.currentThreatTicks=0;m.currentThreatInactiveTicks=0;m.currentThreatResponseTicks=0;m.currentThreatUnableTicks=0;}
    this.duelSpecialInfluenceRemaining[i]=Math.max(0,this.duelSpecialInfluenceRemaining[i]-1);
   }
-  this.done=!!this.sim.run('over');return{done:this.done,score:this.score(),observations,decisions,duelMetrics:this.duelMetrics.map(m=>({...m,intents:{...m.intents},techniques:{...m.techniques}}))};
+  this.done=!!this.sim.run('over');return{done:this.done,score:this.score(),observations,decisions,duelMetrics:this.duelMetrics.map(m=>({...m,intents:{...m.intents},techniques:{...m.techniques},executedKeyFrames:{...m.executedKeyFrames},selectedActions:{...m.selectedActions}}))};
  }
  close(){this.sim=null;}
 }

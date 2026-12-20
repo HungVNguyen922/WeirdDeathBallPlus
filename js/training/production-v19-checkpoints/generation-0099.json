@@ -1,0 +1,2020 @@
+{
+  "schema": 14,
+  "policyVersion": 7,
+  "controller": "production-ai-with-v24-outcome-aware-selection",
+  "generation": 99,
+  "fitness": 0.1885,
+  "nativeFitness": -13.550864143544556,
+  "leagueFitness": 75.41170517682498,
+  "genome": {
+    "schema": 4,
+    "intentBias": {
+      "defend": 0,
+      "counter": 0,
+      "attack": 0,
+      "secure": 1.8179567658109592,
+      "support": -1.1936563126277178,
+      "reposition": 0
+    },
+    "contextWeights": {
+      "defend": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "counter": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "attack": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0.6082981423474848
+      },
+      "secure": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0.4524844609200954,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": -0.42279146718792615,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "support": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": -0.6414911268744617,
+        "nearAttackGoal": 0,
+        "nearOpponent": 1.2706718779169024,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "reposition": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      }
+    },
+    "specialBias": {
+      "dash": 0,
+      "plinko": 0,
+      "marionette": 0,
+      "decoy": 0,
+      "arrow": -1.0736172455828636,
+      "bat": -0.6325852550100535,
+      "barbwire": 0,
+      "warp": 0,
+      "awakened": 0,
+      "explode": -0.6538469489198178,
+      "hopper": 0,
+      "boomerang": 0,
+      "portal": 0,
+      "swap": 0,
+      "smoke": 0,
+      "swerve": 0,
+      "mines": 0,
+      "split": 0,
+      "accelerator": 0,
+      "builder": 0
+    },
+    "specialContextWeights": {
+      "dash": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "plinko": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "marionette": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "decoy": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "arrow": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": -0.6545378294074908,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0.5309032335877418,
+        "sequenceValue": 0
+      },
+      "bat": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": -0.727186412550509,
+        "synergyAvailable": 0,
+        "specialFit": -0.3974494246998802,
+        "sequenceValue": 0
+      },
+      "barbwire": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "warp": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "awakened": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "explode": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0.6851263076299802,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "hopper": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "boomerang": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "portal": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "swap": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "smoke": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "swerve": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "mines": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "split": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "accelerator": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      },
+      "builder": {
+        "ballThreat": 0,
+        "ballNear": 0,
+        "hasBall": 0,
+        "nearAttackGoal": 0,
+        "nearOpponent": 0,
+        "stunned": 0,
+        "freeBall": 0,
+        "ballMovingTowardOwnGoal": 0,
+        "opponentHasBall": 0,
+        "urgency": 0,
+        "specialReady": 0,
+        "synergyAvailable": 0,
+        "specialFit": 0,
+        "sequenceValue": 0
+      }
+    },
+    "planner": {
+      "objectiveBias": {
+        "defend": 0,
+        "counter": 0,
+        "attack": 0,
+        "secure": 1.986434721131809,
+        "support": 0,
+        "reposition": -0.7793013711692766
+      },
+      "objectiveContext": {
+        "defend": {
+          "ballThreat": 0,
+          "ballNear": 0,
+          "hasBall": 0,
+          "nearAttackGoal": 0,
+          "nearOpponent": 0,
+          "stunned": 0,
+          "freeBall": 0,
+          "ballMovingTowardOwnGoal": 0,
+          "opponentHasBall": 0,
+          "urgency": 0,
+          "specialReady": 0,
+          "synergyAvailable": 0,
+          "specialFit": 0,
+          "sequenceValue": 0
+        },
+        "counter": {
+          "ballThreat": 0,
+          "ballNear": 0,
+          "hasBall": 0,
+          "nearAttackGoal": 0,
+          "nearOpponent": 0,
+          "stunned": 0,
+          "freeBall": 0,
+          "ballMovingTowardOwnGoal": 0,
+          "opponentHasBall": 0,
+          "urgency": 0,
+          "specialReady": 0,
+          "synergyAvailable": 0,
+          "specialFit": 0,
+          "sequenceValue": 0
+        },
+        "attack": {
+          "ballThreat": 0,
+          "ballNear": 0,
+          "hasBall": 0,
+          "nearAttackGoal": 0,
+          "nearOpponent": 0,
+          "stunned": 0,
+          "freeBall": 0,
+          "ballMovingTowardOwnGoal": 0,
+          "opponentHasBall": 0,
+          "urgency": 0,
+          "specialReady": 0,
+          "synergyAvailable": 0,
+          "specialFit": 0,
+          "sequenceValue": 0
+        },
+        "secure": {
+          "ballThreat": 0,
+          "ballNear": 0,
+          "hasBall": 0,
+          "nearAttackGoal": 0,
+          "nearOpponent": 0,
+          "stunned": 0,
+          "freeBall": 0,
+          "ballMovingTowardOwnGoal": 0,
+          "opponentHasBall": 0.3547525642439723,
+          "urgency": 0,
+          "specialReady": 0,
+          "synergyAvailable": 0,
+          "specialFit": 0,
+          "sequenceValue": 0.891073307604529
+        },
+        "support": {
+          "ballThreat": 0,
+          "ballNear": 0,
+          "hasBall": 0,
+          "nearAttackGoal": 0,
+          "nearOpponent": 0,
+          "stunned": 0,
+          "freeBall": 0,
+          "ballMovingTowardOwnGoal": 0,
+          "opponentHasBall": 0,
+          "urgency": 0,
+          "specialReady": 0,
+          "synergyAvailable": 0,
+          "specialFit": 0,
+          "sequenceValue": 0
+        },
+        "reposition": {
+          "ballThreat": 0,
+          "ballNear": 0,
+          "hasBall": 0,
+          "nearAttackGoal": 0,
+          "nearOpponent": 0,
+          "stunned": 0,
+          "freeBall": 0,
+          "ballMovingTowardOwnGoal": 0,
+          "opponentHasBall": 0,
+          "urgency": 0,
+          "specialReady": -1.20344979504589,
+          "synergyAvailable": 1.0265068046748638,
+          "specialFit": 0,
+          "sequenceValue": 0
+        }
+      },
+      "mobilityBias": {
+        "baseline-run": 0,
+        "baseline-jump": 0,
+        "weighted-floor": 1.7150800216244533,
+        "weighted-cross": 0,
+        "wall-arrest": 1.0446890608640387
+      },
+      "mobilityContext": {
+        "baseline-run": {
+          "ballThreat": 0,
+          "ballNear": 0,
+          "freeBall": 0,
+          "urgency": 0,
+          "grounded": 0,
+          "crossingRace": 0,
+          "verticalNeed": 0,
+          "resourceReady": 0
+        },
+        "baseline-jump": {
+          "ballThreat": 0,
+          "ballNear": 0,
+          "freeBall": 0,
+          "urgency": 0,
+          "grounded": 0,
+          "crossingRace": 0,
+          "verticalNeed": 0,
+          "resourceReady": 0
+        },
+        "weighted-floor": {
+          "ballThreat": 0,
+          "ballNear": 0,
+          "freeBall": 0,
+          "urgency": 0,
+          "grounded": -0.4940149938920513,
+          "crossingRace": 0,
+          "verticalNeed": -0.46906714905053376,
+          "resourceReady": 0
+        },
+        "weighted-cross": {
+          "ballThreat": 0,
+          "ballNear": 0,
+          "freeBall": 0,
+          "urgency": 0,
+          "grounded": 0,
+          "crossingRace": 0,
+          "verticalNeed": 0,
+          "resourceReady": 0
+        },
+        "wall-arrest": {
+          "ballThreat": -0.7376820486038923,
+          "ballNear": 0,
+          "freeBall": 0,
+          "urgency": 0.49332329409662634,
+          "grounded": 0,
+          "crossingRace": 0,
+          "verticalNeed": 0,
+          "resourceReady": 0
+        }
+      },
+      "commitment": 0.3745941389352083,
+      "risk": -0.21875292668119073
+    }
+  },
+  "holdout": {
+    "scoringVersion": "v27.1-policy-read-attribution",
+    "holdoutPairReturned": true,
+    "genomesDistinctReturned": true,
+    "profileAttributionValid": true,
+    "scoringValid": true,
+    "challengerNative": -18.29972987945439,
+    "incumbentNative": -18.29972987945439,
+    "delta": 0,
+    "genomesIdentical": false,
+    "challengerGenomeStats": {
+      "activeGenes": 29,
+      "totalGenes": 527,
+      "meanAbsoluteGene": 0.0447,
+      "maxAbsoluteGene": 1.9864
+    },
+    "incumbentGenomeStats": {
+      "activeGenes": 0,
+      "totalGenes": 527,
+      "meanAbsoluteGene": 0,
+      "maxAbsoluteGene": 0
+    },
+    "pairedMeanDelta": 0,
+    "pairedStandardError": 0,
+    "positiveSeeds": 0,
+    "negativeSeeds": 0,
+    "tiedSeeds": 8,
+    "pairedSeeds": 8,
+    "seeds": [
+      98942295,
+      98945866,
+      98949437,
+      98953008,
+      98956579,
+      98960150,
+      98963721,
+      98967292
+    ],
+    "seedResults": [
+      {
+        "seed": 98942295,
+        "pairedFitness": 8.545146054596103,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5056,
+            "rawScore": [
+              0,
+              9
+            ],
+            "score": [
+              0,
+              9
+            ],
+            "fitness": -959.4593960418379,
+            "metrics": {
+              "decisionCount": 5056,
+              "profilePresentTicks": 5056,
+              "profileReadTicks": 5056,
+              "tacticalAdjustedTicks": 2972,
+              "plannerAdjustedTicks": 5056,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 0,
+              "ballInfluenceGain": -0.13182655542071275,
+              "defensiveSaves": 0,
+              "kills": 0,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 5058,
+            "rawScore": [
+              0,
+              9
+            ],
+            "score": [
+              9,
+              0
+            ],
+            "fitness": 976.5496881510301,
+            "metrics": {
+              "decisionCount": 5058,
+              "profilePresentTicks": 5058,
+              "profileReadTicks": 5058,
+              "tacticalAdjustedTicks": 2972,
+              "plannerAdjustedTicks": 5057,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": 1.5832927996032198,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 0
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            0,
+            9
+          ],
+          [
+            9,
+            0
+          ]
+        ],
+        "incumbentGenomeDistinct": true
+      },
+      {
+        "seed": 98945866,
+        "pairedFitness": -97.35604892995963,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5057,
+            "rawScore": [
+              0,
+              9
+            ],
+            "score": [
+              0,
+              9
+            ],
+            "fitness": -961.0296296382417,
+            "metrics": {
+              "decisionCount": 5057,
+              "profilePresentTicks": 5057,
+              "profileReadTicks": 5057,
+              "tacticalAdjustedTicks": 2970,
+              "plannerAdjustedTicks": 5057,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 0,
+              "ballInfluenceGain": -0.4155387456427957,
+              "defensiveSaves": 0,
+              "kills": 0,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 6343,
+            "rawScore": [
+              2,
+              9
+            ],
+            "score": [
+              9,
+              2
+            ],
+            "fitness": 766.3175317783224,
+            "metrics": {
+              "decisionCount": 6343,
+              "profilePresentTicks": 6343,
+              "profileReadTicks": 6343,
+              "tacticalAdjustedTicks": 3630,
+              "plannerAdjustedTicks": 6343,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": -1.583292799603158,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 2
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            0,
+            9
+          ],
+          [
+            9,
+            2
+          ]
+        ],
+        "incumbentGenomeDistinct": true
+      },
+      {
+        "seed": 98949437,
+        "pairedFitness": -44.81143055091337,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5628,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              1,
+              9
+            ],
+            "fitness": -854.9814998710168,
+            "metrics": {
+              "decisionCount": 5628,
+              "profilePresentTicks": 5628,
+              "profileReadTicks": 5628,
+              "tacticalAdjustedTicks": 3300,
+              "plannerAdjustedTicks": 5627,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 1,
+              "ballInfluenceGain": -0.49934619064419516,
+              "defensiveSaves": 0,
+              "kills": 1,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 6343,
+            "rawScore": [
+              2,
+              9
+            ],
+            "score": [
+              9,
+              2
+            ],
+            "fitness": 765.3586387691901,
+            "metrics": {
+              "decisionCount": 6343,
+              "profilePresentTicks": 6343,
+              "profileReadTicks": 6343,
+              "tacticalAdjustedTicks": 3630,
+              "plannerAdjustedTicks": 6342,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": -1.583292799603158,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 2
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            1,
+            9
+          ],
+          [
+            9,
+            2
+          ]
+        ],
+        "incumbentGenomeDistinct": true
+      },
+      {
+        "seed": 98953008,
+        "pairedFitness": -42.95564822021157,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5049,
+            "rawScore": [
+              0,
+              9
+            ],
+            "score": [
+              0,
+              9
+            ],
+            "fitness": -959.5495930257624,
+            "metrics": {
+              "decisionCount": 5049,
+              "profilePresentTicks": 5049,
+              "profileReadTicks": 5049,
+              "tacticalAdjustedTicks": 2970,
+              "plannerAdjustedTicks": 5049,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 0,
+              "ballInfluenceGain": -0.5280341237408681,
+              "defensiveSaves": 0,
+              "kills": 0,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 5620,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              9,
+              1
+            ],
+            "fitness": 873.6382965853393,
+            "metrics": {
+              "decisionCount": 5620,
+              "profilePresentTicks": 5620,
+              "profileReadTicks": 5620,
+              "tacticalAdjustedTicks": 3300,
+              "plannerAdjustedTicks": 5620,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": 2.0369954992989743,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 1
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            0,
+            9
+          ],
+          [
+            9,
+            1
+          ]
+        ],
+        "incumbentGenomeDistinct": true
+      },
+      {
+        "seed": 98956579,
+        "pairedFitness": -43.12138485699347,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5059,
+            "rawScore": [
+              0,
+              9
+            ],
+            "score": [
+              0,
+              9
+            ],
+            "fitness": -962.3021567586495,
+            "metrics": {
+              "decisionCount": 5059,
+              "profilePresentTicks": 5059,
+              "profileReadTicks": 5059,
+              "tacticalAdjustedTicks": 2972,
+              "plannerAdjustedTicks": 5059,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 0,
+              "ballInfluenceGain": -1.024682065805484,
+              "defensiveSaves": 0,
+              "kills": 0,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 5627,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              9,
+              1
+            ],
+            "fitness": 876.0593870446626,
+            "metrics": {
+              "decisionCount": 5627,
+              "profilePresentTicks": 5627,
+              "profileReadTicks": 5627,
+              "tacticalAdjustedTicks": 3302,
+              "plannerAdjustedTicks": 5627,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": 2.193515486278472,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 1
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            0,
+            9
+          ],
+          [
+            9,
+            1
+          ]
+        ],
+        "incumbentGenomeDistinct": true
+      },
+      {
+        "seed": 98960150,
+        "pairedFitness": 57.19310207181081,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5624,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              1,
+              9
+            ],
+            "fitness": -862.8422343141763,
+            "metrics": {
+              "decisionCount": 5624,
+              "profilePresentTicks": 5624,
+              "profileReadTicks": 5624,
+              "tacticalAdjustedTicks": 3300,
+              "plannerAdjustedTicks": 5623,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 1,
+              "ballInfluenceGain": -1.883605304365584,
+              "defensiveSaves": 0,
+              "kills": 1,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 5054,
+            "rawScore": [
+              0,
+              9
+            ],
+            "score": [
+              9,
+              0
+            ],
+            "fitness": 977.2284384577979,
+            "metrics": {
+              "decisionCount": 5054,
+              "profilePresentTicks": 5054,
+              "profileReadTicks": 5054,
+              "tacticalAdjustedTicks": 2970,
+              "plannerAdjustedTicks": 5053,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": 1.583292799603219,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 0
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            1,
+            9
+          ],
+          [
+            9,
+            0
+          ]
+        ],
+        "incumbentGenomeDistinct": true
+      },
+      {
+        "seed": 98963721,
+        "pairedFitness": 6.895374699297008,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5621,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              1,
+              9
+            ],
+            "fitness": -856.162387580719,
+            "metrics": {
+              "decisionCount": 5621,
+              "profilePresentTicks": 5621,
+              "profileReadTicks": 5621,
+              "tacticalAdjustedTicks": 3300,
+              "plannerAdjustedTicks": 5621,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 1,
+              "ballInfluenceGain": -0.7996586954064848,
+              "defensiveSaves": 0,
+              "kills": 1,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 5621,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              9,
+              1
+            ],
+            "fitness": 869.9531369793131,
+            "metrics": {
+              "decisionCount": 5621,
+              "profilePresentTicks": 5621,
+              "profileReadTicks": 5621,
+              "tacticalAdjustedTicks": 3300,
+              "plannerAdjustedTicks": 5620,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": 0.973070112928,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 1
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            1,
+            9
+          ],
+          [
+            9,
+            1
+          ]
+        ],
+        "incumbentGenomeDistinct": true
+      },
+      {
+        "seed": 98967292,
+        "pairedFitness": 9.213050696739003,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5624,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              1,
+              9
+            ],
+            "fitness": -854.7842648715535,
+            "metrics": {
+              "decisionCount": 5624,
+              "profilePresentTicks": 5624,
+              "profileReadTicks": 5624,
+              "tacticalAdjustedTicks": 3300,
+              "plannerAdjustedTicks": 5624,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 1,
+              "ballInfluenceGain": -0.7996586954064853,
+              "defensiveSaves": 0,
+              "kills": 1,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 5624,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              9,
+              1
+            ],
+            "fitness": 873.2103662650316,
+            "metrics": {
+              "decisionCount": 5624,
+              "profilePresentTicks": 5624,
+              "profileReadTicks": 5624,
+              "tacticalAdjustedTicks": 3300,
+              "plannerAdjustedTicks": 5624,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 33.46365090246651,
+              "maxPlannerNudgeAbs": 67.5387805184815,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": 1.129590099907439,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 1
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            1,
+            9
+          ],
+          [
+            9,
+            1
+          ]
+        ],
+        "incumbentGenomeDistinct": true
+      }
+    ],
+    "incumbentSelfCheck": [
+      {
+        "seed": 98942295,
+        "pairedFitness": 8.545146054596103,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5056,
+            "rawScore": [
+              0,
+              9
+            ],
+            "score": [
+              0,
+              9
+            ],
+            "fitness": -959.4593960418379,
+            "metrics": {
+              "decisionCount": 5056,
+              "profilePresentTicks": 5056,
+              "profileReadTicks": 5056,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 0,
+              "ballInfluenceGain": -0.13182655542071275,
+              "defensiveSaves": 0,
+              "kills": 0,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 5058,
+            "rawScore": [
+              0,
+              9
+            ],
+            "score": [
+              9,
+              0
+            ],
+            "fitness": 976.5496881510301,
+            "metrics": {
+              "decisionCount": 5058,
+              "profilePresentTicks": 5058,
+              "profileReadTicks": 5058,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": 1.5832927996032198,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 0
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            0,
+            9
+          ],
+          [
+            9,
+            0
+          ]
+        ],
+        "incumbentGenomeDistinct": false
+      },
+      {
+        "seed": 98945866,
+        "pairedFitness": -97.35604892995963,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5057,
+            "rawScore": [
+              0,
+              9
+            ],
+            "score": [
+              0,
+              9
+            ],
+            "fitness": -961.0296296382417,
+            "metrics": {
+              "decisionCount": 5057,
+              "profilePresentTicks": 5057,
+              "profileReadTicks": 5057,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 0,
+              "ballInfluenceGain": -0.4155387456427957,
+              "defensiveSaves": 0,
+              "kills": 0,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 6343,
+            "rawScore": [
+              2,
+              9
+            ],
+            "score": [
+              9,
+              2
+            ],
+            "fitness": 766.3175317783224,
+            "metrics": {
+              "decisionCount": 6343,
+              "profilePresentTicks": 6343,
+              "profileReadTicks": 6343,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": -1.583292799603158,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 2
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            0,
+            9
+          ],
+          [
+            9,
+            2
+          ]
+        ],
+        "incumbentGenomeDistinct": false
+      },
+      {
+        "seed": 98949437,
+        "pairedFitness": -44.81143055091337,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5628,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              1,
+              9
+            ],
+            "fitness": -854.9814998710168,
+            "metrics": {
+              "decisionCount": 5628,
+              "profilePresentTicks": 5628,
+              "profileReadTicks": 5628,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 1,
+              "ballInfluenceGain": -0.49934619064419516,
+              "defensiveSaves": 0,
+              "kills": 1,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 6343,
+            "rawScore": [
+              2,
+              9
+            ],
+            "score": [
+              9,
+              2
+            ],
+            "fitness": 765.3586387691901,
+            "metrics": {
+              "decisionCount": 6343,
+              "profilePresentTicks": 6343,
+              "profileReadTicks": 6343,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": -1.583292799603158,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 2
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            1,
+            9
+          ],
+          [
+            9,
+            2
+          ]
+        ],
+        "incumbentGenomeDistinct": false
+      },
+      {
+        "seed": 98953008,
+        "pairedFitness": -42.95564822021157,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5049,
+            "rawScore": [
+              0,
+              9
+            ],
+            "score": [
+              0,
+              9
+            ],
+            "fitness": -959.5495930257624,
+            "metrics": {
+              "decisionCount": 5049,
+              "profilePresentTicks": 5049,
+              "profileReadTicks": 5049,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 0,
+              "ballInfluenceGain": -0.5280341237408681,
+              "defensiveSaves": 0,
+              "kills": 0,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 5620,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              9,
+              1
+            ],
+            "fitness": 873.6382965853393,
+            "metrics": {
+              "decisionCount": 5620,
+              "profilePresentTicks": 5620,
+              "profileReadTicks": 5620,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": 2.0369954992989743,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 1
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            0,
+            9
+          ],
+          [
+            9,
+            1
+          ]
+        ],
+        "incumbentGenomeDistinct": false
+      },
+      {
+        "seed": 98956579,
+        "pairedFitness": -43.12138485699347,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5059,
+            "rawScore": [
+              0,
+              9
+            ],
+            "score": [
+              0,
+              9
+            ],
+            "fitness": -962.3021567586495,
+            "metrics": {
+              "decisionCount": 5059,
+              "profilePresentTicks": 5059,
+              "profileReadTicks": 5059,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 0,
+              "ballInfluenceGain": -1.024682065805484,
+              "defensiveSaves": 0,
+              "kills": 0,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 5627,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              9,
+              1
+            ],
+            "fitness": 876.0593870446626,
+            "metrics": {
+              "decisionCount": 5627,
+              "profilePresentTicks": 5627,
+              "profileReadTicks": 5627,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": 2.193515486278472,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 1
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            0,
+            9
+          ],
+          [
+            9,
+            1
+          ]
+        ],
+        "incumbentGenomeDistinct": false
+      },
+      {
+        "seed": 98960150,
+        "pairedFitness": 57.19310207181081,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5624,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              1,
+              9
+            ],
+            "fitness": -862.8422343141763,
+            "metrics": {
+              "decisionCount": 5624,
+              "profilePresentTicks": 5624,
+              "profileReadTicks": 5624,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 1,
+              "ballInfluenceGain": -1.883605304365584,
+              "defensiveSaves": 0,
+              "kills": 1,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 5054,
+            "rawScore": [
+              0,
+              9
+            ],
+            "score": [
+              9,
+              0
+            ],
+            "fitness": 977.2284384577979,
+            "metrics": {
+              "decisionCount": 5054,
+              "profilePresentTicks": 5054,
+              "profileReadTicks": 5054,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": 1.583292799603219,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 0
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            1,
+            9
+          ],
+          [
+            9,
+            0
+          ]
+        ],
+        "incumbentGenomeDistinct": false
+      },
+      {
+        "seed": 98963721,
+        "pairedFitness": 6.895374699297008,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5621,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              1,
+              9
+            ],
+            "fitness": -856.162387580719,
+            "metrics": {
+              "decisionCount": 5621,
+              "profilePresentTicks": 5621,
+              "profileReadTicks": 5621,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 1,
+              "ballInfluenceGain": -0.7996586954064848,
+              "defensiveSaves": 0,
+              "kills": 1,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 5621,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              9,
+              1
+            ],
+            "fitness": 869.9531369793131,
+            "metrics": {
+              "decisionCount": 5621,
+              "profilePresentTicks": 5621,
+              "profileReadTicks": 5621,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": 0.973070112928,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 1
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            1,
+            9
+          ],
+          [
+            9,
+            1
+          ]
+        ],
+        "incumbentGenomeDistinct": false
+      },
+      {
+        "seed": 98967292,
+        "pairedFitness": 9.213050696739003,
+        "mirrors": [
+          {
+            "candidateSide": 0,
+            "ticks": 5624,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              1,
+              9
+            ],
+            "fitness": -854.7842648715535,
+            "metrics": {
+              "decisionCount": 5624,
+              "profilePresentTicks": 5624,
+              "profileReadTicks": 5624,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 1,
+              "ballInfluenceGain": -0.7996586954064853,
+              "defensiveSaves": 0,
+              "kills": 1,
+              "deaths": 9
+            }
+          },
+          {
+            "candidateSide": 1,
+            "ticks": 5624,
+            "rawScore": [
+              1,
+              9
+            ],
+            "score": [
+              9,
+              1
+            ],
+            "fitness": 873.2103662650316,
+            "metrics": {
+              "decisionCount": 5624,
+              "profilePresentTicks": 5624,
+              "profileReadTicks": 5624,
+              "tacticalAdjustedTicks": 0,
+              "plannerAdjustedTicks": 0,
+              "specialAdjustedTicks": 0,
+              "maxTacticalNudgeAbs": 0,
+              "maxPlannerNudgeAbs": 0,
+              "maxSpecialNudgeAbs": 0,
+              "goalsFor": 9,
+              "ballInfluenceGain": 1.129590099907439,
+              "defensiveSaves": 0,
+              "kills": 9,
+              "deaths": 1
+            }
+          }
+        ],
+        "candidateScores": [
+          [
+            1,
+            9
+          ],
+          [
+            9,
+            1
+          ]
+        ],
+        "incumbentGenomeDistinct": false
+      }
+    ]
+  },
+  "championAccepted": false,
+  "genomeStats": {
+    "activeGenes": 29,
+    "totalGenes": 527,
+    "meanAbsoluteGene": 0.0447,
+    "maxAbsoluteGene": 1.9864
+  },
+  "attributeDeltas": {
+    "competitive": 0,
+    "offense": 0,
+    "defense": 0,
+    "traversal": 0,
+    "special": 0
+  },
+  "referenceNativeFitness": -13.550864143544558,
+  "relativeFitness": 1.7763568394002505e-15,
+  "fitnessVersion": "v24-outcome-aware-mobility-and-competitive-selection",
+  "productionBaseline": {
+    "fitness": 13.804,
+    "independentSeeds": 4,
+    "matches": 8,
+    "meanScore": [
+      4.875,
+      4.875
+    ],
+    "meanScoreDifferential": 0,
+    "wins": 4,
+    "draws": 0,
+    "losses": 4,
+    "goalsFor": 39,
+    "attributedGoalsFor": 21,
+    "unattributedGoalsFor": 18,
+    "uncontestedGoalsAgainst": 0,
+    "defensiveThreatTicks": 0,
+    "defensiveInactiveTicks": 0,
+    "defensiveResponseTicks": 0
+  },
+  "incumbentVsProduction": {
+    "fitness": 13.804,
+    "independentSeeds": 4,
+    "matches": 8,
+    "meanScore": [
+      4.875,
+      4.875
+    ],
+    "meanScoreDifferential": 0,
+    "wins": 4,
+    "draws": 0,
+    "losses": 4,
+    "goalsFor": 39,
+    "attributedGoalsFor": 21,
+    "unattributedGoalsFor": 18,
+    "uncontestedGoalsAgainst": 0,
+    "defensiveThreatTicks": 0,
+    "defensiveInactiveTicks": 0,
+    "defensiveResponseTicks": 0
+  },
+  "productionVsIncumbent": {
+    "fitness": 13.804,
+    "independentSeeds": 4,
+    "matches": 8,
+    "meanScore": [
+      4.875,
+      4.875
+    ],
+    "meanScoreDifferential": 0,
+    "wins": 4,
+    "draws": 0,
+    "losses": 4,
+    "goalsFor": 39,
+    "attributedGoalsFor": 21,
+    "unattributedGoalsFor": 18,
+    "uncontestedGoalsAgainst": 0,
+    "defensiveThreatTicks": 0,
+    "defensiveInactiveTicks": 0,
+    "defensiveResponseTicks": 0
+  },
+  "specialty": "offense",
+  "roleFitness": 0,
+  "capabilities": {
+    "productionAIController": true,
+    "tacticalIntentEvolution": true,
+    "specialArbitrationEvolution": true,
+    "plannerObjectiveEvolution": true,
+    "mobilityActionEvolution": true,
+    "riskCommitmentEvolution": true,
+    "perPlayerProfileIsolation": true,
+    "roleSpecialistIslands": true,
+    "roleSpecialistCompositeEvaluation": true,
+    "neutralExcludedFromSpecialistArchives": true,
+    "attributeRelativeSelection": true,
+    "sameSeedProductionReference": true,
+    "validationGatedSpecialistArchives": true,
+    "provisionalExplorationLineages": true,
+    "roleMaskedMutation": true,
+    "multiSeedLeague": true,
+    "ballTrajectoryFitness": true,
+    "goalAgencyAttribution": true,
+    "uncontestedConcessionDetection": true,
+    "defensiveInactivityTelemetry": true,
+    "productionBaselineBenchmark": true,
+    "incumbentSeededLeague": true,
+    "pairedSeedEvaluation": true,
+    "separateLeagueFitness": true,
+    "mirroredLeagueDuel": true,
+    "heldOutIncumbentValidation": true,
+    "genomeDiagnostics": true
+  },
+  "config": {
+    "version": 14,
+    "fitnessVersion": "v24-outcome-aware-mobility-and-competitive-selection",
+    "baselineSeeds": 4,
+    "leagueSeeds": 2,
+    "leagueCandidatesPerGeneration": 3,
+    "specialties": [
+      "offense",
+      "defense",
+      "traversal",
+      "specialist"
+    ],
+    "controller": "production-execution-with-attribute-driven-v19-evolution",
+    "evolutionTarget": "objective-ranking-plus-simulation-scored-mobility-actions-and-special-arbitration",
+    "healthFeature": false,
+    "populationSize": 16,
+    "generations": 4,
+    "independentSeedsPerCandidate": 8,
+    "pairedSidesPerSeed": 2,
+    "totalNativeMatchesPerCandidate": 16,
+    "maxTicks": 7200,
+    "eliteCount": 4,
+    "workers": 6,
+    "screenEpisodes": 1,
+    "finalistFraction": 0.375,
+    "resume": true,
+    "mutationRate": 0.2,
+    "leagueLimit": 4,
+    "leagueWeight": 0.1,
+    "leagueTicks": 1800,
+    "holdoutSeeds": 8,
+    "initialization": "four role-specialist islands plus neutral control; objective/mobility planner genes are seeded, mutated, crossed, and included in diversity",
+    "seedPanel": "common to all candidates within each generation; rotated by generation",
+    "loadouts": "candidate and opponent loadouts rotate deterministically per seed and remain paired across side swaps",
+    "fitness": "Candidates are compared with unmodified production on identical seeds, loadouts, and mirrored sides. Selection uses relative competitive performance plus explicit offense, defense, traversal, and special-use attribute deltas. League score is secondary; champion and specialist archives require independent paired validation.",
+    "spectator": false
+  },
+  "savedAt": "2026-12-20T16:01:27.927Z"
+}

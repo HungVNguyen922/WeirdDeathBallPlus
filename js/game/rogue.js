@@ -18,19 +18,19 @@ const ROGUE = {
     baseCap: 4,        // the cap before the first fight
     mend: 3,           // threat a rest site's MEND removes
     bossMend: 4,       // threat removed when an act's boss falls
-    trainPts: 3,       // skill points from a rest site's TRAIN
+    trainPts: 2,       // skill points from a rest site's TRAIN
     hiKey: 'wdb-rogue-best',
 };
 // ---- the enemies: existing campaign bosses used as templates. [list, index]; all the AI switches (combo, drive, duo, map, ...) come along ----
 const ROGUE_S1 = CAMPAIGN_STAGES, ROGUE_S2 = CAMPAIGN_STAGES_2;
 const ROGUE_ACTS = [
-    { name: 'THE UNDERPASS', floors: 5, goals: [4, 6, 8], lvl: 0.5, normalAffix: 0, eliteAffix: 1,
+    { name: 'THE UNDERPASS', floors: 5, goals: [4, 6, 8], lvl: 0.5, normalAffix: 0.3, layer: 0.2, eliteAffix: 1,
         fight: [ROGUE_S1[0], ROGUE_S1[1], ROGUE_S2[0], ROGUE_S2[1], ROGUE_PAIRS.crossfire, ROGUE_PAIRS.mirrorgate], elite: [ROGUE_S1[2], ROGUE_S2[2], ROGUE_PAIRS.switchback], squad: [0, 0],
         boss: { t: ROGUE_S1[3], name: 'BLINK', boost: { phaseSet: 'blink' } } },
-    { name: 'THE BREAKERS', floors: 6, goals: [5, 7, 9], lvl: 0.75, normalAffix: 0.35, eliteAffix: 1,
+    { name: 'THE BREAKERS', floors: 6, goals: [5, 7, 9], lvl: 0.75, normalAffix: 0.55, layer: 0.35, eliteAffix: 1,
         fight: [ROGUE_S1[2], ROGUE_S1[4], ROGUE_S2[2], ROGUE_S1[3], ROGUE_PAIRS.switchback, ROGUE_PAIRS.demolition], elite: [ROGUE_S2[3], ROGUE_S2[4], ROGUE_PAIRS.trapper, ROGUE_PAIRS.stagehand], squad: [0.22, 0],
         boss: { t: ROGUE_S1[5], name: 'THE PUPPETEER', boost: { bossSpeed: 1.1, phaseSet: 'puppeteer' } } },
-    { name: 'THE SUMMIT', floors: 6, goals: [6, 8, 11], lvl: 0.95, normalAffix: 1, eliteAffix: 2,
+    { name: 'THE SUMMIT', floors: 6, goals: [6, 8, 11], lvl: 0.95, normalAffix: 1, layer: 0.5, eliteAffix: 2,
         fight: [ROGUE_S1[4], ROGUE_S2[2], ROGUE_S2[3], ROGUE_S1[5], ROGUE_PAIRS.crossfire, ROGUE_PAIRS.stagehand, ROGUE_PAIRS.trapper], elite: [ROGUE_S2[4], ROGUE_S2[5], ROGUE_S1[5], ROGUE_PAIRS.demolition], squad: [0.3, 0.3],
         boss: { t: ROGUE_S2[5], name: 'THE ARCHITECT', boost: { bossSpeed: 1.3, phaseSet: 'architect' } } },
 ];
@@ -43,6 +43,11 @@ const ROGUE_AFFIXES = [
     { id: 'swarm', name: 'SWARMING', rule: 'EXTRA DEATH BALLS ON HER SIDE', act: 1, apply: s => { if (!s.swarm) s.swarm = { first: 8, every: 12, max: 2, life: 20 }; } },
     { id: 'storm', name: 'CONDEMNING', rule: 'CONDEMNS HALF THE FIELD: BE ELSEWHERE', act: 1, apply: s => { s.storm = { every: 12, warn: 3.2 }; } },
     { id: 'deadly', name: 'DEADLY', rule: 'TOUCHING HER KILLS YOU', act: 1, apply: s => { s.deadlyTouch = true; } },
+    { id: 'double', name: 'DOUBLE THREAT', rule: 'HER POINTS COUNT DOUBLE', act: 1, group: 'threat', apply: s => { s.threat = 'double'; } },
+    { id: 'snow', name: 'SNOWBALL', rule: 'EACH POINT IN A ROW COUNTS ONE MORE', act: 2, group: 'threat', apply: s => { s.threat = 'snow'; } },
+    { id: 'wallless', name: 'NO WALLS', rule: 'THE GOALS REACH THE CEILING', act: 0, group: 'terrain', apply: s => { s.map = 'wallless'; } },
+    { id: 'ice', name: 'ICE', rule: 'EVERY SURFACE IS SLIPPERY', act: 1, group: 'terrain', apply: s => { s.map = 'ice'; } },
+    { id: 'abyss', name: 'ABYSS', rule: 'THE FLOOR KILLS, YOU AND HER', act: 2, group: 'terrain', apply: s => { s.map = 'abyss'; s.floorSafe = false; } },
     { id: 'frenzy', name: 'FRENZIED', rule: 'RUNS 20% FASTER', act: 2, apply: s => { s.bossSpeed = (s.bossSpeed || 1) * 1.2; } },
 ];
 // ---- relics: run-wide passives. m(M) adds the relic's effect to the aggregated mods (rogueRecalc) ----
@@ -64,7 +69,8 @@ const rogueRelic = id => ROGUE_RELICS.find(r => r.id === id);
 // ---- skill trees: every special has the same shape. A, B = tier 1 (cost 1)   C (needs A), D (needs B) = tier 2 (cost 2)   E = capstone (needs C or D, cost 3).
 // Node effects `m`: regen (cooldown recovers this much faster, additive), ready (starts every fight off cooldown), refund (a point you score makes it ready), speed (+run speed),
 // dashCut (s off the dash cooldown), dashN (number of dashes), explodeCd (Explode's cooldown, s), arrowN (arrows per shot), arrowSend (a hit ball is sent at the enemy at this speed).
-const ROGUE_COST = { 1: 1, 2: 2, 3: 3 }, ROGUE_X_COST = 4;
+const ROGUE_COST = { 1: 1, 2: 2, 3: 4 }, ROGUE_X_COST = 5;   // (a full branch costs 7, a whole tree 26: you cannot have everything)
+const ROGUE_PTS = { fight: 1, elite: 2, boss: 3, focus: 2 };   // skill points per fight type / FOCUS
 const ROGUE_BRANCHES = ['a', 'b', 'c'];
 const rogueP = (name, desc, m) => ({ name, desc, m });
 // Every special has the same shape: THREE BRANCHES of three tiers (a1 a2 a3 / b1 b2 b3 / c1 c2 c3: each tier needs the one before it) and a CAPSTONE x (needs tier 2 in any two branches).
@@ -157,7 +163,7 @@ function rogueTree(id) { // the ten nodes of a special, keyed a1..a3 b1..b3 c1..
 // ---- the state ----
 const rogue = { on: false, screen: null, t: 0, prev: 0, cur: 0, act: 0, map: null, pos: null, node: null, sel: 0, aiBase: 0, cap: 0, relics: [], tree: {}, points: 0, cleared: 0, runs: 0, wardLeft: 0, menu: null, tab: 0,
     mods: null, bossDown: false };
-const ROGUE_DEF = { id: 'rogue', num: 3, rogue: true, name: 'ROGUELIKE: THE ASCENT', blurb: 'Three acts of branching routes, relics and skill trees. The threat meter is your only life.', stages: [null] };
+const ROGUE_DEF = { id: 'rogue', num: 3, rogue: true, name: 'THE ASCENT', blurb: 'Three acts of branching routes, relics and skill trees. The threat meter is your only life.', stages: [null] };
 CAMPAIGN_LIST.push(ROGUE_DEF);
 const rogueShuffle = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 const rogueCap = () => rogue.cap + (rogue.mods ? rogue.mods.capBonus : 0);
@@ -250,15 +256,31 @@ function rogueMakeStage(act, type) { // one enemy: a template clone with this ac
         if (opp > 1)
             rogueSquadRoll(s, opp);
     }
-    const n = type === 'boss' ? 0 : type === 'elite' ? A.eliteAffix : (Math.random() < A.normalAffix ? 1 : 0), got = [];
-    for (const a of rogueShuffle(ROGUE_AFFIXES.filter(a => a.act <= act)).slice(0, n)) {
+    let n = type === 'boss' ? 0 : type === 'elite' ? A.eliteAffix : (Math.random() < A.normalAffix ? 1 : 0);
+    if (n > 0 && Math.random() < (A.layer || 0))
+        n++;                                     // layered stage augments: a fight can stack two or three (one terrain, one threat rule, plus the rest)
+    const got = [], groups = new Set();
+    for (const a of rogueShuffle(ROGUE_AFFIXES.filter(a => a.act <= act))) {
+        if (got.length >= n)
+            break;
+        if (a.group && (groups.has(a.group) || (a.group === 'terrain' && s.map)))
+            continue;                            // (one terrain, one threat rule; a template with its own arena keeps it)
+        if (a.id === 'deadly' && type === 'boss')
+            continue;
         a.apply(s);
         got.push(a);
+        if (a.group)
+            groups.add(a.group);
     }
     if (type === 'boss' && act >= 1 && Math.random() < 0.35) {   // a deadly boss: touching it kills
         const dl = ROGUE_AFFIXES.find(a => a.id === 'deadly');
         dl.apply(s);
         got.push(dl);
+    }
+    if (type === 'boss' && act >= 1 && Math.random() < 0.3) {   // a boss that scores harder
+        const th = ROGUE_AFFIXES.find(a => a.id === (act >= 2 ? 'snow' : 'double'));
+        th.apply(s);
+        got.push(th);
     }
     s.tag = [opp === 3 ? 'TRIO' : opp === 2 ? 'DUO' : '', type === 'elite' ? 'ELITE' : type === 'boss' ? 'ACT ' + (act + 1) + ' BOSS' : '', ...got.map(a => a.name)].filter(Boolean).join('  \u00B7  ') || t.tag || '';
     s.rule = [t.rule, ...got.map(a => a.rule)].filter(Boolean).join('  \u00B7  ');
@@ -324,6 +346,8 @@ function rogueStop() {
     rogue.screen = null;
     rogueClearPlayer();
     rogueSquadClear();
+    if (typeof rogueAccelMax === 'function')
+        rogueAccelMax(true);
 }
 function rogueOffer(slot) { // the draft: 3 random specials (the second draft never offers the one you have)
     const start = ['dash', 'plinko', 'arrow', 'bat', 'warp', 'decoy', 'explode', 'boomerang', 'smoke', 'swerve'];
@@ -437,6 +461,7 @@ function rogueStartFight(n) {
     campaign.continues = 0;
     campaignApply();
     const b = allPlayers[1], M = rogue.mods;
+    rogue.streak = 0;
     rogueSquadApply(n.def);                         // (2-3 opponents: the roster is laid out before the match resets)
     ai[1].lvl = Math.max(0.1, ai[1].lvl - M.enemyLvl);
     b.speedMul = (b.speedMul || 1) * (1 - M.enemySlow);
@@ -447,6 +472,7 @@ function rogueStartFight(n) {
     resetMatch();
     rogueApplyPlayer();
     rogueAugReset();
+    rogueAug2Reset();
     rogueBossReset(n.def);
     if (M.headStart)
         score[0] = Math.min(n.def.goal - 1, M.headStart);
@@ -474,24 +500,34 @@ function rogueAfterFight() { // the pause after a fight is over (campaignAfterOv
     if (campaign.won !== 0)
         return rogueLose();
     rogue.cleared++;
-    const pts = (n.type === 'boss' ? 4 : n.type === 'elite' ? 3 : 2) + rogue.mods.scholar + (n.def.squad ? 1 : 0);
+    const pts = ROGUE_PTS[n.type === 'boss' ? 'boss' : n.type === 'elite' ? 'elite' : 'fight'] + rogue.mods.scholar + (n.def.squad ? 1 : 0);
     rogue.points += pts;
     if (n.type === 'boss')
         return rogueRewardRelics('BOSS DOWN', '+' + pts + ' SKILL POINTS  \u00B7  PICK A RELIC', 3, rogueAdvance);
     if (n.type === 'elite')
         return rogueRewardRelics('ELITE DOWN', '+' + pts + ' SKILL POINTS  \u00B7  PICK A RELIC', 3, rogueAdvance);
     const rows = rogueRelicRows(2, rogueAdvance);
-    rows.push({ label: 'FOCUS', sub: '+3 skill points', go() { rogue.points += 3; rogueAdvance(); } });
+    rows.push({ label: 'FOCUS', sub: '+' + ROGUE_PTS.focus + ' skill points', go() { rogue.points += ROGUE_PTS.focus; rogueAdvance(); } });
     rows.push({ label: 'MEND', sub: 'Remove 2 threat', go() { rogueMend(2); rogueAdvance(); } });
     rogueMenu('FIGHT WON', '+' + pts + ' SKILL POINT' + (pts > 1 ? 'S' : '') + '  \u00B7  PICK A REWARD', rows);
 }
 function rogueOnPoint(t) { // every point, before the next round starts (campaignOnPoint)
     const M = rogue.mods, me = allPlayers[0];
     rogueBossOnPoint();
-    if (t !== me.team) {
-        campaignPop('+1 THREAT', me.x, me.y - 30);
+    if (t !== me.team) {                             // her point: double / snowball stages make it count for more
+        const mode = campaignStage().threat;
+        rogue.streak = (rogue.streak || 0) + 1;
+        const n = mode === 'double' ? 2 : mode === 'snow' ? Math.min(rogue.streak, 8) : 1;
+        if (n > 1) {
+            score[1] += n - 1;
+            over = score[1] >= goalOf(1);
+            if (over)
+                score[1] = Math.min(score[1], goalOf(1));
+        }
+        campaignPop('+' + n + ' THREAT', me.x, me.y - 30, n > 2);
         return;
     }
+    rogue.streak = 0;
     if (M.siphon) {
         if (score[1] > 0)
             score[1] = Math.max(0, score[1] - M.siphon);
@@ -510,6 +546,7 @@ function rogueOnPoint(t) { // every point, before the next round starts (campaig
 function rogueTick() { // every live tick of a fight: the cooldown recovery the skill trees and relics give, the augments, the boss
     const M = rogue.mods, me = allPlayers[0];
     rogueAugTick(me, M);
+    rogueAug2Tick(me, M);
     rogueBossTick();
     rogueDeadlyTick();
     let all = 1 + M.regenAll;
@@ -552,7 +589,7 @@ function rogueRelicRows(n, then) { // n random relics you do not have, as rows
 function rogueRewardRelics(title, sub, n, then) {
     const rows = rogueRelicRows(n, then);
     if (!rows.length)
-        rows.push({ label: 'FOCUS', sub: 'You have every relic: +3 skill points', go() { rogue.points += 3; then(); } });
+        rows.push({ label: 'FOCUS', sub: 'You have every relic: +' + ROGUE_PTS.focus + ' skill points', go() { rogue.points += ROGUE_PTS.focus; then(); } });
     rogueMenu(title, sub, rows);
 }
 function rogueResult(title, text) {

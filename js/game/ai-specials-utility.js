@@ -285,3 +285,49 @@ function aiSpBuilder(me, A, k) {
     k.sp = true;
     A.spCool = 1.2;
 }
+
+// ---- Reel (physics/reel.js). With a rope out:
+//   ball on the rope   threat (ball flying at her own goal) -> REEL IN to bring it back.   Else with the cooldown ready and the ball close -> WHIP: pay out, then reel in (a whippy shot).   Else a quick reel in.
+//   a hooked player    the ball is on HER side of the pair (the swing would carry them toward it) -> pay out: fling them away.   The ball is out beyond them -> reel them in, back from it.
+// A multi-tick plan { id: 'reel' } owns the keys while it runs (aiReelRun, dispatched from aiSpecialRun in ai-specials.js).
+// --- Reel AI ---
+function aiSpReel(me, A, k) {
+    if (me.sim || !me.rope || me.casts.length || (A.reelT || 0) > 0)
+        return;
+    const atk = aiGoalSign(me), foes = aiFoes(me);
+    let S = null;
+    if (me.tp >= 0 && allPlayers[me.tp]) {
+        const f = allPlayers[me.tp], ax = f.x - me.x, ay = f.y - me.y, bx = ball.x - f.x, by = ball.y - f.y, away = ax * bx + ay * by < 0, nearBall = Math.hypot(bx, by) < 420;
+        if (away && nearBall && me.cd.reel <= 0)
+            S = { id: 'reel', t: 0, pay: 0.45, pull: 0 };            // throw them off the ball
+        else if (!away && nearBall)
+            S = { id: 'reel', t: 0, pay: 0, pull: 0.8 };             // haul them back from it
+        else if (me.cd.reel <= 0 && Math.random() < 0.3)
+            S = { id: 'reel', t: 0, pay: 0.45, pull: 0 };            // (just throwing them around)
+    } else if (me.onBall && me.tball === ball) {
+        const d = Math.hypot(ball.x - me.x, ball.y - me.y), threat = aiForecast(ball).end === -atk && Math.hypot(ball.vx, ball.vy) > 300;
+        if (threat)
+            S = { id: 'reel', t: 0, pay: 0, pull: 0.6 };
+        else if (me.cd.reel <= 0 && d < 320)
+            S = { id: 'reel', t: 0, pay: 0.4, pull: 0.7 };           // the whip: out, then in
+        else if (d > 130)
+            S = { id: 'reel', t: 0, pay: 0, pull: 0.5 };             // a quick pull for a quick shot
+    }
+    if (!S)
+        return;
+    A.sp = S;
+    k.sp = true;
+    k.x = S.pay <= 0;
+}
+function aiReelRun(me, A, k, S) {
+    S.t += DT;
+    if (!me.rope || !me.alive || S.t > S.pay + S.pull) {
+        A.sp = null;
+        A.spCool = 0.5;
+        A.reelT = 0.8;
+        return;
+    }
+    k.sp = true;
+    k.x = S.pull > 0 && S.t >= S.pay;
+}
+// --- end Reel AI ---

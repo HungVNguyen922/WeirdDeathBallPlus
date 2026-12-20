@@ -22,7 +22,7 @@ run(`allPlayers.length=0; players=allPlayers;`);
 ctx.mk = mkPlayer;
 vm.runInContext('(' + (function () {}).toString() + ')()', ctx);
 ctx.allPlayers.push(mkPlayer(0), mkPlayer(1), mkPlayer(2), mkPlayer(3)); ctx.players = [ctx.allPlayers[0], ctx.allPlayers[1]];
-for (const f of ['js/game/campaign.js', 'js/game/rogue-squad.js', 'js/game/rogue.js', 'js/game/rogue-augments.js', 'js/game/rogue-bosses.js'])
+for (const f of ['js/game/campaign.js', 'js/game/rogue-squad.js', 'js/game/rogue.js', 'js/game/rogue-perks2.js', 'js/game/rogue-augments.js', 'js/game/rogue-augments2.js', 'js/game/rogue-bosses.js'])
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8') + '\n;', ctx, { filename: f });
 ctx.allPlayers[0].casting = function (t) { return this.casts && this.casts.find(c => c.type === t) || null; };
 ctx.allPlayers[0].casts = []; ctx.allPlayers[0].invT = 0; ctx.allPlayers[0].dashT = 0; ctx.allPlayers[0].r = 20; ctx.allPlayers[1].r = 20; ctx.allPlayers[1].invT = 0;
@@ -59,7 +59,7 @@ check(R('campaignGoal()') === R('rogue.node.def.goal') && R('campaignLose()') ==
 R('score = [4, 2]; over = true; campaignOverText(0);');
 check(R('rogue.aiBase') === 2, 'her points join the run total');
 R('rogue.mods && 1; campaignAfterOver();');
-check(R('rogue.menu && rogue.menu.rows.length === 4 && rogue.points === 2'), 'normal fight: 2 relics + focus + mend, 2 skill points');
+check(R('rogue.menu && rogue.menu.rows.length === 4 && rogue.points === 1'), 'normal fight: 2 relics + focus + mend, 1 skill point');
 // pick the mend row
 R('rogue.menu.rows[3].go()');
 check(R('rogue.aiBase') === 0 && R('rogue.screen') === 'map', 'mend removes 2 threat and returns to the map');
@@ -215,15 +215,191 @@ check(R('me0.alive === true'), 'no touch, no kill');
 R('rogueSquadApply({});');
 R('me0.alive = true; e1.x = me0.x; e1.y = me0.y; for (let i = 0; i < 400; i++) rogueDeadlyTick();');
 check(R('me0.alive === true'), 'not deadly: touching is fine');
-// reel AI shim
-R(`var recorded = []; function aiSpecialAttempt(c){ recorded.push('orig:' + c.id); return { available: false }; } function aiSpecialRun(){ recorded.push('origrun'); } rogueSquadApply({}); `);
-R(`var rm = allPlayers[1]; rm.rope = {x:0,y:0}; rm.tp = 0; rm.cd = {reel: 0}; rm.sim = false; var A1 = { sp: null }, K1 = { sp: false, x: false };
+// Reel / Katana AI (ai-specials-utility.js / -melee.js / -mobility.js, dispatched by ai-specials.js)
+R(`var recorded = [], KATANA_GLOBAL = 2000, KATANA_RANGE = 96, KATANA_FULL_W = 40, KATANA_W = 20, KATANA_MIN_T = 0.2, KATANA_FULL_T = 1, KATANA_DELAY = 0.5, fcEnd = 0;
+ function aiGoalSign(me) { return me.team === 0 ? 1 : -1; } function aiFoes(me) { return players.filter(q => q.team !== me.team && q.alive); } function aiForecast() { return { end: fcEnd }; }
+
+ var AI_SPECIAL_HANDLERS = {}; function aiSpecialAttempt(c) { const h = AI_SPECIAL_HANDLERS[c.id]; if (!h) { recorded.push('orig:' + c.id); return { available: false }; } const before = c.state.sp; h(c.me, c.state, c.keys); return { available: true, planChanged: c.state.sp !== before }; }
+ function aiSpecialRun(me, A, k) { const S = A.sp; if (!S) return; if (S.id === 'reel') aiReelRun(me, A, k, S); else if (S.id === 'katana') aiKatanaRun(me, A, k, S); else recorded.push('origrun'); }`);
+const secs = (f, a, b) => { const t = fs.readFileSync(path.join(root, 'js/game', f), 'utf8'); const i = t.indexOf(a), j = t.indexOf(b); if (i < 0 || j < 0) throw new Error('missing section ' + a + ' in ' + f); return t.slice(i, j + b.length); };
+R(secs('ai-specials-utility.js', '// --- Reel AI ---', '// --- end Reel AI ---'));
+R(secs('ai-specials-melee.js', '// --- Katana AI ---', '// --- end Katana AI ---'));
+R('AI_SPECIAL_HANDLERS.reel = aiSpReel; AI_SPECIAL_HANDLERS.katana = aiSpKatana;');
+check(R('typeof aiSpReel === "function" && typeof aiSpKatana === "function"'), 'Reel and Katana handlers are in the AI modules');
+R(`var rm = allPlayers[1]; rm.team = 1; allPlayers[0].team = 0; rm.rope = {x:0,y:0}; rm.casts = []; rm.sim = false; rm.alive = true; rm.cd = {reel: 0, katana: 0}; rm.onBall = true; rm.tball = ball; rm.tp = -1;
+   ball.x = 500; ball.y = 300; ball.r = 20; ball.vx = 0; ball.vy = 0; rm.x = 400; rm.y = 300; var A1 = { sp: null }, K1 = { sp: false, x: false };
    var res = aiSpecialAttempt({ id: 'reel', me: rm, state: A1, keys: K1 }); var res2 = aiSpecialAttempt({ id: 'dash', me: rm, state: A1, keys: K1 });`);
-check(R('res.available && res.planChanged && A1.sp && A1.sp.id === "rreel" && K1.sp === true') && R('recorded.join() === "orig:dash"'), 'reel plan starts through the wrapper, other specials pass through');
+check(R('res.available && res.planChanged && A1.sp.id === "reel" && A1.sp.pay > 0 && K1.sp === true && K1.x === false') && R('recorded.join() === "orig:dash"'), 'reel: with the ball close and the cooldown ready it starts a whip (pay out first); other ids pass through');
 R('var K2 = {sp:false,x:false}; aiSpecialRun(rm, A1, K2); var xEarly = K2.x; for (let i = 0; i < 60; i++) { K2 = {sp:false,x:false}; aiSpecialRun(rm, A1, K2); }');
-check(R('K2.sp === true && K2.x === true && xEarly === false'), 'pay out first, then hold weight to reel in');
-R('rm.rope = null; K2 = {sp:false,x:false}; aiSpecialRun(rm, A1, K2);');
-check(R('A1.sp === null && K2.sp === false'), 'the plan ends when the rope does');
+check(R('K2.sp === true && K2.x === true && xEarly === false'), 'reel: pays out, then holds weight to reel in');
+R('for (let i = 0; i < 200; i++) { K2 = {sp:false,x:false}; aiSpecialRun(rm, A1, K2); } ');
+check(R('A1.sp === null'), 'reel: the plan ends');
+R('A1 = { sp: null, reelT: 0 }; K1 = { sp: false, x: false }; rm.cd.reel = 5; ball.x = 900; aiSpecialAttempt({ id: "reel", me: rm, state: A1, keys: K1 });');
+check(R('A1.sp && A1.sp.pay === 0 && K1.x === true'), 'reel: cooldown running and the ball far: a quick pull only');
+R('A1 = { sp: null }; K1 = { sp: false, x: false }; rm.onBall = false; rm.tball = null; rm.tp = 0; rm.cd.reel = 0; var f0 = allPlayers[0]; f0.alive = true; f0.x = 700; f0.y = 300; ball.x = 300; ball.y = 300; aiSpecialAttempt({ id: "reel", me: rm, state: A1, keys: K1 });');
+check(R('A1.sp && A1.sp.pay > 0 && A1.sp.pull === 0'), 'reel: a hooked enemy with the ball on our side is flung away');
+R('A1 = { sp: null }; K1 = { sp: false, x: false }; ball.x = 900; aiSpecialAttempt({ id: "reel", me: rm, state: A1, keys: K1 });');
+check(R('A1.sp && A1.sp.pay === 0 && A1.sp.pull > 0'), 'reel: a hooked enemy with the ball beyond them is hauled back');
+R('rm.rope = null; K2 = {sp:false,x:false}; aiSpecialRun(rm, A1, K2);'); check(R('A1.sp === null'), 'reel: the plan ends when the rope does');
+// katana: the enemy (rm, team 1, attacks left: -1) shoots at x = 0; the ball is on the line to it
+R(`rm.rope = null; rm.onBall = false; rm.tp = -1; rm.pending = null; rm.x = 800; rm.y = 300; ball.x = 600; ball.y = 300; ball.vx = -400; ball.vy = 0; fcEnd = -1; f0.x = 300; f0.y = 300; f0.invT = 0; f0.awakeT = 0; f0.vx = f0.vy = 0; f0.r = 20;
+   var KL = aiKatanaLines(rm);`);
+check(R('KL.full === true && KL.dx === -1 && KL.dy === 0 && KL.score >= 5'), 'katana: a line through the ball (toward her goal) and the enemy is a full charge');
+R('A1 = { sp: null, katT: 0 }; K1 = { sp: false, x: false, l: false, r: false, up: false, dn: false }; aiSpecialAttempt({ id: "katana", me: rm, state: A1, keys: K1 });');
+check(R('A1.sp && A1.sp.id === "katana" && A1.sp.hold > KATANA_FULL_T && K1.sp && K1.l && !K1.r'), 'katana: starts charging with the arrow on that line');
+R('for (let i = 0; i < 200; i++) { K2 = {sp:false}; aiSpecialRun(rm, A1, K2); if (!K2.sp) break; }'); check(R('!K2.sp && A1.sp === null'), 'katana: lets go after the charge');
+R('ball.x = 600; ball.y = 100; f0.y = 800; ball.vx = 400; fcEnd = 1;'); R('KL = aiKatanaLines(rm);');
+check(R('!(KL.dx === 1 && KL.dy === 0 && KL.score > 1)'), 'katana: it does not choose a line that sends the ball into its own goal');
+R('A1 = { sp: null, katT: 0 }; K1 = { sp: false }; f0.y = 800; ball.x = 600; ball.y = 100; ball.vx = 400; fcEnd = 1; f0.x = 1500; f0.y = 100; aiSpecialAttempt({ id: "katana", me: rm, state: A1, keys: K1 });');
+check(R('!A1.sp || A1.sp.dx !== 1'), 'katana: does not blast its own goal');
+check(R('recorded.includes("orig:dash")'), 'katana/reel: wrappers still call the original for other specials');
 R('A1.sp = {id:"dash"}; aiSpecialRun(rm, A1, K2);'); check(R('recorded.includes("origrun")'), 'other plans pass through the run wrapper');
+
+// ---- economy / threat modes / layered augments ----
+R('var goalOf = t => t === 0 ? campaignGoal() : campaignLose();');
+check(R('ROGUE_PTS.fight === 1 && ROGUE_PTS.elite === 2 && ROGUE_PTS.boss === 3') && R('rogueTree("dash").a3.cost === 4 && rogueTree("dash").x.cost === 5'), 'skill points are scarcer and tier 3 / capstone cost more');
+R(`campaign.stage = 0; ROGUE_DEF.stages[0] = { goal: 8, threat: 'double', lvl: .5 }; rogue.cap = 20; rogue.aiBase = 0; rogue.mods = rogue.mods || {}; score = [0, 0]; over = false; rogue.streak = 0;`);
+R('score[1] = 1; rogueOnPoint(1);');
+check(R('score[1]') === 2, 'double threat: her first point counts 2');
+R(`ROGUE_DEF.stages[0].threat = 'snow'; score = [0, 0]; rogue.streak = 0; var seq = []; for (let i = 0; i < 4; i++) { score[1]++; rogueOnPoint(1); seq.push(score[1]); }`);
+check(R('seq.join()') === '1,3,6,10', 'snowball: 1, then 2, 3, 4 points: ' + R('seq.join()'));
+R('rogue.me = allPlayers[0]; rogueOnPoint(0);');
+check(R('rogue.streak') === 0, 'a point for you resets the snowball');
+R('ROGUE_DEF.stages[0].threat = null; score = [0, 0]; rogue.streak = 0; score[1] = 1; rogueOnPoint(1);');
+check(R('score[1]') === 1, 'no threat mode: a point is a point');
+R('ROGUE_DEF.stages[0] = { goal: 8, threat: "snow", lvl: .5 }; rogue.cap = 6; rogue.aiBase = 0; score = [0, 0]; rogue.streak = 0; over = false; for (let i = 0; i < 4; i++) { score[1]++; rogueOnPoint(1); if (over) break; }');
+check(R('over && score[1] <= goalOf(1)'), 'a snowball can fill the meter early, and the score is clamped');
+let lay = { 0: 0, 1: 0, 2: 0 }, termin = 0, thr = 0, badGroup = 0;
+for (let n = 0; n < 3000; n++)
+    for (let act = 0; act < 3; act++)
+        for (const type of ['fight', 'elite']) {
+            const s = R(`rogueMakeStage(${act}, "${type}")`);
+            lay[Math.min(3, s.affixes.length)] = (lay[Math.min(3, s.affixes.length)] || 0) + 1;
+            const names = s.affixes;
+            if (names.filter(a => ['NO WALLS', 'ICE', 'ABYSS'].includes(a)).length > 1) badGroup++;
+            if (names.filter(a => ['DOUBLE THREAT', 'SNOWBALL'].includes(a)).length > 1) badGroup++;
+            if (s.map) termin++;
+            if (s.threat) thr++;
+            if (act === 0 && (s.threat || s.map === 'ice' || s.map === 'abyss')) badGroup++;
+        }
+check(badGroup === 0 && termin > 0 && thr > 0 && lay[2] > 0 && lay[3] > 0, 'layered affixes: at most one terrain and one threat rule ' + JSON.stringify(lay));
+// ---- new skill-tree branches ----
+for (const sp of ['swerve', 'builder', 'marionette', 'portal', 'mines', 'split', 'warp'])
+    check(R(`(() => { const t = rogueTree("${sp}"); return Object.keys(t).length === 10 && Object.values(t).every(n => n.name && n.desc && n.m); })()`), sp + ' has a full tree');
+check(R('rogueTree("swerve").a1.m.swerveSpin') === 0.5 && R('rogueTree("warp").a2.m.warpBlock') === 1 && R('rogueTree("mines").a3.m.mineMax') === 4, 'new nodes are the ones listed');
+R(`var BALL_W_MAX = 10, ballWMax = b => BALL_W_MAX * (1 + 4 * Math.max(0, Math.min(1, b.wBoost || 0))), MARIONETTE_V = 800, PORTAL_R = 40, PORTAL_MIN_V = 100, PORTAL_EXIT_GAP = 6, MINE_R = 200, MINE_STACK_FACTOR = 2, MINE_KICK_MIN = 100, MINE_KICK_MAX = 600, MINE_FALLOFF = 1, PARRY_WINDOW = 0.05, SPLIT_FACTOR = 0.5, SPLIT_MIN_S = 0.2, BUILDER_MAX = 4, BALL_TM = 1;
+ var mines = [], mineY = m => m.y, mineCount = p => mines.reduce((n, m) => n + (m.owner === p ? m.n : 0), 0), MINE_MAX = 3, NETX = 500;
+ var bkShape = () => [[-10,-10],[10,-10],[10,10],[-10,10]], bkMass = pts => ({ pts, k2: 100 }), removeBlock = b => { projectiles.splice(projectiles.indexOf(b), 1); };
+ var detonateCalls = 0, detonateMines = (p, sel) => { detonateCalls++; const mine = mines.filter(m => m.owner === p); mines = mines.filter(m => m.owner !== p); return mine.length > 0; }, breakBlock = b => { b.broken = 1; };
+ function partnerOf(q) { for (const o of portals) if (o !== q && o.owner === q.owner) return o; return null; }
+ var me2 = allPlayers[0]; me2.r = 20; me2.vx = me2.vy = 0; me2.x = 100; me2.y = 300; me2.cd = { swerve: 0, marionette: 0 }; me2.keys = { x: false }; me2.s = 1;
+ rogue.on = true; rogueRecalc(); ROGUE_FX2.hooks = false; rogueAug2Reset();`);
+const setFx = o => R(`rogue.mods.fx = ${JSON.stringify(o)};`);
+// swerve
+setFx({ swerveSpin: 1, swerveInject: 0.5, swerveHold: 3, swerveDecoy: 1, swerveMag: 1 });
+R(`ball.w = 0; ball.wBoost = 0; ball.vx = 500; ball.vy = 0; decoys.push({ owner: me2, vx: 100, vy: 0, x: 0, y: 0 }); rogueAug2Tick(me2, rogue.mods); me2.cd.swerve = 5; ball.w = 2; ball.wBoost = 1; rogueAug2Tick(me2, rogue.mods);`);
+check(R('Math.abs(ball.w) >= 5') && R('decoys[0].vy !== 0'), 'swerve: injected spin and a curving decoy');
+R('ball.wBoost = 0.4; for (let i = 0; i < 20; i++) rogueAug2Tick(me2, rogue.mods);');
+check(R('ball.wBoost === 1'), 'swerve: the boost is held');
+R('decoys.length = 0; ball.pull = null;');
+// builder
+setFx({ blockSize: 0.5, blockBlast: 1, blockHeavy: 2, blockDur: 1 });
+R(`projectiles.length = 0; var blk = spawnProjectile('block', me2, 300, 300, 0, 0, { pts: [[-10,-10],[10,-10],[10,10],[-10,10]], r: 14, k2: 100, tm: 1, ti: 100, dur: 1, broken: 0 }); rogueAug2Tick(me2, rogue.mods);`);
+check(R('blk.r') === 21 && R('blk.pts[0][0]') === -15 && R('blk.dur') === 2, 'builder: block is bigger and sturdier');
+R('rogueAug2Tick(me2, rogue.mods); rogueAug2Tick(me2, rogue.mods);'); check(R('blk.r') === 21, 'builder: a block is only enlarged once');
+R('var e1 = allPlayers[1]; e1.alive = true; e1.r = 20; e1.x = 300; e1.y = 300; e1.vx = 100; e1.vy = 0; rogueAug2Tick(me2, rogue.mods);');
+check(R('e1.vx < 100 && e1.vy > 0'), 'builder: an enemy touching a block is weighed down');
+R('var blastsBefore = ROGUE_FX.blasts.length; breakBlock(blk);'); check(R('ROGUE_FX.blasts.length') > R('blastsBefore'), 'builder: a breaking block detonates');
+// marionette
+setFx({ puppetAll: 1, puppetFoe: 1 });
+R(`projectiles.length = 0; var arw = spawnProjectile('arrow', me2, 150, 300, 0, 0, {}); e1.vx = e1.vy = 0; me2.keys.x = true; rogueAug2Tick(me2, rogue.mods); me2.cd.marionette = 5; ball.pull = { t: 1, ux: 1, uy: 0 }; rogueAug2Tick(me2, rogue.mods);`);
+check(R('arw.vx') > 400 && R('e1.vx') >= 800, 'marionette: the shove steers your arrow and, holding weight, the nearest enemy');
+R('me2.keys.x = false; for (let i = 0; i < 100; i++) rogueAug2Tick(me2, rogue.mods); e1.vx = 0; me2.cd.marionette = 0; rogueAug2Tick(me2, rogue.mods); me2.cd.marionette = 5; ball.pull = { t: 1, ux: 1, uy: 0 }; rogueAug2Tick(me2, rogue.mods);');
+check(R('e1.vx') === 0, 'marionette: without weight the enemy is not puppeted');
+// portal
+setFx({ portalSize: 1 });
+R(`portals.length = 0; portals.push({ id: 1, x: 100, y: 100, ang: 0, owner: me2 }, { id: 2, x: 800, y: 100, ang: 0, owner: me2 }); ball.x = 100 + 90; ball.y = 100; ball.r = 20; ball.vx = 0; ball.vy = 0; rogueAug2Tick(me2, rogue.mods);`);
+check(R('ball.x') > 800, 'portal: a body in the enlarged ring is carried through');
+R('for (let i = 0; i < 5; i++) rogueAug2Tick(me2, rogue.mods);'); check(R('ball.x') > 800, 'portal: it is not sent straight back');
+// mines
+setFx({ mineMax: 2, mineRadius: 0.5, mineStack: 1 });
+R(`mines.length = 0; mines.push({ owner: me2, n: 1, x: 0, y: 0 }, { owner: me2, n: 2, x: 300, y: 0 }); rogueAug2Tick(me2, rogue.mods);`);
+check(R('mineCount(me2) < MINE_MAX') && R('mines.some(m => m.owner !== me2)'), 'mines: the extras move to the stand-in owner so more can be planted');
+R(`e1.x = 380; e1.y = 0; e1.vx = e1.vy = 0; ball.x = 700; ball.y = 700; ball.vx = ball.vy = 0; var ok = detonateMines(me2);`);
+check(R('ok === true && mines.length === 0') && R('e1.vx') !== 0, 'mines: both owners\' mines go off together, with an extra push');
+// split
+setFx({ splitParry: 0.1, splitPull: 1, splitInv: 1 });
+R(`me2.parryWin = 0; rogueAug2Tick(me2, rogue.mods); me2.parryWin = PARRY_WINDOW; rogueAug2Tick(me2, rogue.mods);`);
+check(Math.abs(R('me2.parryWin') - 0.15) < 1e-9, 'split: the parry window is longer');
+R('me2.s = 0.2; me2.invT = 0; rogueAug2Tick(me2, rogue.mods);'); check(R('me2.invT') > 0, 'split: invulnerable at the smallest size');
+R('me2.s = 1; me2.invT = 0; me2.splitLock = 0; me2.x = 100; me2.y = 300; rogueAug2Tick(me2, rogue.mods); ball.x = 150; ball.y = 300; ball.vx = ball.vy = 0; me2.x = 700; me2.splitLock = 1; rogueAug2Tick(me2, rogue.mods);');
+check(R('ball.vx') > 0, 'split: switching bodies drags nearby things toward the new body');
+// warp
+setFx({ warpBlock: 1 });
+R(`projectiles.length = 0; me2.warpFx = { t: 0.5, ax: 200, ay: 250, bx: 600, by: 250 }; rogueAug2Tick(me2, rogue.mods); for (let i = 1; i < 30; i++) { me2.warpFx = { ...me2.warpFx, t: 0.5 - i * 0.01 }; rogueAug2Tick(me2, rogue.mods); }`);
+check(R('projOf("block").length') === 1 && R('projOf("block")[0].x') === 200, 'warp: ONE circle block is left where you jumped from, however many ticks the rings fade');
+R('rogue.on = false;');
+
+// ---- accelerator / hopper / smoke / swap / reel augments ----
+for (const sp of ['accelerator', 'hopper', 'smoke', 'swap', 'reel'])
+    check(R(`(() => { const t = rogueTree("${sp}"); return Object.keys(t).length === 10 && Object.values(t).every(n => n.name && n.desc && n.m); })()`), sp + ' has a full tree');
+R(`var ACCELERATOR_BOOST = 0.25, ACCELERATOR_MAX = 3, statics = [], STATIC_TYPES = { accelerator: { max: 3, step(s, bodies) { recorded.push('origstep'); } } }, segCross = () => true,
+   acceleratorBoosts = (b, s) => b === s.owner; var SMOKE_T = 5, SMOKE_FADE = 1, SMOKE_R = 200; function smokeReach(p) { return SMOKE_R; } function smogged(p) { return p.alive && p.smokeT > 0; }
+   var REEL_BALL_ACC = 3000, REEL_BALL_V = 800, COUNTER_T = 5, COUNTER_FX = .6, katanaCut = (q, b) => { b.s = Math.max(0.2, b.s - 0.25); b.r = 20 * b.s; return true; }, katanaCutOrKill = (q, b) => { if (b.s <= 0.2 + 1e-9) { q.alive = false; return true; } return katanaCut(q, b); }, splitR = s => 20 * s;
+   function Player() {} allPlayers.forEach(p => Object.setPrototypeOf(p, Player.prototype)); rogue.on = true; ROGUE_FX2.hooks = false; ROGUE_FX2.accMax0 = undefined; rogueRecalc(); rogueAug2Reset();`);
+// accelerator
+setFx({ accelBoost: 1, accelAll: 1, accelMax: 2 });
+R('rogueAccelMax();'); check(R('STATIC_TYPES.accelerator.max') === 5, 'accelerator: +2 nodes');
+R(`statics.length = 0; me2.alive = true; for (let i = 1; i <= 3; i++) statics.push({ type: 'accelerator', owner: me2, id: i, x: i * 100, y: 100 }); me2.vx = 100; me2.vy = 0; me2.x = 50; me2.y = 50;
+   rogueAug2Tick(me2, rogue.mods); STATIC_TYPES.accelerator.step.call(STATIC_TYPES.accelerator, statics[2], [me2]); STATIC_TYPES.accelerator.step.call(STATIC_TYPES.accelerator, statics[1], [me2]);`);
+check(Math.abs(R('me2.vx') - 100 * Math.min(3.5, Math.pow(1.5, 3))) < 1e-6, 'accelerator: one crossing gives every line\'s boost, once per tick: ' + R('me2.vx'));
+setFx({}); R('recorded.length = 0; STATIC_TYPES.accelerator.step(statics[2], [me2]);'); check(R('recorded.includes("origstep")'), 'accelerator: without the nodes the original step runs');
+// hopper
+setFx({ hopInv: 2, hopCrash: 2 });
+R(`me2.clinging = false; me2.hopT = 0.2; me2.hopDir = [1, 0]; me2.invT = 0; e1.alive = true; e1.invT = 0; e1.awakeT = 0; e1.smokeT = 0; e1.s = 1; e1.r = 20; e1.x = me2.x + 30; e1.y = me2.y; e1.vx = e1.vy = 0; rogueAug2Tick(me2, rogue.mods);`);
+check(R('me2.invT') > 0 && R('e1.s') === 0.75 && R('e1.vx') > 0, 'hopper: invulnerable mid-hop; a crash cuts 25% and sends them flying');
+R('e1.rgHop = 0; e1.s = 0.2; e1.r = 4; e1.x = me2.x + 10; rogueAug2Tick(me2, rogue.mods);'); check(R('e1.alive') === false, 'hopper: a crash kills one already at the smallest size');
+R('e1.alive = true; e1.s = 1; e1.r = 20; me2.hopT = 0; me2.clinging = true; me2.invT = 0; rogueAug2Tick(me2, rogue.mods);'); check(R('me2.invT') > 0, 'hopper: invulnerable while clinging');
+R('me2.clinging = false; me2.invT = 0; rogueAug2Tick(me2, rogue.mods);'); check(R('me2.invT') === 0, 'hopper: no armour in the open');
+// smoke
+setFx({ smokeLong: 1, smokeSize: 0.5, smokeSpeed: 0.5 });
+R(`me2.speedMul = 1; me2.smokeT = 0; me2.smokeX = 100; me2.smokeY = 300; rogueAug2Tick(me2, rogue.mods); me2.smokeT = 5; rogueAug2Tick(me2, rogue.mods); var ticks = 0; while (me2.smokeT > 0 && ticks < 3000) { me2.smokeT -= DT; rogueAug2Tick(me2, rogue.mods); ticks++; }`);
+check(R('ticks') * R('DT') > 8, 'smoke: the cloud lasts much longer (' + (R('ticks') * R('DT')).toFixed(1) + ' s)');
+check(R('smokeReach(me2)') === 300 && R('smokeReach(allPlayers[1])') === 200, 'smoke: your cloud is 50% bigger, theirs is not');
+R('me2.smokeT = 3; me2.speedMul = 1; ROGUE_FX2.smokeOn = false; rogueAug2Tick(me2, rogue.mods);'); check(R('me2.speedMul') === 1.5, 'smoke: faster inside it');
+R('me2.smokeT = 0; rogueAug2Tick(me2, rogue.mods);'); check(R('me2.speedMul') === 1, 'smoke: back to normal outside');
+// swap
+setFx({ swapGrow: 0.5, swapHole: 2, swapHoleKill: 1 });
+R(`me2.smokeT = 0; ball.x = 900; ball.y = 100; ball.r = 20; ROGUE_FX2.ballR0 = 20; e1.alive = true; e1.s = 1; e1.r = 20; e1.x = 400; e1.y = 400; e1.vx = e1.vy = 0; e1.ground = false; e1.invT = 0; var e2 = allPlayers[2]; Object.setPrototypeOf(e2, Player.prototype); e2.alive = true; e2.team = 1; e2.x = 480; e2.y = 400; e2.r = 20; e2.vx = e2.vy = 0; e2.invT = 0; e2.awakeT = 0; e2.smokeT = 0;
+   players.push(e2); me2.swapFx = { t: 1, ax: 400, ay: 400, bx: 100, by: 300 }; rogueAug2Tick(me2, rogue.mods);`);
+check(Math.abs(R('e1.s') - 1.5) < 1e-9 && R('ROGUE_FX2.holes.length') === 1, 'swap: the swapped player grows 50% and becomes a black hole');
+R('for (let i = 0; i < 30; i++) rogueAug2Tick(me2, rogue.mods);');
+check(R('e2.vx') < 0 || R('e2.x') < 480 || R('e2.alive') === false, 'swap: things within 2 PL are pulled in (and die at the centre)');
+R('players.pop(); ROGUE_FX2.holes = [];');
+// reel
+setFx({ reelChain: 2, reelBlast: 1, reelAbc: 1 });
+R(`me2.tp = -1; me2.onBall = true; me2.tball = ball; me2.counterT = 0; me2.x = 100; me2.y = 300; ball.x = 300; ball.y = 300; ball.vx = ball.vy = 0; decoys.length = 0; decoys.push({ owner: me2, x: 340, y: 300, vx: 0, vy: 0, r: 10 });
+   var rcast = { type: 'reel', rem: 0, mode: 2 }; me2.casting = t => t === 'reel' ? rcast : null; rogueAug2Tick(me2, rogue.mods);`);
+check(R('decoys[0].vx') < 0 && R('ROGUE_FX2.chain.length') >= 3, 'reel: a decoy near the reeled ball is pulled along, chain drawn');
+check(R('me2.counterT') === 5, 'reel: pulling the ball in arms the counter boost');
+R('var b0 = ROGUE_FX.blasts.length; rcast = { type: "reel", rem: 50, mode: 1 }; rogueAug2Tick(me2, rogue.mods); rcast = { type: "reel", rem: 0, mode: 0 }; rogueAug2Tick(me2, rogue.mods);');
+check(R('ROGUE_FX.blasts.length') > R('b0'), 'reel: a pay-out that reaches full length explodes');
+R('rogue.on = false; rogueAccelMax(true);');
+
+// ---- wallless goal guard ----
+R(`var STG = { wallless: true }, W = 2000, playerReach = () => 300, wgOrig = 1;`);
+R(secs('ai.js', '// ---- Wallless goal guard', '    k.dn = false;\n}'));
+R('function aiSpecial(me, A, k) { aiWallGuard(me, A, k); }');
+R(`var g1 = allPlayers[1]; g1.team = 1; g1.alive = true; g1.onBall = false; g1.sim = false; g1.stunT = 0; g1.ground = true; g1.x = 1900; g1.y = 800; ball.x = 1200; ball.y = 300; ball.vx = 600; ball.vy = 0; ball.r = 20; var GA = {}, GK = { x: false, z: false, up: false, dn: false };
+   aiSpecial(g1, GA, GK);`);
+check(R('wgOrig === 1 && GK.x === true && GK.z === true'), 'wallless: a high shot at her goal -> weight held and the grapple tapped (first tap)');
+R('var zs = []; for (let i = 0; i < 60; i++) { GK = { x: false, z: false, up: false, dn: false }; aiSpecial(g1, GA, GK); zs.push(GK.z); }');
+check(R('zs.includes(true) && zs.includes(false)') && R('GK.x === true'), 'wallless: the grapple is tapped, not held, while hopping');
+R('ball.x = g1.x - 100; ball.y = g1.y - 150; GK = { x: false, z: false, up: false, dn: false }; aiSpecial(g1, GA, GK);');
+check(R('GK.z === true && GK.x === true'), 'wallless: ball in reach -> the grapple is held to grab it');
+R('STG.wallless = false; ball.x = 1200; ball.y = 300; GK = { x: false, z: false, up: false, dn: false }; aiSpecial(g1, GA, GK);'); check(R('!GK.x && !GK.z'), 'normal stage: untouched');
+R('STG.wallless = true; ball.y = 900; ball.vy = 0; GK = { x: false, z: false, up: false, dn: false }; aiSpecial(g1, GA, GK);'); check(R('!GK.x && !GK.z'), 'wallless: a low shot is left to the ordinary defence');
+R('ball.y = 300; ball.vx = -600; GK = { x: false, z: false, up: false, dn: false }; aiSpecial(g1, GA, GK);'); check(R('!GK.x'), 'wallless: a ball flying away from her goal is ignored');
+check(R('ROGUE_DEF.name') === 'THE ASCENT', 'mode is named THE ASCENT');
 console.log(fails ? fails + ' FAILED' : 'all rogue logic checks passed');
 process.exit(fails ? 1 : 0);

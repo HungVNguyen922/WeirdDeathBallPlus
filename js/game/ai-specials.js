@@ -7,9 +7,9 @@
 // are also composite plans rather than standalone abilities.
 const AI_SPECIAL_CATEGORIES = Object.freeze({
     projectiles: Object.freeze(['arrow', 'decoy', 'boomerang', 'builder']),
-    melee: Object.freeze(['bat', 'barbwire', 'plinko', 'awakened', 'explode']),
+    melee: Object.freeze(['bat', 'barbwire', 'plinko', 'awakened', 'explode', 'katana']),
     mobility: Object.freeze(['dash', 'warp', 'transmit', 'hopper', 'swap']),
-    utility: Object.freeze(['swerve', 'mines', 'split', 'accelerator', 'smoke', 'portal', 'marionette'])
+    utility: Object.freeze(['swerve', 'mines', 'split', 'accelerator', 'smoke', 'portal', 'marionette', 'reel'])
 });
 const AI_SPECIAL_COMBOS = Object.freeze(['sweep', 'decoyArrow', 'transmit']);
 
@@ -39,7 +39,9 @@ const AI_SPECIAL_HANDLERS = Object.freeze({
     mines: aiSpMines,
     split: aiSpSplit,
     accelerator: aiSpAccelerator,
-    builder: aiSpBuilder
+    builder: aiSpBuilder,
+    reel: aiSpReel,
+    katana: aiSpKatana
 });
 
 function aiSpecialContext(me, state, keys, id, slotId, slotIndex) {
@@ -104,6 +106,10 @@ function aiSpecialRun(me, A, k) {
         aiBarbRun(me, A, k, S);
     else if (S.id === 'warpout')
         aiWarpOutRun(me, A, k, S);
+    else if (S.id === 'reel')
+        aiReelRun(me, A, k, S);
+    else if (S.id === 'katana')
+        aiKatanaRun(me, A, k, S);
     else
         A.sp = null;
     if (typeof aiSequenceAdvance === 'function')
@@ -112,6 +118,10 @@ function aiSpecialRun(me, A, k) {
 // A player with two specials (the two-specials toggle) has two keys: sp and sp2. The first slot is played as it always was; the second slot gets the same chance through a view of the keys
 // where 'sp' means 'sp2' (so every special's code, which presses sp, works from either key). A multi-tick plan remembers which slot started it (A.spSlot). Not in the campaign (bosses have their own plans).
 function aiSpecial(me, A, k) {
+    if (A.reelT > 0)
+        A.reelT -= DT;                                                                   // Reel / Katana pauses between plans
+    if (A.katT > 0)
+        A.katT -= DT;
     A.spCool = Math.max(0, (A.spCool || 0) - DT);
     if (me.stunT > 0) { A.sp = null; return; }
     if (me.awakeT > 0 && me.has('awakened')) {
@@ -247,3 +257,6 @@ function aiSpTransmit(me, A, k) {
     k.sp = true;                               // ... and the blast, in the same tick
     A.spCool = 0.3;
 }
+
+
+

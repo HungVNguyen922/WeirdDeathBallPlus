@@ -18,6 +18,16 @@
 const ROGUE_FX = { blasts: [], wires: [], timers: [], hooked: false };
 const rogueEnemies = me => players.filter(q => q.alive && q.team !== me.team);
 // The Explode blast (physics/player-specials.js), centred on (x, y) and scaled by power: pushes enemy players, the death ball, decoys, arrows and blocks. skip = a body that is not pushed.
+function rogueWarpNew(F, me) { // true on the first tick of a teleport. me.warpFx is a NEW object each tick while it fades (its t counts down), so compare t, not identity
+    const w = me.warpFx;
+    if (!w) {
+        F.wfxT = 0;
+        return false;
+    }
+    const fresh = w.t > (F.wfxT || 0) + 1e-9;
+    F.wfxT = w.t;
+    return fresh;
+}
 function rogueBlast(owner, x, y, power = 1, skip = null) {
     const R = EXPLODE_R * (0.6 + 0.4 * power), hits = [];
     const blast = q => {
@@ -201,7 +211,7 @@ function rogueBatStep(p, c, ball) {
 function rogueSegHit(q, ax, ay, bx, by) { return distToSeg(q.x, q.y, ax, ay, bx, by) < q.r + BARBWIRE_HALF_W; }
 function rogueAugReset() { // a fight starts (rogueStartFight, after the match was reset)
     const me = allPlayers[0];
-    Object.assign(ROGUE_FX, { blasts: [], wires: [], timers: [], anchors: [], ghostT: 0, prevMar: me.cd.marionette, lastWarp: me.warpFx, orbA: 0, prevDash: 0, sized: false });
+    Object.assign(ROGUE_FX, { blasts: [], wires: [], timers: [], anchors: [], ghostT: 0, prevMar: me.cd.marionette, wfxT: me.warpFx ? me.warpFx.t : 0, orbA: 0, prevDash: 0, sized: false });
     rogueInstallHooks();
 }
 function rogueSetSize(p, s) { // Awakened's growth: Split's size field (s = share of full area), kept by `cut`
@@ -403,8 +413,8 @@ function rogueAugTick(me, M) {
         if (e.rgPeg > 0)
             e.rgPeg -= DT;
     // WARP: blasts at both ends, a stun, and the return marker
-    if (me.warpFx && me.warpFx !== F.lastWarp) {
-        const w = F.lastWarp = me.warpFx;
+    if (rogueWarpNew(F, me)) {                 // (once per teleport: the game rebuilds me.warpFx every tick while its rings fade)
+        const w = me.warpFx;
         if (fx.warpBlast)
             rogueBlast(me, w.bx, w.by, fx.warpBlast);
         if (fx.warpOut)

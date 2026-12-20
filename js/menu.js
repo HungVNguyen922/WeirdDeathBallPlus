@@ -401,7 +401,7 @@ const gameMenu = (() => {
     function labelCamp() {
         if (!campBtn || typeof campaign === 'undefined')
             return;
-        campBtn.textContent = campaign.on ? (rogueOn() ? `Roguelike: Act ${rogue.act + 1}` : `Campaign: Stage ${campaign.stage + 1}/${campaignStages().length}`) : campaignHome.on ? 'Campaign: Menu' : 'Campaign: Off';
+        campBtn.textContent = campaign.on ? (rogueOn() ? `The Ascent: Act ${rogue.act + 1}` : `Campaign: Stage ${campaign.stage + 1}/${campaignStages().length}`) : campaignHome.on ? 'Campaign: Menu' : 'Campaign: Off';
         campBtn.classList.toggle('on', campaign.on || campaignHome.on);
         campBtn.disabled = !!net.on;
         campBtn.title = net.on ? 'The campaign is solo play: leave the online room first.' : campTitle;
@@ -753,5 +753,3 @@ const gameMenu = (() => {
     }
     return { open, close, refresh, isOpen };
 })();
-
-
