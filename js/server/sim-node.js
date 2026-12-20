@@ -18,7 +18,7 @@ const SIM_FILES = [ // same order as index.html's <script> tags, minus everythin
     'js/physics/bat.js', 'js/physics/player.js', 'js/physics/player-grapple.js', 'js/physics/player-collide.js', 'js/physics/player-casts.js', 'js/physics/player-specials.js', 'js/physics/player-hopper.js',
     'js/physics/bodies.js', 'js/physics/projectiles.js', 'js/physics/arrows.js', 'js/physics/boomerangs.js', 'js/physics/portals.js', 'js/physics/swap.js', 'js/physics/mines.js', 'js/physics/split.js', 'js/physics/fighter.js', 
     'js/physics/statics.js', 'js/physics/accelerator.js', 'js/physics/builder.js', 'js/physics/block-interactions.js', 'js/physics/reel.js', 'js/physics/katana.js',
-    'js/game/rules.js', 'js/game/stage.js', 'js/game/simstate.js', 'js/game/ai.js', 'js/game/ai-specials-evaluation.js', 'js/game/ai-specials-melee.js', 'js/game/ai-specials-mobility.js', 'js/game/ai-specials-projectiles.js', 'js/game/ai-specials-utility.js', 'js/game/ai-specials.js', 'js/game/ai-tactical.js', 'js/game/ai-sequence.js', 'js/game/campaign.js',
+    'js/game/rules.js', 'js/game/stage.js', 'js/game/simstate.js', 'js/game/ai.js', 'js/game/ai-sequence.js', 'js/game/ai-tactical.js', 'js/game/ai-planner.js', 'js/game/ai-evolved-profile.js', 'js/game/ai-specials-evaluation.js', 'js/game/ai-specials-melee.js', 'js/game/ai-specials-mobility.js', 'js/game/ai-specials-projectiles.js', 'js/game/ai-specials-utility.js', 'js/game/ai-specials.js', 'js/game/campaign.js', 'js/game/rogue-squad.js', 'js/game/rogue.js', 'js/game/rogue-perks2.js', 'js/game/rogue-augments.js', 'js/game/rogue-augments2.js', 'js/game/rogue-bosses.js',
 ];
 
 const SIM_SCRIPTS = new Map(); // file -> compiled vm.Script, built once and reused by every room (each room still gets its own fresh context)

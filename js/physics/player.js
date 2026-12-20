@@ -182,6 +182,11 @@ class Player {
     }
     step(ball) {
         const k = this.keys, heavy = k.x;
+        const aiDiagBefore = typeof ai !== 'undefined' && ai[this.id] && ai[this.id].on && ai[this.id].aiDiag ? { x: this.x, y: this.y, vx: this.vx, vy: this.vy, keys: { ...k } } : null;
+        if (aiDiagBefore) {
+            const d = ai[this.id].aiDiag;
+            d.controllerReceived = { tick: d.last && d.last.tick, keys: { ...aiDiagBefore.keys }, locked: !!this.moveLocked() };
+        }
         this.gjT += DT;
         this.dribT = Math.max(0, this.dribT - DT);
         if (this.gjT > GJ_CHAIN_T)
@@ -236,5 +241,15 @@ class Player {
         this.parryTick();
         this.stepCollide(dir);
         this.hopperEnd(k);
+        if (aiDiagBefore && ai[this.id].aiDiag) {
+            const d = ai[this.id].aiDiag;
+            d.controllerReceived = { ...(d.controllerReceived || {}), positionBefore: { x: Math.round(aiDiagBefore.x), y: Math.round(aiDiagBefore.y) },
+                positionAfter: { x: Math.round(this.x), y: Math.round(this.y) }, velocityBefore: { x: Math.round(aiDiagBefore.vx), y: Math.round(aiDiagBefore.vy) },
+                velocityAfter: { x: Math.round(this.vx), y: Math.round(this.vy) },
+                delta: { x: Math.round(this.x - aiDiagBefore.x), y: Math.round(this.y - aiDiagBefore.y), vx: Math.round(this.vx - aiDiagBefore.vx), vy: Math.round(this.vy - aiDiagBefore.vy) } };
+        }
     }
 }
+
+
+

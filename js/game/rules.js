@@ -514,6 +514,8 @@ function update() {
             }
         return;
     }
+    if (campaignOn() && typeof rogueWard === 'function')
+        rogueWard(); // roguelike relic Guardian Angel: the first death of a fight is undone (game/rogue.js)
     const teamAlive = t => players.some(p => p.team === t && p.alive); // a team is out when all its players are dead
     if (!teamAlive(0) && !teamAlive(1)) {
         if (campaignOn())

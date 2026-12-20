@@ -7,9 +7,9 @@
 // are also composite plans rather than standalone abilities.
 const AI_SPECIAL_CATEGORIES = Object.freeze({
     projectiles: Object.freeze(['arrow', 'decoy', 'boomerang', 'builder']),
-    melee: Object.freeze(['bat', 'barbwire', 'plinko', 'awakened', 'explode']),
+    melee: Object.freeze(['bat', 'barbwire', 'plinko', 'awakened', 'explode', 'katana']),
     mobility: Object.freeze(['dash', 'warp', 'transmit', 'hopper', 'swap']),
-    utility: Object.freeze(['swerve', 'mines', 'split', 'accelerator', 'smoke', 'portal', 'marionette'])
+    utility: Object.freeze(['swerve', 'mines', 'split', 'accelerator', 'smoke', 'portal', 'marionette', 'reel'])
 });
 const AI_SPECIAL_COMBOS = Object.freeze(['sweep', 'decoyArrow', 'transmit']);
 
@@ -39,7 +39,9 @@ const AI_SPECIAL_HANDLERS = Object.freeze({
     mines: aiSpMines,
     split: aiSpSplit,
     accelerator: aiSpAccelerator,
-    builder: aiSpBuilder
+    builder: aiSpBuilder,
+    reel: aiSpReel,
+    katana: aiSpKatana
 });
 
 function aiSpecialContext(me, state, keys, id, slotId, slotIndex) {
@@ -104,6 +106,10 @@ function aiSpecialRun(me, A, k) {
         aiBarbRun(me, A, k, S);
     else if (S.id === 'warpout')
         aiWarpOutRun(me, A, k, S);
+    else if (S.id === 'reel')
+        aiReelRun(me, A, k, S);
+    else if (S.id === 'katana')
+        aiKatanaRun(me, A, k, S);
     else
         A.sp = null;
     if (typeof aiSequenceAdvance === 'function')
@@ -112,13 +118,33 @@ function aiSpecialRun(me, A, k) {
 // A player with two specials (the two-specials toggle) has two keys: sp and sp2. The first slot is played as it always was; the second slot gets the same chance through a view of the keys
 // where 'sp' means 'sp2' (so every special's code, which presses sp, works from either key). A multi-tick plan remembers which slot started it (A.spSlot). Not in the campaign (bosses have their own plans).
 function aiSpecial(me, A, k) {
+    if (A.reelT > 0)
+        A.reelT -= DT;                                                                   // Reel / Katana pauses between plans
+    if (A.katT > 0)
+        A.katT -= DT;
     A.spCool = Math.max(0, (A.spCool || 0) - DT);
     if (me.stunT > 0) { A.sp = null; return; }
-    if (me.awakeT > 0 && me.has('awakened'))
+    if (me.awakeT > 0 && me.has('awakened')) {
         aiAwakeRun(me, A, k);
-    else if (A.aw)
+        return; // the awakened movement plan owns the tick; do not overlay a weapon attack
+    } else if (A.aw)
         A.aw = null;
     const sl = me.slots(), k2 = sl.length > 1 && !aiCampaign() && !A.combo && sl[1][0] === 'sp2' ? new Proxy(k, { get: (t, q) => q === 'sp' ? t.sp2 : t[q], set: (t, q, v) => { t[q === 'sp' ? 'sp2' : q] = v; return true; } }) : null;
+    const looseRace = !aiCampaign() && typeof aiLooseBallRace === 'function' && aiLooseBallRace(me);
+    if (looseRace) {
+        // During a cross-arena loose-ball race, stop charging/firing combat
+        // specials at the opponent. Only retain genuine traversal shortcuts.
+        const travel = new Set(['portal', 'swap', 'warp', 'hopper', 'dash']);
+        if (A.sp && !travel.has(A.sp.id)) A.sp = null;
+        if (A.sp) { aiSpecialRun(me, A, A.spSlot === 1 && k2 ? k2 : k); return; }
+        for (let slot = 0; slot < sl.length; slot++) {
+            if (!travel.has(sl[slot][1])) continue;
+            const keys = slot === 1 && k2 ? k2 : k;
+            aiSpecialOne(me, A, keys, sl[slot][1], slot);
+            if (A.sp || k.sp || k.sp2) return;
+        }
+        return; // no useful shortcut equipped: release the special keys and race with movement/grapple
+    }
     if (A.sp) { aiSpecialRun(me, A, A.spSlot === 1 && k2 ? k2 : k); return; }
     // Campaign bosses have authored, stage-specific combos and behavior switches.
     // Preserve that legacy policy while the general-purpose AI uses shared arbitration.
@@ -152,7 +178,7 @@ function aiSpecialOne(me, A, k, slotId, slot) {
         A.job = null;
         return;
     }
-    if (slot === 0 && !A.sp && !aiCampaign() && aiLevel < 10) { // a lower level gets round to its special less often: now and then it just does not think of it for a while
+    if (!A.sp && !aiCampaign() && aiLevel < 10) { // apply the difficulty gate to the selected action, regardless of which slot won arbitration
         A.lvT = Math.max(0, (A.lvT || 0) - DT);
         if (A.lvT > 0)
             return;
@@ -231,3 +257,6 @@ function aiSpTransmit(me, A, k) {
     k.sp = true;                               // ... and the blast, in the same tick
     A.spCool = 0.3;
 }
+
+
+

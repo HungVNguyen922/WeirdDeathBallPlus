@@ -9,7 +9,7 @@ function campaignNetText(s) { // a short line for the net of a stage
 function drawStageBanner() { // "STAGE n" on the torn-paper strip (the same banner as GET READY / SIDE CHANGE), the boss' name and the rules of the stage under it
     const s = campaignStage(), prog = 1 - campaign.bannerT / CAMPAIGN_BANNER_T, tm = performance.now();
     cx.save();
-    drawBanner('STAGE ' + (campaign.stage + 1), prog, tm);
+    drawBanner(rogueOn() ? rogueBannerTitle() : 'STAGE ' + (campaign.stage + 1), prog, tm);
     const u = fxClamp((prog - 0.2) / 0.18), v = fxClamp((prog - 0.3) / 0.18), out = fxClamp((1 - prog) / 0.08); // the lines fade up one after another, and out at the very end
     cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineJoin = 'round';
     const line = (txt, y, size, col, a) => {
@@ -44,7 +44,7 @@ function drawDraft() {
     cx.globalAlpha = fxClamp(d.t / 0.25);
     cx.strokeText(title, W / 2, 70); cx.fillStyle = '#fff'; cx.fillText(title, W / 2, 70);
     cx.font = 'bold 12px system-ui, sans-serif'; cx.fillStyle = '#98a2ad';
-    cx.fillText('BEFORE STAGE ' + (campaign.stage + 1) + (campaign.continues ? '   ·   ATTEMPT ' + (campaign.continues + 1) : ''), W / 2, 96);
+    cx.fillText(rogueOn() ? 'THE ASCENT  ·  ACT ' + (rogue.act + 1) : 'BEFORE STAGE ' + (campaign.stage + 1) + (campaign.continues ? '   ·   ATTEMPT ' + (campaign.continues + 1) : ''), W / 2, 96);
     cx.globalAlpha = 1;
     if (d.slot === 1) { // the special you already have, small, in the corner
         const sp = pickSp(p.special);
@@ -174,6 +174,13 @@ function drawCampaignFx() { // after the arena, over the playing area (render.js
     if (!campaign.on)
         return;
     drawCampaignHud();
+    if (rogueOn()) {
+        drawRogueHud();                        // the threat meter
+        if (rogue.screen) {                    // the route map, rewards, skill tree (render/rogue-fx.js)
+            drawRogueScreen();
+            return;
+        }
+    }
     if (campaign.draft.on)
         drawDraft();
     else if (campaign.bannerT > 0)

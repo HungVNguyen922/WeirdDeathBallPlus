@@ -74,7 +74,8 @@ const CAMPAIGN_LIST = [
 const campaignStages = () => (campaign.def || CAMPAIGN_LIST[0]).stages;
 // Music: every stage has its own theme file in js/audio/themes, named c<campaign number>s<stage number> (c1s6 = campaign 1, stage 6); everywhere else (the menu, the home screen, the base game) is mainTheme.
 // A stage whose song does not exist yet just keeps playing mainTheme. (Song names are listed in THEME_FILES at the top of js/audio/music.js.)
-const campaignThemeName = () => campaign.on ? 'c' + ((campaign.def || CAMPAIGN_LIST[0]).num || 1) + 's' + (campaign.stage + 1) : 'mainTheme';
+const rogueOn = () => typeof rogue !== 'undefined' && rogue.on; // the roguelike run (game/rogue.js) is on top of the campaign
+const campaignThemeName = () => rogueOn() ? rogueTheme() : campaign.on ? 'c' + ((campaign.def || CAMPAIGN_LIST[0]).num || 1) + 's' + (campaign.stage + 1) : 'mainTheme';
 function campaignMusic() {
     if (typeof Music !== 'undefined')
         Music.play(campaignThemeName());
@@ -82,7 +83,7 @@ function campaignMusic() {
 const campaign = { on: false, terrain: null, abc: 0, abcZero: false, def: null, practice: null, pts: 0, pops: [], clock: 0, timeT: null, newHi: false, stage: 0, continues: 0, won: null, clear: false, saved: null, bannerT: 0, draft: { on: false, slot: 0, offer: [], cur: 1, t: 0, lock: 0, chosen: -1, prev: 0 } }; // won = who took the stage that just ended (0 = you, 1 = the boss); clear = the last stage was just beaten
 const campaignStage = () => campaignStages()[Math.min(campaign.stage, campaignStages().length - 1)];
 const campaignGoal = () => campaignStage().goal;
-const campaignLose = () => campaignStage().lose || campaignStage().goal;
+const campaignLose = () => rogueOn() ? rogueLoseGoal() : campaignStage().lose || campaignStage().goal; // (roguelike: the points that fill the threat meter)
 function campaignBossReset() { // the boss' extra mechanics back to the normal game
     const b = allPlayers[1];
     b.dual = false;
@@ -144,6 +145,10 @@ function campaignApply() {
 function campaignStart() {
     if (campaign.on)
         return;
+    if (campaign.def && campaign.def.rogue)
+        rogueInit();                               // the roguelike run (game/rogue.js)
+    else if (typeof rogue !== 'undefined')
+        rogue.on = false;
     campaign.saved = { swapOn, pickFixed, twoSpecials, teamSize, ai0: ai[0].on, ai1: ai[1].on, sp: allPlayers.map(p => [p.special, p.special2]) };
     swapOn = false;                            // one fixed side per stage
     pickFixed = false;                         // the boss' ability is set by the stage, not by a pick screen
@@ -163,6 +168,8 @@ function campaignStop(restore = true) {
     if (!campaign.on)
         return;
     campaign.on = false;
+    if (typeof rogueStop === 'function')
+        rogueStop();
     const s = campaign.saved;
     campaign.saved = null;
     campaignBossReset();
@@ -194,6 +201,8 @@ function campaignStop(restore = true) {
 const campaignAbort = () => campaignStop(false); // a setter in rules.js that changes the match type (2v2, Flex, roster, ...) calls this first
 // The text after the score message when a stage ends (rules.js point()).
 function campaignOverText(t, kind = 'win') {
+    if (rogueOn())
+        return rogueOverText(t);
     campaign.won = t;
     if (t === 0) { // the stage bonuses
         campaignAward(kind === 'time' ? CAMPAIGN_POINTS.timeout : CAMPAIGN_POINTS.win, kind === 'time' ? 'TIME BONUS' : 'STAGE CLEAR');
@@ -207,6 +216,8 @@ function campaignOverText(t, kind = 'win') {
 }
 // The WIN_PAUSE after a stage ended is over: on to the next stage, or (a loss) back to the very first one, or back to normal play after the last. Runs before the new round is set up.
 function campaignAfterOver() {
+    if (rogueOn())
+        return rogueAfterFight();                  // a reward screen, then the map
     if (campaign.practice != null) { // practising one stage: a win goes back to the campaign screen, a loss tries the same stage again (same loadout)
         if (campaign.won === 0) {
             campaignFinish('STAGE ' + (campaign.stage + 1) + ' CLEARED');
@@ -236,6 +247,8 @@ function campaignAfterOver() {
 // ---- every point (either way), called from rules.js point() before the next round starts ----
 function campaignOnPoint(t, why) {
     const s = campaignStage(), b = allPlayers[1], me = allPlayers[0];
+    if (rogueOn())
+        rogueOnPoint(t);
     if (t === me.team)
         campaignAward(why === 'scores!' ? CAMPAIGN_POINTS.goal : CAMPAIGN_POINTS.kill, why === 'scores!' ? 'GOAL' : 'KILL');
     if (s.gimmick === 'dashCut' && b.dashMin !== 0) { // one of her two dashes, at random, comes back 1 s sooner for good (and the one that is cooling down right now is helped too)
@@ -363,6 +376,8 @@ function campaignClockTick() {
             campaignTimeUp();
     }
     campaignGimmickTick();
+    if (rogueOn())
+        rogueTick();
     campaignGrazeTick();
     for (const p of campaign.pops)
         p.t += DT;
@@ -473,7 +488,7 @@ function campaignRespawn() {
         }
         if (!p.alive) {
             p.reset();
-            p.invT = CAMPAIGN_INV_T;
+            p.invT = CAMPAIGN_INV_T + (rogueOn() && p === allPlayers[0] ? rogueInvBonus() : 0);
         }
     }
     // (decoys, arrows, pegs, mines and the rest all carry over: the stage plays as one continuous round)
@@ -501,12 +516,17 @@ function campaignHomeRows() {
     const h = campaignHome, rows = [];
     if (h.view === 'list') {
         for (const def of CAMPAIGN_LIST)
-            rows.push({ label: def.name, sub: def.stages.length + ' STAGES  ·  ' + (campaignClears(def.id) ? 'CLEARED ' + campaignClears(def.id) + 'x' : 'NOT CLEARED YET') + '  ·  HIGH SCORE ' + campaignFmt(campaignHi(def.id)), go() { h.def = def; h.view = 'mode'; h.cur = 0; } });
+            rows.push({ label: def.name, sub: (def.rogue ? '3 ACTS' : def.stages.length + ' STAGES') + '  ·  ' + (campaignClears(def.id) ? 'CLEARED ' + campaignClears(def.id) + 'x' : 'NOT CLEARED YET') + '  ·  HIGH SCORE ' + campaignFmt(campaignHi(def.id)), go() { h.def = def; h.view = 'mode'; h.cur = 0; } });
         rows.push({ label: 'BACK TO BASE GAME', sub: '', go() { campaignHomeClose(); } });
     } else if (h.view === 'mode') {
+        if (h.def.rogue) {
+            rows.push({ label: 'START A RUN', sub: 'Three acts of branching routes. Relics, skill trees, a threat meter instead of lives', go() { campaignRun(h.def, null); } });
+            rows.push({ label: 'BACK', sub: '', go() { h.view = 'list'; h.cur = 0; } });
+        } else {
         rows.push({ label: 'PLAY THE FULL RUN', sub: 'Stage 1 to ' + h.def.stages.length + ', picking your two specials on the way', go() { campaignRun(h.def, null); } });
         rows.push({ label: 'STAGE SELECT', sub: 'Practise one stage on its own', go() { h.view = 'stages'; h.cur = 0; } });
         rows.push({ label: 'BACK', sub: '', go() { h.view = 'list'; h.cur = 0; } });
+        }
     } else {
         h.def.stages.forEach((s, i) => rows.push({ label: 'STAGE ' + (i + 1) + '  ·  ' + s.boss.toUpperCase(), sub: 'FIRST TO ' + s.goal + '  ·  ' + (typeof campaignNetText === 'function' ? campaignNetText(s) : ''), go() { campaignRun(h.def, i); } }));
         rows.push({ label: 'BACK', sub: '', go() { h.view = 'mode'; h.cur = 1; } });
@@ -577,12 +597,16 @@ function campaignLoadoutReset() {
 // What each draft offers (index = the slot: 0 = the first special, 1 = the second). Three ids each; change them here.
 const CAMPAIGN_OFFERS = [['dash', 'plinko', 'arrow'], ['bat', 'warp', 'decoy']];
 function campaignOffer(slot) {
+    if (rogueOn())
+        return rogueOffer(slot);
     const have = [allPlayers[0].special, allPlayers[0].special2].filter(Boolean);
     const offers = (campaign.def && campaign.def.offers) || CAMPAIGN_OFFERS; // (each campaign may bring its own fixed cards)
     return offers[slot].filter(id => slot === 0 || !have.includes(id)); // (never one you already have; the lists above do not overlap)
 }
 // A stage is about to start: the draft first when this stage has one, then the stage banner.
 function campaignBegin() {
+    if (rogueOn())
+        return rogueBegin();                       // a run opens with the first draft, then the map
     const d = campaign.draft, slot = CAMPAIGN_DRAFT_AT.indexOf(campaign.stage);
     campaign.bannerT = 0;
     if (slot < 0) {
@@ -605,6 +629,8 @@ function campaignDraftPick(i) { // take card i
 // One tick while a draft or a banner is up: the world holds still. Returns true while it does (rules.js update()).
 function campaignHold() {
     const d = campaign.draft;
+    if (rogueOn() && !d.on && rogueScreenStep())   // a roguelike screen (map, rewards, skill tree, ...)
+        return true;
     if (d.on) {
         const p = allPlayers[0], bits = keyBits(p.keys), fresh = bits & ~d.prev;
         d.prev = bits;
@@ -618,7 +644,9 @@ function campaignHold() {
                     q.prevSp2 = q.keys.sp2;
                     q.prevX = q.keys.x;
                 }
-                if (!campaignPracticeNext())
+                if (rogueOn())
+                    rogueAfterDraft();
+                else if (!campaignPracticeNext())
                     campaign.bannerT = CAMPAIGN_BANNER_T;
             }
         } else if (d.t > 0.35) { // (the cards are still dealing in)

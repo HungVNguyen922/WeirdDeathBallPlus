@@ -1,0 +1,18 @@
+const assert=require('assert');
+const fs=require('fs');
+const vm=require('vm');
+const source=fs.readFileSync(require.resolve('../training/policy.js'),'utf8');
+const browserContext={};browserContext.globalThis=browserContext;
+vm.runInNewContext(source,browserContext,{filename:'policy.js'});
+assert.ok(browserContext.WDBHierarchicalPolicy?.HierarchicalPolicy,'browser build must expose the same policy implementation');
+const {HierarchicalPolicy}=require('../training/policy');
+const observation={self:{team:0,x:300,y:400,vx:0,vy:0,alive:true,health:100,stun:0,holdsBall:false,grounded:true,special:'warp',special2:'dash',cd:{warp:0,dash:0}},opponent:{x:900,y:400,alive:true,health:100,stun:0,holdsBall:false},ball:{x:600,y:400,vx:0,vy:0},arena:{width:1200,height:800},freeBall:true};
+const genome={decisionFrames:1,intentBias:{acquire_ball:2},techniqueBias:{acquire_ball:{weighted_grapple_hop:2}}};
+const policy=new HierarchicalPolicy(genome),decision=policy.decide(observation);
+assert.equal(decision.intent,'acquire_ball');
+assert.equal(decision.technique,'weighted_grapple_hop');
+assert.ok(decision.keys.z&&decision.keys.x,'shared policy must return executable grapple-hop keys');
+observation.self.holdsBall=true;observation.ball.x=1100;policy.decide(observation);
+assert.equal(policy.current.intent,'score','phase gate must survive strong conflicting genome biases');
+assert.equal(policy.transitions,1,'policy transition telemetry must count phase changes');
+console.log('V11 shared browser/training policy tests passed.');
