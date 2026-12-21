@@ -2,6 +2,8 @@
 // The rest of Player lives in player-grapple.js, player-collide.js, player-casts.js, player-specials.js and player-hopper.js, and the bat maths in bat.js (all loaded after this file).
 const noKeys = () => ({ l: false, r: false, up: false, z: false, x: false, sp: false, sp2: false, dn: false }); // sp = first special, sp2 = second special (only when twoSpecials), dn = down, z = grapple, x = weight
 const AIMING = ['arrow', 'marionette', 'bat', 'katana']; // casts that read the arrow keys live to aim: only one of them can run at a time
+const THORNS_T = 5, THORNS_COOLDOWN = 15, THORNS_REACH = 5, THORNS_OT_GOAL = 3; // Thorns (physics/thorns.js); here because the first Player is built (bodies.js) before thorns.js loads
+const THORNS_AB = { cd: THORNS_COOLDOWN }; // (the cooldown table entry: the HUD reads it)
 const mixin = (cls, methods) => { for (const n of Object.keys(methods)) Object.defineProperty(cls.prototype, n, { value: methods[n], writable: true, configurable: true, enumerable: false }); }; // adds methods to a class from another file, as if they were declared in it
 
 class Player {
@@ -47,6 +49,7 @@ class Player {
         this.dashN = 1; this.dashCut = [0, 0]; // campaign boss: number of separate dashes (1 or 2), and how many seconds each one's cooldown has been cut
         this.warp = null; // Warp: the placed marker { x, y }, or null (replaced, never edited in place, so the AI's shallow copies are safe)
         this.awakeT = 0; // Awakened: seconds of power-up left (0 = not awake)
+        this.thornT = 0; // Thorns: seconds of spikes left (0 = none)
         this.exploT = 0; // Explode: seconds left in which a death refunds the cooldown (0 = no blast to reward)
         this.exploDead = 0; // Explode: how many players were already dead when the blast went off
         this.exploCarry = false; // Explode: a refund was earned, so the next round starts with it ready (see reset)
@@ -78,6 +81,7 @@ class Player {
         this.tp = -1; // Reel: id of the enemy player our rope is hooked on (-1 = none; the rope's pivot then rides on that player's edge)
         this.pending = null;
         this.awakeT = 0; // Awakened never survives the round
+        this.thornT = 0; // neither do the spikes
         this.invT = 0; // campaign: seconds of spawn protection left (nothing that kills can touch you)
         this.smokeT = 0; // neither does the smog
         this.mineFx = null;
@@ -94,11 +98,12 @@ class Player {
         this.dashReady = true; // one dash per trip off the floor
         this.dash2Ready = true; // (the boss' second dash)
         this.tball = null;
-        this.cd = { dash: 0, dash2: 0, plinko: 0, marionette: 0, decoy: 0, arrow: 0, bat: 0, barbwire: 0, warp: 0, awakened: 0, explode: 0 }; // per-ability cooldown remaining (s)
+        this.cd = { dash: 0, dash2: 0, plinko: 0, marionette: 0, decoy: 0, arrow: 0, bat: 0, barbwire: 0, warp: 0, awakened: 0, explode: 0, thorns: 0 }; // per-ability cooldown remaining (s)
         this.warp = null; // a marker never survives the round
         this.warpFx = null;
         for (const id in ABILITY)
             this.cd[id] = ABILITY[id].cd * START_CD;
+        this.cd.thorns = THORNS_COOLDOWN * START_CD;
         if (this.exploCarry)
             this.cd.explode = 0; // earned by a kill that ended the last round: start this one with Explode ready
         this.exploCarry = false;
@@ -154,6 +159,12 @@ class Player {
                 this.setAwake(false, false); // swapped to another special: the power-up ends, no cooldown
             else if ((this.awakeT -= DT) <= 0)
                 this.setAwake(false); // wore off: the cooldown starts now
+        }
+        if (this.thornT > 0) {
+            if (!this.has('thorns'))
+                this.setThorns(false, false); // swapped to another special: the spikes go, no cooldown
+            else if ((this.thornT -= DT) <= 0)
+                this.setThorns(false); // wore off: the cooldown starts now
         }
         if (this.smokeT > 0) {
             if (!this.has('smoke'))
@@ -250,6 +261,3 @@ class Player {
         }
     }
 }
-
-
-

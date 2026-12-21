@@ -351,7 +351,7 @@ function rogueStop() {
 }
 function rogueOffer(slot) { // the draft: 3 random specials (the second draft never offers the one you have)
     const start = ['dash', 'plinko', 'arrow', 'bat', 'warp', 'decoy', 'explode', 'boomerang', 'smoke', 'swerve'];
-    const all = start.concat(['marionette', 'mines', 'builder', 'hopper', 'split', 'accelerator', 'awakened']), have = rogueMySpecials();
+    const all = start.concat(['marionette', 'mines', 'builder', 'hopper', 'split', 'accelerator', 'awakened', 'thorns']), have = rogueMySpecials();
     return rogueShuffle((slot === 0 ? start : all).filter(id => slot === 0 || !have.includes(id))).slice(0, 3);
 }
 function rogueOpenDraft(slot) {

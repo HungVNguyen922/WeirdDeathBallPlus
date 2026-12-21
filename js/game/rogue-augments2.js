@@ -131,6 +131,10 @@ function rogueBlockAt(owner, x, y) { // a circle block (Builder's own shape and 
 function rogueAug2Tick(me, M) {
     const fx = M.fx, F = ROGUE_FX2, foes = rogueEnemies(me), k = me.keys || {};
     const stunned = (q, t) => { q.stunT = Math.max(q.stunT || 0, t); };
+    me.thornMul = 1 + (fx.thornLong || 0); // THORNS: duration, what a kill gives back, and the free goal (physics/thorns.js reads these)
+    me.thornKillCd = fx.thornKillCd || 0;
+    me.thornKillT = fx.thornKillT || 0;
+    me.thornFree = !!fx.thornFree;
     if (k.x)
         F.xT = 0.35;
     else

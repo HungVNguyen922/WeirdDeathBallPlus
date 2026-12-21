@@ -10,6 +10,7 @@ const PICK_DESC = { // two short lines under the highlighted special
     bat: ['Hold to charge, release to', 'swing a half-circle. Full', ' swing overcharges opponents.'],
     barbwire: ['Your grapple rope kills', 'any player it touches.'],
     warp: ['Press to mark a spot, press', 'again to teleport there.'],
+    thorns: ['Spikes for 5 s: crash into a foe to kill', 'them; reach the score line in their goal to score', 'at the cost of your life. Other special locked.'],
     awakened: ['Unkillable, endless grapple,', '3x crash power. Lasts 10 s.'],
     explode: ['Blasts discs and balls away.', 'Kill in 5 s: cooldown reset.'],
     hopper: ['Stick to walls and ceiling.', 'Special hops to the far side.'],

@@ -15,7 +15,7 @@ const SIM_FILES = [
     'physics/constants.js', 'physics/terrain.js', 'physics/collision.js', 'physics/ball.js',
     'physics/bat.js', 'physics/player.js', 'physics/player-grapple.js', 'physics/player-collide.js', 'physics/player-casts.js', 'physics/player-specials.js', 'physics/player-hopper.js',
     'physics/bodies.js', 'physics/projectiles.js', 'physics/arrows.js', 'physics/boomerangs.js', 'physics/portals.js', 'physics/swap.js', 'physics/mines.js', 'physics/split.js', 'physics/fighter.js',
-    'physics/statics.js', 'physics/accelerator.js', 'physics/builder.js', 'physics/block-interactions.js', 'physics/reel.js', 'physics/katana.js',
+    'physics/statics.js', 'physics/accelerator.js', 'physics/builder.js', 'physics/block-interactions.js', 'physics/reel.js', 'physics/katana.js', 'physics/thorns.js',
     'game/rules.js', 'game/stage.js', 'game/simstate.js', 'game/ai.js', 'game/ai-sequence.js', 'game/ai-tactical.js', 'game/ai-planner.js', 'game/ai-evolved-profile.js', 'game/ai-specials-evaluation.js', 'game/ai-specials-melee.js', 'game/ai-specials-mobility.js', 'game/ai-specials-projectiles.js', 'game/ai-specials-utility.js', 'game/ai-specials.js', 'game/campaign.js', 'game/rogue-squad.js', 'game/rogue.js', 'game/rogue-perks2.js', 'game/rogue-augments.js', 'game/rogue-augments2.js', 'game/rogue-bosses.js',
 ];
 const HOSTED_ROOM = 'p2p';

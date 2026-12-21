@@ -80,6 +80,14 @@ function iconGlyph(kind, x, y, color) { // little icons: grapple hook, kettlebel
             cx.moveTo(tx + Math.cos(a + 2.5) * 5, ty + Math.sin(a + 2.5) * 5); cx.lineTo(tx, ty); cx.lineTo(tx + Math.cos(a - 2.5) * 5, ty + Math.sin(a - 2.5) * 5);
         }
         cx.stroke();
+    } else if (kind === 'thorns') { // a core ringed with eight spikes: the death ball
+        cx.arc(0, 0, 5, 0, 7); cx.fill();
+        cx.beginPath(); cx.lineWidth = 2.2; cx.lineCap = 'round'; cx.lineJoin = 'round';
+        for (let n = 0; n < 8; n++) {
+            const a = n * Math.PI / 4;
+            cx.moveTo(Math.cos(a - 0.28) * 6.2, Math.sin(a - 0.28) * 6.2); cx.lineTo(Math.cos(a) * 11.5, Math.sin(a) * 11.5); cx.lineTo(Math.cos(a + 0.28) * 6.2, Math.sin(a + 0.28) * 6.2);
+        }
+        cx.stroke();
     } else if (kind === 'awakened') { // a solid core with rays all round it: powered up
         cx.arc(0, 0, 4, 0, 7); cx.fill();
         cx.beginPath(); cx.lineWidth = 2; cx.lineCap = 'round';
@@ -262,7 +270,7 @@ function drawKeyHints() {
             cx.globalAlpha = spec && spec.id === 'dash' && (which === 2 ? !p.dash2Ready && p.cd.dash2 <= 0 : !p.dashReady && p.cd.dash <= 0) ? 0.3 : 1; // the dash icon dims while its once-per-trip charge is used up
             iconGlyph(kind, kx, yy - 2, on ? '#0b0e12' : '#e8e8e4');
             cx.globalAlpha = 1;
-            const ab = spec ? ABILITY[spec.id] : null, cf = i === 0 ? (p.gCool > 0 ? p.gCool / GRAPPLE_COOLDOWN : 1 - p.gCharge / GRAPPLE_MAX) : ab && ab.cd ? p.cd[which === 2 ? 'dash2' : spec.id] / ab.cd : 0; // the grapple key tints as its meter is spent, and the whole lockout
+            const ab = spec ? (ABILITY[spec.id] || (spec.id === 'thorns' ? THORNS_AB : null)) : null, cf = i === 0 ? (p.gCool > 0 ? p.gCool / GRAPPLE_COOLDOWN : 1 - p.gCharge / GRAPPLE_MAX) : ab && ab.cd ? p.cd[which === 2 ? 'dash2' : spec.id] / ab.cd : 0; // the grapple key tints as its meter is spent, and the whole lockout
             if (cf > 0) { // cooldown: a light gray tint over the icon whose top edge moves downward until the normal icon shows
                 cx.save();
                 cx.beginPath(); cx.roundRect(kx - h, yy - h, S, S, 7); cx.clip();

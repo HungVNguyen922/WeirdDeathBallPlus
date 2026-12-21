@@ -1,5 +1,5 @@
 // PHYSICS - Ball: the death ball (and decoys, which are Ball instances with .decoy = true).
-// step() returns the team that scored if the ball crossed a threshold line, otherwise null.
+// step() returns the team that scored if the ball crossed a score line, otherwise null.
 // SWERVE (the special): an instant spin booster for the death ball. Cast: the ball's spin is multiplied by SWERVE_SPIN_MULT (and reversed if the caster holds weight), its velocity is turned
 // at once by up to SWERVE_TURN radians in the new spin's Magnus direction (so the curve is felt immediately), and for SWERVE_SPIN_BOOST_T seconds (fading out) the spin cap is lifted by
 // the same x3 and the Magnus pull itself is SWERVE_MAGNUS_BOOST times stronger. ballWMax(b) is the cap to use for any clamp on b.w; b.wBoost (1 -> 0) is the fading boost.
@@ -168,8 +168,8 @@ class Ball {
             return null;
         }
         if (this.x < -OUT_D)
-            return 1; // ball crossed the left threshold line: right team scores
-        if (this.x > W + OUT_D)
+            return 1; // ball crossed the left goal's score line: right team scores
+        if (this.x > W + OUT_D) // (OUT_D = SCORE_LINE_D: the score line is that far behind the veil)
             return 0;
         return null;
     }
