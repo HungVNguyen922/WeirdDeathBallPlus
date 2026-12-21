@@ -19,7 +19,10 @@ const BALL_SNAP_FADE = 0.5;      // s: over the last part of that the snap fades
 
 // How much the hypers around you multiply one of the HYPER_ numbers. full = that number (HYPER_REACH / HYPER_DRIVE / HYPER_KICK), strength = floorFx().hyper (0 = none).
 // ADDITIVE: every hyper adds its share of the bonus, so strength 2 gives 1 + 2 x (full - 1), not full x full.
-const hyperMul = (full, strength) => 1 + (full - 1) * strength;
+const hyperMul = (full, strength) => 1 + (full - 1) * strength * STG.hyperMul; // (Stronger Hypers stage: the bonus is 1.5x)
+// Stronger Xerics stage: a xeric number (XERIC_JUMP / XERIC_KICK that multiply, XERIC_QUAKE that shrinks what gets through) is pushed 1.5x further from 1.
+const xericAmp = v => (STG.xericMul === 1 ? v : v >= 1 ? 1 + (v - 1) * STG.xericMul : Math.max(0, 1 - (1 - v) * STG.xericMul));
+const SKY_MIN_V = 150; // Sky Boost: a release from the upper half only counts as a shot if the ball is going at least this fast (a dropped or dribbled ball is not boosted)
 
 const COUNTER_WINDOW = 1;      // s after an opponent lets go of the ball in which catching it counts as a counter...
 const COUNTER_WINDOW_MAX = 6;  // ...and a shot that sails over to your side stays counterable past that, until it strikes YOUR goal wall (or this many s have passed)
@@ -54,11 +57,16 @@ mixin(Player, {
             return true;
         return bl.relT <= COUNTER_WINDOW_MAX && !(bl.wallHit & (this.x < NETX ? 1 : 2));
     },
+    // Sky Boost stage: holding a ball that is moving like a shot (SKY_MIN_V) while in the top half of the arena is a second, free charge. It stacks on the Aerial Counter Boost.
+    skyCharged() {
+        return STG.sky && !this.sim && this.alive && this.onBall && !!this.tball && (this.tball === ball || !!this.tball.second) && this.y < FLOOR_Y / 2 && Math.hypot(this.tball.vx, this.tball.vy) >= SKY_MIN_V;
+    },
     counterRelease(tb) { // the boosted release: speed up the ball as it leaves the rope
         const s = Math.hypot(tb.vx, tb.vy);
         if (s < 1e-6)
             return;
-        const s2 = Math.min(COUNTER_VMAX, Math.max(s * COUNTER_MULT, s + COUNTER_MIN_GAIN));
+        const m = STG.abcMul; // (Stronger ABC stage: the gain is 1.5x and so is the speed limit)
+        const s2 = Math.min(COUNTER_VMAX * m, s + (Math.max(s * COUNTER_MULT, s + COUNTER_MIN_GAIN) - s) * m);
         tb.vx *= s2 / s;
         tb.vy *= s2 / s;
         liftBallCap(tb, s2);
@@ -244,7 +252,7 @@ mixin(Player, {
             if (fxL.xeric && this.keys.x) this.fizzleFx = FIZZLE_FX;     // (display: this weighted jump is being cut)
             this.len = Math.min(playerReach(this), Math.max(d, MIN_LEN) + GJ_REACH_GROUND * air * (this.keys.x ? GJ_REACH_WEIGHTED : 1) * hyperMul(HYPER_REACH, fxL.hyper));
             this.driveT = GJ_DRIVE_T;
-            this.driveVmax = lift * GJ_DRIVE_BOOST * air * (this.keys.x && fxL.xeric ? XERIC_JUMP : 1); // top speed away from the pivot this jump can reach (a xeric under a weighted jump makes it a misfire)
+            this.driveVmax = lift * GJ_DRIVE_BOOST * air * (this.keys.x && fxL.xeric ? xericAmp(XERIC_JUMP) : 1); // top speed away from the pivot this jump can reach (a xeric under a weighted jump makes it a misfire)
             this.driveAcc = this.driveVmax / GJ_DRIVE_T; // delivered by step() as a pull away from the pivot, not as one kick
             this.taut = false;
         }
@@ -264,7 +272,7 @@ mixin(Player, {
         // Grapple meter: GRAPPLE_MAX seconds of use (rope out, or hook in flight). Spend it all and the grapple is locked out for GRAPPLE_COOLDOWN seconds,
         // then comes back full. Letting go at any point refills it over time instead.
         if (this.gCool > 0) {
-            this.gCool = Math.max(0, this.gCool - DT);
+            this.gCool = Math.max(0, this.gCool - DT * STG.cdRate);
             if (this.gCool === 0)
                 this.gCharge = 0; // lockout over: the meter does NOT jump to full, it restarts from 0 (grapple again right away and it just overcharges again)
         }
@@ -292,8 +300,11 @@ mixin(Player, {
         if (!z) {
             this.flickBall(); // new: before the rope is dropped
             if (this.onBall && this.tball) {
+                const sky = this.skyCharged(); // (judged before the first boost changes the ball's speed)
                 if (this.counterT > 0)
                     this.counterRelease(this.tball); // the Aerial Counter Boost
+                if (sky)
+                    this.counterRelease(this.tball); // Sky Boost stage: a release from the top half of the arena is boosted too, on top of any Aerial Counter Boost
                 if (this.tball.relT !== undefined) { // note who let go and when (what an opponent's counter reads)
                     this.tball.relId = this.id;
                     this.tball.relT = 0;
@@ -376,7 +387,7 @@ mixin(Player, {
                     if (fx.xeric) this.fizzleFx = FIZZLE_FX;
                     const past = Math.max(0, d - this.len);
                     const room = Math.max(0, 1 - past / WEIGHT_KICK_REACH);
-                    const want = WEIGHT_KICK * room * (this.ropeGround ? 1 : WALL_KICK_SCALE) * hyperMul(HYPER_KICK, fx.hyper) * (fx.xeric ? XERIC_KICK : 1);
+                    const want = WEIGHT_KICK * room * (this.ropeGround ? 1 : WALL_KICK_SCALE) * hyperMul(HYPER_KICK, fx.hyper) * (fx.xeric ? xericAmp(XERIC_KICK) : 1);
 
                     // Kick direction: away from the pivot, reshaped by the arrows. Only once the float is established (taut),
                     // so the weighted grapple-jump launch keeps its direction.

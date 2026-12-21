@@ -55,8 +55,9 @@ mixin(Player, {
         const r = this.r, hits = [];
         const jl = PL + LEDGE_T + r, jr = W - PL - LEDGE_T - r, ju = GOAL_Y0 + LEDGE_T + r; // resting spots against the goal juts (see hop())
         if (this.y - r <= 0.5) hits.push(['C', k.up]);
-        if (this.x <= r + 0.5) hits.push(['L', k.l]);
-        if (this.x >= W - r - 0.5) hits.push(['R', k.r]);
+        const thorny = this.thornT > 0 && (STG.wallless || this.y > GOAL_Y0); // Thorns: the veil is off, so the side wall is not there to cling to (physics/thorns.js)
+        if (this.x <= r + 0.5 && !thorny) hits.push(['L', k.l]);
+        if (this.x >= W - r - 0.5 && !thorny) hits.push(['R', k.r]);
         if (netGuardHit(this.y, r) && Math.abs(this.x - NETX) <= r + 1.5)
             hits.push(this.x < NETX ? ['NL', k.r] : ['NR', k.l]);
         if (this.y <= GOAL_Y0 && this.x >= PL && this.x <= jl + 1.5) hits.push(['JL', k.l]);   // left jut, inner face (we are on its arena side)
@@ -67,5 +68,3 @@ mixin(Player, {
         this.clinging = !!pick && this.hopT <= 0 && (pick[1] || this.stickGrace > 0);
     },
 });
-
-

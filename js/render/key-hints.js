@@ -270,17 +270,26 @@ function drawKeyHints() {
             cx.globalAlpha = spec && spec.id === 'dash' && (which === 2 ? !p.dash2Ready && p.cd.dash2 <= 0 : !p.dashReady && p.cd.dash <= 0) ? 0.3 : 1; // the dash icon dims while its once-per-trip charge is used up
             iconGlyph(kind, kx, yy - 2, on ? '#0b0e12' : '#e8e8e4');
             cx.globalAlpha = 1;
-            const ab = spec ? (ABILITY[spec.id] || (spec.id === 'thorns' ? THORNS_AB : null)) : null, cf = i === 0 ? (p.gCool > 0 ? p.gCool / GRAPPLE_COOLDOWN : 1 - p.gCharge / GRAPPLE_MAX) : ab && ab.cd ? p.cd[which === 2 ? 'dash2' : spec.id] / ab.cd : 0; // the grapple key tints as its meter is spent, and the whole lockout
+            const ab = spec ? ABILITY[spec.id] : null, cf = i === 0 ? (p.gCool > 0 ? p.gCool / GRAPPLE_COOLDOWN : 1 - p.gCharge / GRAPPLE_MAX) : ab && ab.cd ? p.cd[which === 2 ? 'dash2' : spec.id] / ab.cd : 0; // the grapple key tints as its meter is spent, and the whole lockout
             if (cf > 0) { // cooldown: a light gray tint over the icon whose top edge moves downward until the normal icon shows
                 cx.save();
                 cx.beginPath(); cx.roundRect(kx - h, yy - h, S, S, 7); cx.clip();
-                cx.fillStyle = 'rgba(205,210,220,.65)';
+                const fast = STG.cdRate > 1; // 50% CDs stage: the tint turns icy cyan and its edge shimmers, so you can see the cooldown running twice as fast
+                cx.fillStyle = fast ? 'rgba(120,225,245,.62)' : 'rgba(205,210,220,.65)';
                 cx.fillRect(kx - h, yy - h + S * (1 - cf), S, S * cf);
+                if (fast) {
+                    cx.fillStyle = 'rgba(225,252,255,' + (0.55 + 0.35 * Math.sin(performance.now() / 90)) + ')';
+                    cx.fillRect(kx - h, yy - h + S * (1 - cf), S, 2);
+                }
                 cx.restore();
             }
             cx.font = 'bold 8px system-ui, sans-serif';
             cx.fillStyle = on ? '#0b0e12' : '#98a2ad';
             cx.fillText(act[actIdx[i]], kx + h - 7, yy + h - 5);
+            if (STG.cdRate > 1 && (i === 0 || ab && ab.cd)) { // 50% CDs stage: a half badge on every key that has a cooldown
+                cx.fillStyle = '#7fe6f6';
+                cx.fillText('½', kx - h + 7, yy + h - 5);
+            }
             cx.fillStyle = '#98a2ad';
             if (!(spec && hasMenu && ui.open === pi && ui.slot === slotOf)) { // the open menu covers the label
                 if (label.length > 8)

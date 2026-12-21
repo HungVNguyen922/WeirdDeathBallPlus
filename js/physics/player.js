@@ -2,8 +2,6 @@
 // The rest of Player lives in player-grapple.js, player-collide.js, player-casts.js, player-specials.js and player-hopper.js, and the bat maths in bat.js (all loaded after this file).
 const noKeys = () => ({ l: false, r: false, up: false, z: false, x: false, sp: false, sp2: false, dn: false }); // sp = first special, sp2 = second special (only when twoSpecials), dn = down, z = grapple, x = weight
 const AIMING = ['arrow', 'marionette', 'bat', 'katana']; // casts that read the arrow keys live to aim: only one of them can run at a time
-const THORNS_T = 5, THORNS_COOLDOWN = 15, THORNS_REACH = 5, THORNS_OT_GOAL = 3; // Thorns (physics/thorns.js); here because the first Player is built (bodies.js) before thorns.js loads
-const THORNS_AB = { cd: THORNS_COOLDOWN }; // (the cooldown table entry: the HUD reads it)
 const mixin = (cls, methods) => { for (const n of Object.keys(methods)) Object.defineProperty(cls.prototype, n, { value: methods[n], writable: true, configurable: true, enumerable: false }); }; // adds methods to a class from another file, as if they were declared in it
 
 class Player {
@@ -103,7 +101,6 @@ class Player {
         this.warpFx = null;
         for (const id in ABILITY)
             this.cd[id] = ABILITY[id].cd * START_CD;
-        this.cd.thorns = THORNS_COOLDOWN * START_CD;
         if (this.exploCarry)
             this.cd.explode = 0; // earned by a kill that ended the last round: start this one with Explode ready
         this.exploCarry = false;
@@ -142,7 +139,7 @@ class Player {
         if (i >= 0)
             this.casts.splice(i, 1);
     }
-    get crashK() { return this.awakeT > 0 ? AWAKENED_CRASH : 1; } // Awakened: multiplier on the push your crashes give to balls, decoys and players
+    get crashK() { return (this.awakeT > 0 ? AWAKENED_CRASH : 1) * STG.crashMul; } // Awakened: multiplier on the push your crashes give to balls, decoys and players
     // Tick the cooldowns, effect timers and the per-special bookkeeping (markers, power-ups) that need no input.
     tickTimers() {
         if (this.ground) { // Dash: one use, refilled whenever the player is on the floor
@@ -150,7 +147,7 @@ class Player {
             this.dash2Ready = true;
         }
         for (const id in this.cd)
-            this.cd[id] = Math.max(0, this.cd[id] - DT);
+            this.cd[id] = Math.max(0, this.cd[id] - DT * STG.cdRate); // (50% CDs stage: cooldowns run twice as fast)
         this.dashT = Math.max(0, this.dashT - DT);
         if (!this.has('warp'))
             this.warp = null; // swapped to another special: the marker goes with it

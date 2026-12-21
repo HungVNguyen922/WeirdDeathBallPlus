@@ -168,6 +168,22 @@ function drawFloorFx(p) {
         cx.restore();
     }
 
+    if (p.skyCharged && p.skyCharged()) { // SKY BOOST charge: the Aerial Counter Boost's triangles, in sky blue and white, while you hold a shot in the top half of the arena (the release gets boosted)
+        cx.save();
+        cx.globalCompositeOperation = 'lighter'; cx.shadowColor = '#4fb8ff'; cx.shadowBlur = 8;
+        for (let i = 0; i < 12; i++) {
+            const u = (tm / 800 + i / 12) % 1, a = i * 2.39996 - tm / 1300 + 1.2 * Math.sin(i * 5.7), d = R + 2 + u * 22, ang = a + u * 2.5, sz = 2.5 + 3.5 * (1 - u * 0.5), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
+            cx.globalAlpha = Math.sin(Math.PI * u) * 0.9;
+            cx.fillStyle = i % 3 ? '#8fd8ff' : '#e6f6ff';
+            cx.beginPath();
+            cx.moveTo(x + Math.cos(ang) * sz, y + Math.sin(ang) * sz);
+            cx.lineTo(x + Math.cos(ang + 2.4) * sz * 0.75, y + Math.sin(ang + 2.4) * sz * 0.75);
+            cx.lineTo(x + Math.cos(ang - 2.4) * sz * 0.75, y + Math.sin(ang - 2.4) * sz * 0.75);
+            cx.closePath(); cx.fill();
+        }
+        cx.restore();
+    }
+
     if (fx.xeric || p.fizzleFx > 0) { // WEAKENED by a xeric: a cold tint and slow chevrons pressing down on me; a burst when a weighted jump / kick is actually cut
         cx.save();
         const live = p.keys.x || p.dribT > 0 || p.kickReq ? 1 : 0.55;

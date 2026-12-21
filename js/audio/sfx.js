@@ -213,12 +213,14 @@ const Sfx = (() => {
             for (const id of ids) {
                 const c = p.cd[id] || 0, before = s.cd[id] || 0;
                 if (id === 'awakened') { if ((p.awakeT || 0) > 0 && s.awake <= 0) play('sp_awakened', { x }); }
+                else if (id === 'thorns') { if ((p.thornT || 0) > 0 && !(s.thorn > 0)) play('sp_thorns', { x }); } // (its cooldown starts when the spikes go, so the sound follows the spikes coming out)
                 else if (c > before + 0.4) {
                     if (id === 'katana') { if (!(katFull || katWait || s.katWait || clock() - (s.katDone || -9) < 1.5)) play('sp_katana', { x }); }
                     else play('sp_' + id, { x, k: 'p' + p.id, gap: id === 'barbwire' ? 0.8 : undefined }); // (the barbwire also sounds when it goes out; the gap stops the second one)
                 }
             }
             s.awake = p.awakeT || 0;
+            s.thorn = p.thornT || 0;
                     s.cd = { ...p.cd };
         }
         if (typeof ball !== 'undefined') { if ((ball.zapFx || 0) > prev.zap + 0.01) play('counter_shot', { x: ball.x }); prev.zap = ball.zapFx || 0; }
