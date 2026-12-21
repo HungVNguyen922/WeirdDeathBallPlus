@@ -1,13 +1,17 @@
 // PHYSICS - katana: the KATANA special. Never draws (see render/katana.js). Adds methods to Player (see mixin() in player.js); load after reel.js.
 // Hold the key to charge, steer with the arrows, let go to cut along the last direction you pointed (you do not have to keep it held).
 //   - Hold KATANA_MIN_T s or less: the weakest poke. Hold KATANA_FULL_T s: the strongest. In between the power grows linearly (katanaPower).
-//   - A poke reaches KATANA_RANGE (3 PL) out from your centre and shoves what it touches (the death ball, decoys, other players) along the blade, as hard as the power.
+//   - A poke reaches KATANA_RANGE (3 PL) out from your centre and shoves what it touches (the death ball, decoys, other players) along the blade, as hard as the power, fading with distance (katanaFall).
 //   - A FULL charge (held KATANA_FULL_T s or longer) has GLOBAL reach: the line from you, in the aimed direction, to the end of the arena, through everything. It lands KATANA_DELAY s after you let
 //     go, on a line KATANA_FULL_W either side of its middle (1.25 PL thick), fixed as it was when you let go (so it can be dodged), and every player on the line, teammate or opponent, loses KATANA_SHRINK of their ORIGINAL size (and one already at the smallest size is killed: KATANA_KILL) (Split's size, p.s: 1 -> 0.75 -> 0.5
 //     -> 0.25, never below SPLIT_MIN_S), on top of the shove. The size comes back when that player dies / the round restarts (Player.reset).
 // The cast is plain data { type: 'katana' (charging) | 'katanaS' (a full charge waiting to land), key, held, hx, hy, ox, oy, ux, uy, delay }, so it saves / loads / rolls back like every other cast.
 const katanaPower = held => Math.max(0, Math.min(1, (held - KATANA_MIN_T) / (KATANA_FULL_T - KATANA_MIN_T)));
 const katanaLerp = (a, b, t) => a + (b - a) * t;
+// The shove fades with distance from the player at the moment of the cut: full strength right at the blade's base, KATANA_PUSH_FAR of it (a nudge) KATANA_PUSH_D away and beyond. A poke reaches KATANA_RANGE, so
+// its tip pushes about 57% as hard; a full charge's global line pushes close targets properly and far ones barely at all (the CUT is not affected). Close-up, aggressive use is what controls the ball and the opponent.
+const KATANA_PUSH_D = 2 * KATANA_RANGE, KATANA_PUSH_FAR = 0.15;
+const katanaFall = d => 1 - (1 - KATANA_PUSH_FAR) * Math.max(0, Math.min(1, d / KATANA_PUSH_D));
 
 // A full-charge cut on one body of p (p itself, or one of its Split copies c): it dies if it is already as small as it gets (KATANA_KILL), else it shrinks.
 function katanaCutOrKill(q, body) {
@@ -46,11 +50,11 @@ function katanaFire(p, ox, oy, ux, uy, full, pow) {
     const len = full ? KATANA_GLOBAL : KATANA_RANGE, ex = ox + ux * len, ey = oy + uy * len;
     const hw = full ? KATANA_FULL_W : KATANA_W, touches = (x, y, r) => distToSeg(x, y, ox, oy, ex, ey) < r + hw;
     const hits = [];
-    const push = (b, v, cancel) => { // a shove along the blade: the part of the speed going against it is cancelled first (by `cancel`)
-        const vn = b.vx * ux + b.vy * uy;
-        if (vn < 0) { b.vx -= vn * ux * cancel; b.vy -= vn * uy * cancel; }
-        b.vx += ux * v;
-        b.vy += uy * v;
+    const push = (b, v, cancel) => { // a shove along the blade: the part of the speed going against it is cancelled first (by `cancel`). Both fade with the distance from where you cut (katanaFall)
+        const f = katanaFall(Math.hypot(b.x - ox, b.y - oy)), vn = b.vx * ux + b.vy * uy;
+        if (vn < 0) { b.vx -= vn * ux * cancel * f; b.vy -= vn * uy * cancel * f; }
+        b.vx += ux * v * f;
+        b.vy += uy * v * f;
     };
     const bv = katanaLerp(KATANA_BALL_V_MIN, KATANA_BALL_V_MAX, pow), pv = katanaLerp(KATANA_PLAYER_V_MIN, KATANA_PLAYER_V_MAX, pow);
     if (touches(ball.x, ball.y, ball.r)) {

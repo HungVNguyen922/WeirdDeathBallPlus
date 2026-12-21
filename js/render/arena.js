@@ -23,11 +23,16 @@ function drawOutside() { // tunnels, threshold lines and hatchets, mirrored on b
         cx.moveTo(X(0), gy0); cx.lineTo(X(OUT_D), gy0);
         for (let i = fp.length - 1; i >= 0; i--) cx.lineTo(fp[i][0], fp[i][1]);
         cx.closePath(); cx.fill();
-        cx.strokeStyle = EDGE; cx.lineWidth = 3; // ceiling and floor outlines
-        cx.beginPath();
-        if (!STG.wallless)
+        cx.strokeStyle = EDGE; cx.lineWidth = 6; // the goal's ceiling: as thick as the jut's walls next to it (drawArena)
+        if (!STG.wallless) {
+            cx.beginPath();
             line(base, GOAL_Y0, X(OX), GOAL_Y0);
-        fp.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y))); cx.lineTo(X(OX), far);
+            cx.stroke();
+        }
+        cx.lineWidth = 6; // the floor outline (as thick as the platforms): the scoop's face toward the goal (the lip from the goal's bottom down to where the hatchet starts), the hatchet and the strip at its foot
+        cx.beginPath();
+        cx.moveTo(X(0), GOAL_Y1 + lift);
+        fp.forEach(([x, y]) => cx.lineTo(x, y)); cx.lineTo(X(OX), far);
         cx.stroke();
         // threshold line
         const lf = hud.line[side];
@@ -70,11 +75,23 @@ function drawArena() { // background, terrain, goals, net line
     cx.fillRect(0, 0, NETX, FLOOR_Y);
     cx.fillStyle = 'rgba(' + sideRgb(1) + ',' + TINT + ')';
     cx.fillRect(NETX, 0, NETX, FLOOR_Y);
+    if (STG.sky) { // Sky Boost: the top half, where a shot gets the free boost, is a lighter shade of each team's colour
+        for (const side of [0, 1]) {
+            cx.fillStyle = 'rgba(' + sideRgb(side) + ',0.11)';
+            cx.fillRect(side === 0 ? 0 : NETX, 0, NETX, FLOOR_Y / 2);
+            cx.fillStyle = 'rgba(255,255,255,0.045)';
+            cx.fillRect(side === 0 ? 0 : NETX, 0, NETX, FLOOR_Y / 2);
+        }
+        cx.save();
+        cx.strokeStyle = 'rgba(255,255,255,.2)'; cx.lineWidth = 2; cx.setLineDash([10, 10]);
+        cx.beginPath(); cx.moveTo(0, FLOOR_Y / 2); cx.lineTo(W, FLOOR_Y / 2); cx.stroke();
+        cx.restore();
+    }
     drawOutside();
     const fillC = STG.ice ? '#17324a' : TERRAIN, edgeC = STG.ice ? '#a8ecff' : EDGE; // Ice: the platforms turn glassy blue
     cx.fillStyle = fillC;
     cx.strokeStyle = edgeC;
-    cx.lineWidth = 3;
+    cx.lineWidth = 6; // the scoops, the floor between them and the pike: as thick as the other platforms
     const sl = sawY(0), sr = sawY(W); // each ramp lifts as one block (its pop weight is 1 over the whole ramp)
     for (const pts of [[[0, GOAL_Y1 + sl], [RUN, FLOOR_Y + sl], [RUN, FLOOR_Y], [0, FLOOR_Y]], [[W, GOAL_Y1 + sr], [W - RUN, FLOOR_Y + sr], [W - RUN, FLOOR_Y], [W, FLOOR_Y]], PEAK]) {
         cx.beginPath();
@@ -116,7 +133,8 @@ function drawArena() { // background, terrain, goals, net line
     cx.strokeStyle = edgeC;
     cx.lineWidth = 6;
     cx.beginPath();
-    line(0, 0, W, 0);
+    const cl = STG.wallless ? 0 : PL - 3; // the ceiling's outline runs between the walls (the jut faces), and only out to the veil when there are no walls (Wallless)
+    line(cl, 0, W - cl, 0);
     line(0, FLOOR_Y, W, FLOOR_Y);
     cx.stroke();
     if (STG.deadly) { // the floor kills: a hot red edge along all of it
@@ -135,7 +153,7 @@ function drawArena() { // background, terrain, goals, net line
     if (STG.bouncy) { cx.save(); cx.shadowColor = '#ffb020'; cx.shadowBlur = 14; }
     cx.beginPath();
     if (STG.bouncy)
-        line(0, 0, W, 0); // (the ceiling again, in the bounce colour)
+        line(STG.wallless ? 0 : PL - 3, 0, STG.wallless ? W : W - PL + 3, 0); // (the ceiling again, in the bounce colour)
     for (const sg of LEDGES) // the goal juts, the seals over the goals, and the Midline Island, as the collision sees them
         if (sg.wall)
             line(sg[0], sg[1], sg[2], sg[3]);

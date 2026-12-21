@@ -93,7 +93,7 @@ function loadState(s) {
     swapOn = s.swapOn === undefined ? true : !!s.swapOn;
     continuousOn = !!s.continuousOn;
     stageOn = !!s.stageOn;
-    Object.assign(stage, { i: STAGE_START, cd: 0, fx: 0, why: '', chain: 0, chainT: 0, joustT: 0, joustFired: false, seed: 0, n: 0 }, s.stage ? cloneData(s.stage) : {});
+    Object.assign(stage, { i: 0, dir: 0, flip: 1, cd: 0, fx: 0, why: '', chain: 0, chainT: 0, joustT: 0, joustFired: false, seed: 0, n: 0 }, s.stage ? cloneData(s.stage) : {});
     stageApply(false); // rebuild the arena for that stage (the balls and ropes below come from the snapshot itself)
     swapBanner = s.swapBanner === undefined ? 0 : s.swapBanner;
     twoSpecials = !!s.twoSpecials;
@@ -200,8 +200,3 @@ function stateHash(s = saveState()) {
     walk(s);
     return h.toString(16).padStart(8, '0');
 }
-
-
-
-
-

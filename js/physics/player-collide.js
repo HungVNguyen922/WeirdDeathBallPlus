@@ -14,7 +14,7 @@ const PARRY_GRACE = 0.12;       // s after a successful parry in which a deadly 
 const PARRY_E = 1;              // how much of the speed you came in at you leave with (1 = a perfect rebound)
 mixin(Player, {
     parryOn() { // humans only: the AI's keys are not presses, and its look-aheads must not parry
-        return this.alive && !this.sim && !(typeof ai !== 'undefined' && ai[this.id] && ai[this.id].on);
+        return this.alive && !this.sim && !STG.noParry && !(typeof ai !== 'undefined' && ai[this.id] && ai[this.id].on);
     },
     parryTick() { // once per tick, before moving: a fresh weight press opens the window; a window that closes empty starts the long cooldown
         const k = this.keys, press = k.x && !this.parryPrev;
@@ -49,13 +49,14 @@ mixin(Player, {
             pegBounce(this, q);
         // Floor + slopes are solved in the floor's own frame (it can be raised and moving), then everything moves back: the floor's
         // speed is handed to whoever rests on it, which is how a pop kicks things up.
+        const tunnel = this.thornT > 0 && (this.x < 0 || this.x > W); // Thorns: over the veil and inside a goal, the flat floor is not there: the goal has its own floor (scoop lip, hatchet)
         const o = sawY(this.x), vo = sawV(this.x);
         this.y -= o;
         this.vy -= vo;
         this.hit = 0;
         const tg = collideTerrain(this, 0, vo);
         let floorParry = false;
-        if (this.y + this.r > FLOOR_Y) {
+        if (this.y + this.r > FLOOR_Y && !tunnel) {
             if (this.vy + vo > 0 && this.tryParry(this.x, FLOOR_Y, 0, -1, this.vy + vo)) { // parried: no landing, a rebound off the floor
                 floorParry = true;
                 this.y = FLOOR_Y - this.r;
@@ -68,11 +69,17 @@ mixin(Player, {
                     this.vy = 0;
             }
         }
-        const gf = tg || (!floorParry && this.y + this.r >= FLOOR_Y - 1.5);
+        const gf = tg || (!tunnel && !floorParry && this.y + this.r >= FLOOR_Y - 1.5);
         this.y += o;
-        this.vy += gf && this.xericT > 0 ? vo * XERIC_QUAKE : vo; // Xeric: standing weighted on the floor soaks up most of the pop's kick
+        this.vy += gf && this.xericT > 0 ? vo * xericAmp(XERIC_QUAKE) : vo; // Xeric: standing weighted on the floor soaks up most of the pop's kick
         sawHit(this.x, this.hit);
         this.ground = collideTerrain(this, 0, 0, LEDGES, LEDGE_T) || gf;
+        if (tunnel) { // inside a goal: the lip, the hatchet (it bounces a body toward the score line as it does the ball), the ground under it and the goal's ceiling
+            rescueSolids(this);
+            collideTerrain(this, 0, 0, OUTSEGS, 0);
+            thornsPadBounce(this); // the hatchet bounces you out toward the score line, as it does the ball
+            collideTerrain(this, 0, 0, OUTCEIL, LEDGE_T);
+        }
         if (collideTerrain(this, 0.2, 0, NETSEGS, NET_T))
             this.ground = true; // landing on top of the net's cut end counts as ground
         if (collideTerrain(this, 0, 0, stuckSegs, ARROW_HALF_W))

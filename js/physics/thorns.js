@@ -10,7 +10,7 @@
 //   grapple on players, and anything already placed (decoys, plinko pegs, portals, mines...).
 // - It runs out after THORNS_T s, then the cooldown starts (like Awakened). You can still be killed (by the ball, a decoy, a rope...) while it is on.
 const SCORE_LINE_D = OUT_D; // how far behind the veil the score line is (the dashed line at the back of each goal: the ball scores when it crosses it)
-// (THORNS_T, THORNS_COOLDOWN, THORNS_REACH, THORNS_OT_GOAL and THORNS_AB are declared at the top of physics/player.js: the first Player is built before this file loads.)
+// (THORNS_T, THORNS_COOLDOWN, THORNS_REACH and THORNS_OT_GOAL live in physics/special-constants.js, with the rest of the specials' numbers; THORNS is also in its ABILITY table.)
 let thornsFree = null; // a team whose free (no-death) goal scored: point() is called for it by game/rules.js
 let thornsBonus = null; // a team whose sacrifice just scored: its point is banked in point() together with the point its death gives the other side
 mixin(Player, {
@@ -31,6 +31,36 @@ mixin(Player, {
         return goal === 0 ? this.x < -SCORE_LINE_D + 1 : this.x > W + SCORE_LINE_D - 1;
     }
 });
+// The HATCHET for a spiked body inside a goal: the same bounce pad the death ball gets (collision.js padBounce): it leaves along the plate's normal (up and out toward the score line), mirror-bouncing
+// along the plate, with the pad's gain, but capped at THORNS_PAD_MAX (a body is not the ball). Returns true while touching a pad.
+const THORNS_PAD_MAX = 1000;
+function thornsPadBounce(c) {
+    let touching = false;
+    for (let i = 0; i < PADS.length; i++) {
+        const sg = PADS[i], q = nearestOnSeg(sg, c.x, c.y), dx = c.x - q.x, dy = c.y - q.y, d = Math.hypot(dx, dy);
+        if (d >= c.r || d === 0)
+            continue;
+        touching = true;
+        const nx = dx / d, ny = dy / d;
+        c.x = q.x + nx * c.r;
+        c.y = q.y + ny * c.r;
+        const vn = c.vx * nx + c.vy * ny;
+        if (vn >= 0)
+            continue;
+        const tx = c.vx - vn * nx, ty = c.vy - vn * ny, nOut = Math.max(HATCHET_EXIT_N, -vn * HATCHET_NORMAL_E);
+        const gain = 1 + (HATCHET_BOOST - 1) * Math.min(1, -vn / HATCHET_BOOST_V);
+        let vx = (tx + nOut * nx) * gain, vy = (ty + nOut * ny) * gain;
+        const sp = Math.hypot(vx, vy);
+        if (sp > THORNS_PAD_MAX) {
+            vx *= THORNS_PAD_MAX / sp;
+            vy *= THORNS_PAD_MAX / sp;
+        }
+        c.vx = vx;
+        c.vy = vy;
+        padFlash[i] = 1; // (the pad's glow)
+    }
+    return touching;
+}
 function thornsKill(q) { // (the same clean-up as every other kill)
     q.alive = false;
     q.rope = null;

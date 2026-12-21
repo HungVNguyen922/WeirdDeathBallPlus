@@ -248,7 +248,7 @@ function respawnInvTick() { // continuous play: spawn protection counts down (it
 }
 function point(t, why) {
     stageSyncBalls(true); // the Second Ball stage: whichever ball scored is out in a tunnel; a fresh one drops with the next round
-    score[t]++;
+    score[t] += STG.doublePts && why === 'scores!' ? 2 : 1; // (Double Points stage: every shot is worth two)
     if (thornsBonus !== null) { // a Thorns sacrifice: the death gave team t its point and the goal gives the sacrificer's team one at the same moment
         const b = thornsBonus;
         thornsBonus = null;

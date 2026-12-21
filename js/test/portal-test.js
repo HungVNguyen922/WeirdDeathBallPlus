@@ -5,6 +5,7 @@ const root = path.join(__dirname, '..', '..');
 const ctx = vm.createContext({ console, Math });
 const load = f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 load('js/physics/constants.js');
+load('js/physics/special-constants.js');
 vm.runInContext(`
 class Player {}
 class Ball {}

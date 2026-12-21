@@ -11,7 +11,9 @@ R(`class Player { constructor(id, team, x) { this.id = id; this.team = team; thi
  var players = [new Player(0, 0, 400), new Player(1, 1, 480)];`);
 R('const THORNS_T = 5, THORNS_COOLDOWN = 15, THORNS_REACH = 5, THORNS_OT_GOAL = 3, OUT_D = 200;');
 R(fs.readFileSync(path.join(root, 'physics/thorns.js'), 'utf8'));
-check(fs.readFileSync(path.join(__dirname, '..', 'out', 'js', 'physics/player.js'), 'utf8').indexOf('const THORNS_COOLDOWN') < fs.readFileSync(path.join(__dirname, '..', 'out', 'js', 'physics/player.js'), 'utf8').indexOf('class Player'), 'the constants are declared before class Player (bodies.js builds a Player at load)');
+const sc = fs.readFileSync(path.join(__dirname, '..', 'new', 'js', 'physics/special-constants.js'), 'utf8'), idx = fs.readFileSync(path.join(__dirname, '..', 'new', 'index.html'), 'utf8');
+check(sc.includes('const THORNS_COOLDOWN') && sc.includes('thorns: { cd: THORNS_COOLDOWN }') && !fs.readFileSync(path.join(__dirname, '..', 'out', 'js', 'physics/player.js'), 'utf8').includes('const THORNS_T'), 'Thorns constants + ABILITY entry live in special-constants.js (not player.js)');
+check(idx.indexOf('physics/constants.js') < idx.indexOf('physics/special-constants.js') && idx.indexOf('special-constants.js') < idx.indexOf('stage-augments-constants.js') && idx.indexOf('stage-augments-constants.js') < idx.indexOf('physics/terrain.js'), 'index.html loads constants, special-constants, stage-augments-constants, then terrain');
 check(R('THORNS_T === 5 && THORNS_COOLDOWN === 15'), 'spikes last 5 s, 15 s cooldown');
 R('players[0].setThorns(true)');
 check(R('players[0].thornT') === 5, 'pressing it gives 5 s of spikes');
@@ -51,6 +53,9 @@ check(por.includes('!(p.thornT > 0)) { // behind a goal alcove'), 'being inside 
 // player-collide veil rule
 const pc = fs.readFileSync(path.join(__dirname, '..', 'out', 'js', 'physics/player-collide.js'), 'utf8');
 check(pc.includes('this.y > GOAL_Y0') && pc.includes('veil && !thorny') && pc.includes('-SCORE_LINE_D'), 'the veil lets spiked players into either goal, with a back wall at the score line');
+check(pc.includes('const tunnel = this.thornT > 0') && pc.includes('thornsPadBounce(this)') && pc.includes('&& !tunnel'), 'inside a goal a spiked player bounces off the hatchet, not on an invisible floor');
+const hp = fs.readFileSync(path.join(__dirname, '..', 'out', 'js', 'physics/player-hopper.js'), 'utf8');
+check(hp.includes('this.x <= r + 0.5 && !thorny') && hp.includes('this.x >= W - r - 0.5 && !thorny'), 'Hopper does not cling to the veil of a spiked player');
 // point(): bonus, draw, overtime (the real function from game/rules.js)
 const rules = fs.readFileSync(path.join(root, 'game/rules.js'), 'utf8');
 const fn = rules.slice(rules.indexOf('function point(t, why) {'), rules.indexOf('function setTeamSize'));
@@ -68,5 +73,8 @@ R('score = [2, 0]; over = false; point(1, "scores!");'); check(R('!over'), 'over
 R('overtime = 3; score = [2, 2]; over = false; thornsBonus = 1; point(0, "wipes out the other team!");');
 check(R('overtime === 3 && score.join() === "0,0" && !over'), 'a draw in overtime repeats the overtime');
 R('overtime = 0; score = [0, 0]; over = false; thornsBonus = null; point(0, "scores!");'); check(R('score.join()') === '1,0', 'a normal point is unchanged');
+R('STG.doublePts = true; overtime = 0; score = [0, 0]; over = false; thornsBonus = null; point(0, "scores!"); point(1, "wipes out the other team!");');
+check(R('score.join()') === '2,1', 'Double Points: a shot is worth 2, a wipe-out still 1');
+R('STG.doublePts = false;');
 console.log(fails ? fails + ' FAILED' : 'all thorns checks passed');
 process.exit(fails ? 1 : 0);
