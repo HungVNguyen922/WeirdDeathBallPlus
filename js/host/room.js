@@ -62,7 +62,7 @@ function createRoomKit(deps) {
     const CHAT_MAX = 120, CHAT_BURST = 5, CHAT_WINDOW_MS = 5000; // chat: longest message, and at most CHAT_BURST messages per CHAT_WINDOW_MS per player
     const TEAM_MAX = 2;             // players per team (seats 0 / 2 are Blue, 1 / 3 are Red)
     const NAME_RE = /^[A-Za-z0-9_]{3,16}$/; // same rule as account names
-    const SPECIAL_IDS = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke', 'swerve', 'mines', 'split', 'accelerator', 'builder', 'reel', 'katana', 'fighter']; // the same ids as in render/special-menu.js and game/rules.js
+    const SPECIAL_IDS = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke', 'swerve', 'mines', 'split', 'accelerator', 'builder', 'reel', 'katana', 'thorns', 'fighter']; // the same ids as in render/special-menu.js and game/rules.js
     const SNAP_DEC = Number.isInteger(deps.snapDecimals) && deps.snapDecimals >= 0 && deps.snapDecimals <= 4 ? deps.snapDecimals : 2;
     const SNAP_Q = Math.pow(10, SNAP_DEC);
 
@@ -70,7 +70,7 @@ function createRoomKit(deps) {
     const ROOM_PRELUDE = `
 var __ev = [], __tick = 0, __done = null; // __done: set when a point wins the match ({ score: [blue, red] }); the room reads it and clears it
 const __ref = b => b === ball ? 'b' : b instanceof Player ? 'p' + b.id : 'd' + decoys.indexOf(b);
-events.onPoint = (team, why) => { __ev.push(['pt', __tick, team, why]); if (score[team] >= WIN) __done = { score: [score[0], score[1]] }; };
+events.onPoint = (team, why) => { __ev.push(['pt', __tick, team, why]); if (score[team] >= goalOf(team)) __done = { score: [score[0], score[1]] }; };
 events.onNewRound = () => __ev.push(['nr', __tick]);
 events.onImpact = (p, x, y, ux, uy, v) => __ev.push(['im', __tick, p.id, x, y, ux, uy, v]);
 events.onParry = (p, x, y, ux, uy) => __ev.push(['pa', __tick, p.id, x, y, ux, uy]);

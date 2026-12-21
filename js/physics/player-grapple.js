@@ -160,9 +160,9 @@ mixin(Player, {
                 const hp = { x: q.x + Math.cos(ang) * q.r, y: q.y + Math.sin(ang) * q.r }, hd = Math.hypot(hp.x - this.x, hp.y - this.y);
                 c.push({ p: hp, d: hd, len: Math.max(hd, MIN_LEN), b: false, ground: false, peg: { x: q.x, y: q.y } });
             }
-        if (!this.sim && this.has('reel')) // REEL, passive: the grapple can also hook an enemy player (see reelFoeStep in reel.js). Not hookable: the dead, Awakened players, or anyone with spawn protection
+        if (!this.sim && (this.has('reel') || players.some(q => q.thornT > 0))) // REEL, passive (and anyone can grapple a Thorns player, the same hook in reverse): the grapple can also hook an enemy player (see reelFoeStep in reel.js). Not hookable: the dead, Awakened players, or anyone with spawn protection
             for (const q of players)
-                if (q !== this && q.alive && !(q.awakeT > 0) && !(q.invT > 0) && (REEL_FOE_TEAMMATES || q.team !== this.team) && !netBetween(this, q)) { // (the net is in the way: no hooking across it)
+                if (q !== this && q.alive && (this.has('reel') || q.thornT > 0) && !(q.awakeT > 0) && !(q.invT > 0) && (REEL_FOE_TEAMMATES || q.team !== this.team) && !netBetween(this, q)) { // (the net is in the way: no hooking across it)
                     const ang = Math.atan2(this.y - q.y, this.x - q.x);
                     const hp = { x: q.x + Math.cos(ang) * q.r, y: q.y + Math.sin(ang) * q.r }, hd = Math.hypot(hp.x - this.x, hp.y - this.y);
                     c.push({ p: hp, d: hd, len: Math.max(hd, 41), b: false, ground: false, foe: q });
@@ -489,4 +489,3 @@ mixin(Player, {
         this.prevX = k.x;
     },
 });
-

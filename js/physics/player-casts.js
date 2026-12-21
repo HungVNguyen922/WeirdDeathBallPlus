@@ -47,7 +47,12 @@ mixin(Player, {
             c = { type: 'barbwire', t: 1, t0: 1, held: 0, roped: 0, hx, hy };
         else if (id === 'arrow' && this.cd.arrow <= 0)
             c = { type: 'arrow', t: 1, t0: 1, charge: 0, ang: this.arrowAng, noTilt: false, tap: { l: 0, r: 0, u: 0, d: 0 }, prev: { l: k.l, r: k.r, u: k.up, d: k.dn } };
-        else if (id === 'awakened') { // instant, no cast: power up if ready and not already awake
+        else if (id === 'thorns') { // instant, no cast: spikes out if ready and not already out (physics/thorns.js)
+            if (this.cd.thorns <= 0 && this.thornT <= 0 && !this.sim) {
+                this.setThorns(true);
+                return true;
+            }
+        } else if (id === 'awakened') { // instant, no cast: power up if ready and not already awake
             if (this.cd.awakened <= 0 && this.awakeT <= 0) {
                 this.setAwake(true);
                 return true;
@@ -264,6 +269,8 @@ mixin(Player, {
         for (const [key, id] of slots) {
             if (this.casts.some(c => c.key === key))
                 continue; // that key already has a cast running
+            if (this.thornT > 0 && id !== 'thorns')
+                continue; // Thorns: the other special's key is locked while the spikes are out (what needs no key keeps working)
             const pressed = k[key] && !prev[key], queued = id === 'arrow' && this.arrowQueued === key && this.cd.arrow <= 0, repeat = BOOMERANG_HOLD && id === 'boomerang' && k[key];
             if (!pressed && !queued && !repeat)
                 continue;

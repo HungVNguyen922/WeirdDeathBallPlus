@@ -94,6 +94,27 @@ const ai = [0, 1, 2, 3].map(() => ({ on: false, plan: null, t: 0, age: 0, noGrab
 function aiReset(i) {
     if (ai[i].synergyTelemetry && ai[i].synergyTelemetry.active && typeof aiSynergyTelemetryFinish === 'function') aiSynergyTelemetryFinish(ai[i], 'aborted', { reason: 'round-reset' });
     Object.assign(ai[i], { plan: null, t: 0, age: 0, noGrab: 0, held: false, hs: null, E: null, job: null, cool: 0, jcool: 0, fails: 0, idle: 0, stand: undefined, threat: false, X: null, crossFail: 0, rescueHold: null, airT: 0, airOk: false, V: null, invCool: 0, invIdle: 0, sp: null, spCool: 0, spT: 0, R: null, retCool: 0, retFail: 0, moveStallT: 0, moveStallJump: 0, lastMoveX: null, lastMoveGap: null, neutralBallWait: 0, movementDecision: null, M: null, mobilityCool: 0, grappleMobilityDecision: null });
+    // Clear sequence-learning and tactical state between rounds/episodes.
+    Object.assign(ai[i], {
+        opponentModel: null,
+        opponentModelFoes: null,
+        opponentModelTick: undefined,
+
+        sequencePlan: null,
+        sequenceExecution: null,
+
+        specialTriggerCache: null,
+        hopperBatCache: null,
+        mineArrowValueCache: null,
+        plinkoArrowCache: null,
+        portalTetherCache: null,
+
+        synergyPlan: null,
+        specialSynergies: null,
+
+        tactical: null,
+        tacticalTick: undefined
+    });
     if (AI_SPECIALS && ai[i].on && !pickFixed) {
         allPlayers[i].special = aiPickSpecial(allPlayers[i]);
         if (twoSpecials && !(typeof campaign !== 'undefined' && campaign.on)) { // the second key: a different one from the pool
@@ -602,7 +623,14 @@ const aiInGoal = b => (b.x < -8 || b.x > W + 8) && b.y > GOAL_Y0 && b.y < GOAL_Y
 const AI_FC_STEPS = 300, AI_FC_EVERY = 20; // (re-forecast a body every 20 ticks at most, and at most one body per tick; a body that leaves its predicted path is re-done at once)
 let aiFcDoneTick = -1;
 let aiTickN = 0, aiLastI = 99;
-const aiFcMap = new Map();                 // body -> its forecast (the death ball and every decoy get one)
+const aiFcMap = new Map();
+
+function aiResetSharedState() {
+    aiFcDoneTick = -1;
+    aiTickN = 0;
+    aiLastI = 99;
+    aiFcMap.clear();
+}
 const AI_NO_FC = { stamp: 0, path: [], end: 0 };
 function aiForecast(body = AIB) {
     for (const p of players)

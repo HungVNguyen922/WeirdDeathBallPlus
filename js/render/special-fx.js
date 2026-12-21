@@ -73,6 +73,28 @@ function drawMineBlasts() { // Mines: the same blast at every mine that went off
     }
 }
 
+function drawThorns() { // Thorns: eight spikes round the player, like the death ball's, and a ring that drains as the time runs out
+    const tm = performance.now();
+    cx.save();
+    for (const p of players) {
+        if (!p.alive || !(p.thornT > 0))
+            continue;
+        const left = Math.min(1, p.thornT / THORNS_T), fade = left < 0.2 ? 0.5 + 0.5 * Math.sin(tm / 60) : 1, col = p.team === 0 ? '#42a5f5' : '#ef5350', spin = tm / 1400;
+        cx.globalAlpha = fade;
+        cx.fillStyle = '#eceff3'; cx.strokeStyle = '#11151b'; cx.lineWidth = 1.5; cx.lineJoin = 'round';
+        for (let n = 0; n < 8; n++) {
+            const a = spin + n * Math.PI / 4, b = p.r - 1, tip = p.r + THORNS_REACH + 5, w = 0.3;
+            cx.beginPath();
+            cx.moveTo(p.x + Math.cos(a - w) * b, p.y + Math.sin(a - w) * b);
+            cx.lineTo(p.x + Math.cos(a) * tip, p.y + Math.sin(a) * tip);
+            cx.lineTo(p.x + Math.cos(a + w) * b, p.y + Math.sin(a + w) * b);
+            cx.closePath(); cx.fill(); cx.stroke();
+        }
+        cx.globalAlpha = 1;
+        drawTimer(p.x, p.y, p.r + THORNS_REACH + 9, left, col);
+    }
+    cx.restore();
+}
 function drawAwakened() { // Awakened: a golden pulsing aura on a powered-up player, with a ring that drains as the time runs out
     const tm = performance.now();
     cx.save();

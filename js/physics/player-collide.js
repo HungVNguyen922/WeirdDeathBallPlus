@@ -103,7 +103,8 @@ mixin(Player, {
         const hi = W - this.r;
         const wallE = STG.bouncy; // Bouncy stage: the side walls throw you back like a hatchet
         const veil = !(typeof campaignNoVeil === 'function' && campaignNoVeil(this)); // campaign 2, stage 4: the player is let past the goal line
-        if (this.x < lo && veil) {
+        const thorny = this.thornT > 0 && (STG.wallless || this.y > GOAL_Y0); // Thorns (only through the goal mouth, below the jut: the wall above a goal stays solid): the veil stops nobody who has spikes (either goal); each goal ends at its score line
+        if (this.x < lo && veil && !thorny) {
             this.x = lo;
             if (this.vx < 0 && this.tryParry(0, this.y, 1, 0, -this.vx))
                 this.vx = Math.max(-this.vx * PARRY_E, PARRY_OUT_V);
@@ -115,7 +116,7 @@ mixin(Player, {
                     this.vx *= -0.2;
             }
         }
-        if (this.x > hi && veil) {
+        if (this.x > hi && veil && !thorny) {
             this.x = hi;
             if (this.vx > 0 && this.tryParry(W, this.y, -1, 0, this.vx))
                 this.vx = -Math.max(this.vx * PARRY_E, PARRY_OUT_V);
@@ -125,6 +126,20 @@ mixin(Player, {
                     wallBounce(this, -1, 0, -this.vx);
                 else
                     this.vx *= -0.2;
+            }
+        }
+        if (this.thornT > 0 && !STG.wallless && (this.x < 0 || this.x > W) && this.y - this.r < GOAL_Y0) { // spiked and over the veil, but the body is up in the jut: back down into the mouth
+            this.y = GOAL_Y0 + this.r;
+            this.vy = Math.max(0, this.vy);
+        }
+        if (thorny) { // the back of the goal: in the enemy goal you score on reaching the score line; in your own you are stopped there
+            if (this.x < -SCORE_LINE_D) {
+                this.x = -SCORE_LINE_D;
+                this.vx = Math.max(0, this.vx);
+            }
+            if (this.x > W + SCORE_LINE_D) {
+                this.x = W + SCORE_LINE_D;
+                this.vx = Math.min(0, this.vx);
             }
         }
         // Net guard: the net is a thin wall, so a very fast player could jump clean through it in one step. If we ended up on the other side of the net

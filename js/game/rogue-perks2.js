@@ -73,3 +73,12 @@ Object.assign(ROGUE_PERKS, {
         x: rogueP('Deep Sea Rig', 'Chains, bombs and boosted releases', { reelChain: 2, reelBlast: 1, reelAbc: 1, regen: 0.4 }),
     },
 });
+// THORNS (physics/thorns.js): duration, kill rewards, and the goal sacrifice.
+Object.assign(ROGUE_PERKS, {
+    thorns: {
+        a: [rogueP('Barbed Hide', 'Spikes last 20% longer', { thornLong: 0.2 }), rogueP('Long Thorns', 'Spikes last 40% longer', { thornLong: 0.4 }), rogueP('Iron Maiden', 'Spikes last 60% longer', { thornLong: 0.6 })],
+        b: [rogueP('Bloodthirst', 'A kill with the spikes out takes 4 s off the cooldown', { thornKillCd: 4 }), rogueP('Frenzy', 'A kill adds 1 s to the spikes', { thornKillCd: 4, thornKillT: 1 }), rogueP('Reaper', 'A kill takes 8 s off the cooldown and adds 1.5 s', { thornKillCd: 8, thornKillT: 1.5 })],
+        c: [rogueP('Quick Spikes', 'Thorns recovers 30% faster', { regen: 0.3 }), rogueP('Quicker Spikes', 'Thorns recovers another 30% faster', { regen: 0.3 }), rogueP('Free Pass', 'Reaching the score line scores without costing your life', { thornFree: 1 })],
+        x: rogueP('Death Incarnate', 'Longer spikes, kills pay back, faster recovery', { thornLong: 0.5, thornKillCd: 6, thornKillT: 1, regen: 0.5 }),
+    },
+});

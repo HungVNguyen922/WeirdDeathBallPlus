@@ -36,6 +36,7 @@ function drawScene() {
     drawPortals();
     drawSwaps();
     drawAwakened();
+    drawThorns();
     drawExplode();
     drawMineBlasts();
     drawGrappleRange();

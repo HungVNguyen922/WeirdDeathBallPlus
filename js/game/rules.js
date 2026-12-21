@@ -10,7 +10,8 @@ const isSandbox = () => players.length > 0 && (!players.some(p => p.team === 0) 
 let swapBanner = 0; // > 0: the banner is showing and the world is frozen (counts down; part of the saved state)
 let swapAt = -1; // the score total the last swap happened at, so one total can only swap once (a double KO must not swap twice)
 const campaignOn = () => typeof campaign !== 'undefined' && campaign.on; // the solo campaign (game/campaign.js) is running
-const goalOf = t => campaignOn() ? (t === 0 ? campaignGoal() : campaignLose()) : WIN; // points team t needs: to win the match, or in the campaign to clear the stage (you) / beat you (the boss)
+let overtime = 0; // a drawn match (a Thorns sacrifice can score for both sides at once) goes to overtime: first to THORNS_OT_GOAL points
+const goalOf = t => campaignOn() ? (t === 0 ? campaignGoal() : campaignLose()) : overtime || WIN; // points team t needs: to win the match, or in the campaign to clear the stage (you) / beat you (the boss)
 let score = [0, 0], pause = 0, over = false, msg = '';
 let teamSize = 1; // 1 = 1v1, 2 = 2v2
 let swapOn = true; // the menu toggle: sides trade places every SWAP_EVERY points (set to false here to make it off by default)
@@ -35,7 +36,7 @@ const events = {
 // their normal keys. On the screen: left / right / up / down move the cursor over a grid PICK_COLS wide, grapple or special locks the choice in, weight takes it back.
 // The computer always takes Dash (it is the only special the AI knows how to use). When everybody is locked in, a short countdown runs and the point starts.
 const PICK_EVERY = 5, PICK_COLS = 5, PICK_GO_T = 0.9; // points between screens, icons per row, seconds of "get ready" after the last lock-in
-const PICK_LIST = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke', 'swerve', 'mines', 'split', 'accelerator', 'builder', 'reel', 'katana', 'fighter' ]; // the grid, in reading order (same ids as SPECIALS in render/special-menu.js)
+const PICK_LIST = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke', 'swerve', 'mines', 'split', 'accelerator', 'builder', 'reel', 'katana', 'thorns', 'fighter' ]; // the grid, in reading order (same ids as SPECIALS in render/special-menu.js)
 const PICK_DUAL = ['fighter']; // abilities that take both slots: they get their own row(s) at the bottom
 const pickRows = (() => { // rows of PICK_LIST indices
     const norm = [], dual = [], rows = [];
@@ -248,15 +249,42 @@ function respawnInvTick() { // continuous play: spawn protection counts down (it
 function point(t, why) {
     stageSyncBalls(true); // the Second Ball stage: whichever ball scored is out in a tunnel; a fresh one drops with the next round
     score[t]++;
+    if (thornsBonus !== null) { // a Thorns sacrifice: the death gave team t its point and the goal gives the sacrificer's team one at the same moment
+        const b = thornsBonus;
+        thornsBonus = null;
+        if (b !== t) {
+            score[b]++;
+            if (campaignOn())
+                campaignOnPoint(b, 'scores!');
+        }
+    }
     events.onPoint(t, why);
-    over = score[t] >= goalOf(t);
+    const w0 = score[0] >= goalOf(0), w1 = score[1] >= goalOf(1);
+    let winner = t, draw = false;
+    if (w0 && w1) { // both reached the target together
+        if (campaignOn())
+            winner = 0; // (the stage is cleared)
+        else if (score[0] === score[1])
+            draw = true;
+        else
+            winner = score[0] > score[1] ? 0 : 1;
+    } else if (w0 || w1)
+        winner = w0 ? 0 : 1;
+    over = (w0 || w1) && !draw;
+    if (draw) { // overtime: a fresh count, first to THORNS_OT_GOAL (and if that is drawn too, the same again)
+        overtime = THORNS_OT_GOAL;
+        score = [0, 0];
+        msg = 'DRAW - OVERTIME: first to ' + THORNS_OT_GOAL;
+        pause = POINT_PAUSE;
+        return;
+    }
     if (campaignOn()) {
         campaignOnPoint(t, why);
         if (!over)
             return campaignRespawn(); // the stage goes on: no pause, no new round
     } else if (continuousOn && !over && !swapDue())
         return continuousRespawn(); // the match goes on: no pause, no new round
-    msg = `${t === 0 ? 'Blue' : 'Red'} ${why}` + (over ? (campaignOn() ? campaignOverText(t) : ' - wins the match!') : '');
+    msg = `${t === 0 ? 'Blue' : 'Red'} ${why}` + (over ? (campaignOn() ? campaignOverText(winner) : ` - ${winner === t ? '' : (winner === 0 ? 'Blue' : 'Red') + ' '}wins the match!`.replace('-  ', '- ')) : '');
     pause = over ? WIN_PAUSE : POINT_PAUSE;
 }
 function setTeamSize(size) { // 1 = 1v1, 2 = 2v2: restarts the match
@@ -272,6 +300,9 @@ function setRoster(ids, teams = ids.map(id => id % 2)) { // the online server an
     resetMatch();
 }
 function resetMatch() { // R key
+    overtime = 0;
+    thornsBonus = null;
+    thornsFree = null;
     // Keep telemetry across rounds, but start a clean dataset for each new match.
     ai.forEach(a => { a.synergyTelemetry = null; });
     score = [0, 0];
@@ -500,6 +531,15 @@ function update() {
             p.onBall = false;
         }
     }
+    thornsStep(); // THORNS: spikes kill on contact, and a spiked player in the enemy goal scores (physics/thorns.js)
+    if (thornsFree !== null && !sandbox) {
+        const ft = thornsFree;
+        thornsFree = null;
+        return point(ft, 'scores!');
+    }
+    thornsFree = null;
+    if (sandbox)
+        thornsBonus = null;
     for (const p of players) if (!p.alive && p.clones.length) splitSurvive(p); // one place catches every kind of death
     const dead = players.filter(q => !q.alive).length; // Explode: any death (a kill, or your own) within EXPLODE_WINDOW s of a blast refunds that blast's cooldown
     for (const p of players)
@@ -517,6 +557,13 @@ function update() {
     if (campaignOn() && typeof rogueWard === 'function')
         rogueWard(); // roguelike relic Guardian Angel: the first death of a fight is undone (game/rogue.js)
     const teamAlive = t => players.some(p => p.team === t && p.alive); // a team is out when all its players are dead
+    if (thornsBonus !== null && teamAlive(0) && teamAlive(1)) { // a Thorns sacrifice in a team game: their team has someone left, so only the goal scores
+        const tb = thornsBonus;
+        thornsBonus = null;
+        return point(tb, 'scores!');
+    }
+    if (!teamAlive(0) && !teamAlive(1) && thornsBonus !== null)
+        return point(thornsBonus, 'scores!'); // (and if the sacrifice took the last player of both sides, it still counts)
     if (!teamAlive(0) && !teamAlive(1)) {
         if (campaignOn())
             campaignRespawn();
@@ -532,4 +579,3 @@ function update() {
     else if (!teamAlive(1))
         point(0, 'wipes out the other team!');
 }
-

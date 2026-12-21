@@ -142,7 +142,7 @@ function stepPortals() { // once per tick, after the bodies have moved
         }
     }
     for (const p of players)
-        if (p.alive && (p.x < 0 || p.x > W) && !(typeof campaignNoVeil === 'function' && campaignNoVeil(p))) { // behind a goal alcove: out of the arena
+        if (p.alive && (p.x < 0 || p.x > W) && !(typeof campaignNoVeil === 'function' && campaignNoVeil(p)) && !(p.thornT > 0)) { // behind a goal alcove: out of the arena (Thorns: the goal is theirs to walk through, up to the score line)
             p.alive = false;
             p.rope = null;
             p.pending = null;

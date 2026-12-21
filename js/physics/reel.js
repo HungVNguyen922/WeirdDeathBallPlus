@@ -36,7 +36,7 @@ mixin(Player, {
     // One tick of the rope while hooked on a player (called from stepGrapple instead of the floor / ball tether). Returns nothing; drops the hook when it should break.
     reelFoeStep() {
         const v = allPlayers[this.tp], a = this.rope;
-        if (!v || v === this || !v.alive || v.awakeT > 0 || !a) {
+        if (!v || v === this || !v.alive || v.awakeT > 0 || !a || !(this.has('reel') || v.thornT > 0)) { // (without Reel the hook only holds a Thorns player: it lets go when the spikes go)
             this.rope = null;
             this.tp = -1;
             return;
@@ -179,5 +179,3 @@ mixin(Player, {
         }
     },
 });
-
-
