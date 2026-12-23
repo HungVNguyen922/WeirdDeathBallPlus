@@ -26,7 +26,7 @@ buildMineSegs();
 
 const mineLift = m => (m.lift === 'f' ? sawY(m.x) : m.lift === 'l' ? sawY(0) : m.lift === 'r' ? sawY(W) : 0); // how far the seesaw has moved the surface this mine sits on
 const mineY = m => m.y + mineLift(m);                                                                        // its real height right now
-const mineCount = p => mines.reduce((n, m) => n + (m.owner === p ? m.n : 0), 0);
+const mineCount = (p, ech = echoIs(p, 'mines')) => mines.reduce((n, m) => n + (m.owner === p && !!m.echo === ech ? m.n : 0), 0); // (an Echo copy has its own MINE_MAX)
 
 // The closest point on any mineable surface to (px, py): { x, y, lift, nx, ny, d }. (nx, ny) is the unit vector from the surface to (px, py), so it faces the side you were on.
 function nearestSurface(px, py) {
@@ -63,7 +63,7 @@ function placeMine(p, c) {
     const wx = c.x, wy = c.y + mineLift(c);
     let near = null, nd = MINE_STACK_R;
     for (const m of mines)
-        if (m.owner === p) {
+        if (m.owner === p && !!m.echo === echoIs(p, 'mines')) {
             const d = Math.hypot(m.x - wx, mineY(m) - wy);
             if (d <= nd) {
                 nd = d;
@@ -74,7 +74,7 @@ function placeMine(p, c) {
         near.n++;
         near.flash = 1;
     } else
-        mines.push({ id: ++mineSeq, x: c.x, y: c.y, lift: c.lift, nx: c.nx, ny: c.ny, n: 1, owner: p, team: p.team, flash: 1 });
+        mines.push({ id: ++mineSeq, x: c.x, y: c.y, lift: c.lift, nx: c.nx, ny: c.ny, n: 1, owner: p, team: p.team, flash: 1, echo: echoIs(p, 'mines') });
     return true;
 }
 

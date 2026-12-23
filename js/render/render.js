@@ -25,6 +25,7 @@ function drawScene() {
     drawArena();
     drawQuakeFx(); // the seesaw floor's quake graphic: on the floor, behind everything that stands on it
     drawAccelerators(); // placed accelerator nodes and the lines between them
+    drawPaintWalls(); // painted ink walls: on the arena, behind everything that moves
     drawMines(); // planted mines, the planting ring and the blast ring: on the surfaces, behind everything that moves
     drawHud(); // the score (and the online status under it) live on the floor, drawn in arena coordinates right after the arena they sit on
     drawMenuTile(); // the Menu tile on Blue's wall, under the weight key
@@ -47,6 +48,7 @@ function drawScene() {
     drawPlayers();
     drawClones();
     drawKatanaFx();
+    drawPaintFx(); // the brush, its live stroke and the ink bar
     drawNames();
     drawBalls();
     drawStageBallFx(); // Safe Ball: the green ring
@@ -58,6 +60,8 @@ function drawScene() {
     drawSmoke();
     drawFog();
     drawPointFx();
+    if (typeof drawPerkFx === 'function')
+        drawPerkFx(); // Ascend: perk effects and the burst when one is bought
     cx.restore();
     drawPickScreen(); // ...except the screens drawn over it, which have things to click on: the special-ability select grid, when one is open,
     drawSideChangeBanner(performance.now()); // the "SIDE CHANGE" banner, over everything except the menu

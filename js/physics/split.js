@@ -77,6 +77,7 @@ function stepClone(c) { // a copy is a passive body: gravity, floor, slopes, led
     const g2 = collideTerrain(c, 0, 0, LEDGES, LEDGE_T);
     collideTerrain(c, 0.2, 0, NETSEGS, NET_T);
     collideTerrain(c, 0, 0, stuckSegs, ARROW_HALF_W);
+    paintCollide(c); // painted walls (physics/paint.js)
     delete c.hit;
     if (gf || g2)
         c.vx *= 1 - groundBrake() * DT;

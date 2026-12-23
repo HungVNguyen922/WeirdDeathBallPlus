@@ -52,7 +52,7 @@ function saveState() {
         return o;
     };
     return {
-        score: [...score], pause, over, msg, teamSize,
+        score: [...score], pause, over, msg, teamSize, echoLast,
         saw: { t: saw.t, v: saw.v },
         quakeFx: { t: quakeFx.t, x: quakeFx.x, s: quakeFx.s },
         padFlash: [...padFlash],
@@ -76,6 +76,7 @@ function saveState() {
 
 function loadState(s) {
     score = [...s.score];
+    echoLast = s.echoLast || null;
     pause = s.pause;
     over = s.over;
     msg = s.msg;

@@ -26,43 +26,43 @@ const AI_LAG = 1;                        // ticks added to a planned jump's star
 const AI_RESCUE = true;                  // false = old behaviour (only 'clean' grabs, otherwise dodge)
 const AI_RESCUE_HOLDS = [0.15, 0.35, 0.7]; // how long (s) a rescue grab holds on before letting go: short = just shave the ball's speed, longer = really drag it
 const AI_RESCUE_STYLES = [2, 4, 0];      // grapple-jump tap counts the rescue search tries
-const AI_RESCUE_AFTER = 120;             // steps played after the release to see whether the ball still gets in
-const AI_RESCUE_MARGIN = 7;              // a rescue grab only has to keep this many u clear of touching the ball (the normal search wants a 36 u gap); it must never touch
-const AI_DASH_USE = 0.35;                 // chance that a latch is allowed to use the dash shot at all (0 = never dashes, 1 = old behaviour). The rest of the time it shoots with the rope alone.
-const AI_SLOW_BALL = 150;                  // u/s: only a creeping / resting ball is something to dodge INSTEAD of jumping for (a fast one is a shot to receive: the jump that grabs it must go ahead)
+let AI_RESCUE_AFTER = 120;             // steps played after the release to see whether the ball still gets in
+let AI_RESCUE_MARGIN = 7;              // a rescue grab only has to keep this many u clear of touching the ball (the normal search wants a 36 u gap); it must never touch
+let AI_DASH_USE = 0.35;                 // chance that a latch is allowed to use the dash shot at all (0 = never dashes, 1 = old behaviour). The rest of the time it shoots with the rope alone.
+let AI_SLOW_BALL = 150;                  // u/s: only a creeping / resting ball is something to dodge INSTEAD of jumping for (a fast one is a shot to receive: the jump that grabs it must go ahead)
 const AI_ENGAGE_MAX_T = 99;                // s: the longest an engage / crossing jump is carried out in the air before the AI gives up on it (99 = no limit: a limit of 2.5 s cost her real grabs of incoming shots; the dodge check below is what stops her falling onto a resting ball)
-const AI_THREAT = 50; // dodge when the ball would get this close (u; touching is 30)
+let AI_THREAT = 50; // dodge when the ball would get this close (u; touching is 30)
 const AI_SPECIALS = true;                  // false = the AI only ever uses Dash, like before
 const AI_SPECIAL_POOL = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke', 'swerve', 'mines', 'split', 'accelerator', 'builder'];
-const AI_BAT_SEE = 300;                    // u: only look at the death ball for a swing when it is this close (the rollouts are not free)
-const AI_BAT_MELEE = 50;                   // u: an enemy this far beyond the bat's reach is still looked at for a melee swing (they may walk into it)
-const AI_BARB_HOLD = 1.1;                  // s: how long a barbwire that is out is held (its cooldown is 2x the time it was out)
+let AI_BAT_SEE = 300;                    // u: only look at the death ball for a swing when it is this close (the rollouts are not free)
+let AI_BAT_MELEE = 50;                   // u: an enemy this far beyond the bat's reach is still looked at for a melee swing (they may walk into it)
+let AI_BARB_HOLD = 1.1;                  // s: how long a barbwire that is out is held (its cooldown is 2x the time it was out)
 const AI_BARB_TAPS = [0, 2, 3, 4];         // grapple-jump tap counts a barbwire jump tries (the wire wants a low, controlled float over the enemy)
-const AI_BARB_NEAR = 300;                  // u: an enemy this close is checked for a lucky wire shot
-const AI_WARP_HOME = 0.4;                  // fraction of NETX from our own goal line where the warp marker is dropped (the back half of our side)
-const AI_WARP_FAR = 380;                   // u from that spot: further than this counts as "out invading"
-const AI_AWAKE_SEE = 520;                  // u: an enemy this close makes an Awakened AI power up
-const AI_SLAM_MIN = 250;                   // a ball slam must be worth this much in the rollout (it scores or hits an enemy)
-const AI_EXPLODE_MIN = 200;                // a blast must leave the world worth this much (kills an enemy / scores / ...)
-const AI_EXPLODE_GAIN = 200;               // ... and at least this much better than not blasting
+let AI_BARB_NEAR = 300;                  // u: an enemy this close is checked for a lucky wire shot
+let AI_WARP_HOME = 0.4;                  // fraction of NETX from our own goal line where the warp marker is dropped (the back half of our side)
+let AI_WARP_FAR = 380;                   // u from that spot: further than this counts as "out invading"
+let AI_AWAKE_SEE = 520;                  // u: an enemy this close makes an Awakened AI power up
+let AI_SLAM_MIN = 250;                   // a ball slam must be worth this much in the rollout (it scores or hits an enemy)
+let AI_EXPLODE_MIN = 200;                // a blast must leave the world worth this much (kills an enemy / scores / ...)
+let AI_EXPLODE_GAIN = 200;               // ... and at least this much better than not blasting
 const AI_LOW = true;                       // low-to-ground style
-const AI_ALT_SOFT = H * 0.45, AI_ALT_PEN = 0.06; // held plans lose points for flying above this height
+let AI_ALT_SOFT = H * 0.45, AI_ALT_PEN = 0.06; // held plans lose points for flying above this height
 const AI_CONTEST = true;                   // move to meet a shot instead of waiting at the midline
 const AI_AWAY = true;                      // 1v1: crash an enemy while across the net, otherwise get home
 const AI_LOOP_DASH = true;                 // dash mid-loop to keep the orbit fast
-const AI_PULL_ROOM = 110;                  // 'pull' stops running home once the ball is this far (u) onto our side of the net: enough room behind it for a shot (same number the plan scoring in aiHeldJob uses)
-const AI_PULL_MAX = 0.9;                   // s: the longest a pull keeps running home after the latch
-const AI_GOAL_BUFFER = 0.4;                // fraction of NETX: a plan that drags or swings the ball nearer our own goal line than this (on the rope, or after a release) is marked down
-const AI_GOAL_PEN = 1.5;                   // points lost per u inside that buffer
-const AI_COMMIT_V = 120;                   // a rope-only (no dash) latch whose best plan is worth at least this (it scores or hits someone in the look-ahead) sticks with it instead of re-planning every 0.15 s
+let AI_PULL_ROOM = 110;                  // 'pull' stops running home once the ball is this far (u) onto our side of the net: enough room behind it for a shot (same number the plan scoring in aiHeldJob uses)
+let AI_PULL_MAX = 0.9;                   // s: the longest a pull keeps running home after the latch
+let AI_GOAL_BUFFER = 0.4;                // fraction of NETX: a plan that drags or swings the ball nearer our own goal line than this (on the rope, or after a release) is marked down
+let AI_GOAL_PEN = 1.5;                   // points lost per u inside that buffer
+let AI_COMMIT_V = 120;                   // a rope-only (no dash) latch whose best plan is worth at least this (it scores or hits someone in the look-ahead) sticks with it instead of re-planning every 0.15 s
 const AI_OVERHAND_TAPS = [2, 3, 4, 0];     // the overhand setup: stand behind the ball and hop over it with a weighted grapple-jump (these tap counts, in this order); a plain jump only as the last resort
-const AI_OVERHAND_BONUS = 40;              // a loopO whose release scores or hits beats an equally good dash shot: it is the more reliable shot and needs no dash
-const AI_STICK = 24;                       // bonus for staying with the current plan when there is no dash to commit us (the dash holder keeps the old +6: spending the dash is its commitment)
+let AI_OVERHAND_BONUS = 40;              // a loopO whose release scores or hits beats an equally good dash shot: it is the more reliable shot and needs no dash
+let AI_STICK = 24;                       // bonus for staying with the current plan when there is no dash to commit us (the dash holder keeps the old +6: spending the dash is its commitment)
 let AI_COUNTER_ON = true;
 const AI_COUNTER = true;                   // lean into the Aerial Counter Boost: go and meet a shot an opponent has just let go of, grab it in the air, and shoot it with the boost
-const AI_COUNTER_BONUS = 80;               // a boosted release that scores or hits beats the other plans by this much
-const AI_COUNTER_HOLD_PEN = 40;            // a plan that only holds / drops / drags the ball while the boost is charged loses this much (the boost is for shooting)
-const AI_COUNTER_REACH = 150;              // u: how close to the ball's path we try to be to meet it
+let AI_COUNTER_BONUS = 80;               // a boosted release that scores or hits beats the other plans by this much
+let AI_COUNTER_HOLD_PEN = 40;            // a plan that only holds / drops / drags the ball while the boost is charged loses this much (the boost is for shooting)
+let AI_COUNTER_REACH = 150;              // u: how close to the ball's path we try to be to meet it
 // ---- DIFFICULTY: levels 1 (slow, sloppy) to 10 (full strength: how it always played). One setting for every computer player (the menu's AI level slider), not used in the campaign (each boss has its own lvl) ----
 // reaction lag: the AI acts on what it decided this many ticks ago, which spoils the timing of its planned jumps and releases (aiLag). specials: the chance it gets round to using one when it
 // could. counters: from this level on it goes looking for Aerial Counter Boosts.
@@ -219,7 +219,7 @@ function aiFlight(b, team) {
 //   Plunge Path Range   a steep ball catches a defender who hops to receive it.
 //   Sweep Path Range    a hard ball along the floor traps a grounded defender against it.
 // Returns 0 for no hit, else roughly 90..220 (a goal is worth 200 in aiHeldJob). A late hit is worth a little less: they have longer to react.
-const AI_HIT_STEPS = 90, AI_HIT_MIN = 110;
+let AI_HIT_STEPS = 90, AI_HIT_MIN = 110;
 function aiBallHit(b, me) {
     const foes = [];
     for (const q of players)
@@ -353,19 +353,19 @@ const AI_PARRY_MISS_T = 0.35;              // s after a missed roll before the n
 const AI_DECOY_DODGE = true;               // an enemy decoy kills on touch: dodge it like the death ball
 const AI_DECOYS = true;                    // false = decoys are ignored, like before
 const AI_TEAMWORK = true;                  // 2v2: only the teammate best placed for a ball goes for it; the other stays clear (false = both pile in, like before)
-const AI_SUPPORT_GAP = 140;                // u: the player giving way to a teammate holds position this far behind them (towards our goal) instead of freezing
-const AI_YIELD_MARGIN = 20;                // u: a teammate has to be this much closer to the ball before we give way (ties go to the lower player id)
-const AI_CEIL_MARGIN = 70, AI_CEIL_PEN = 5; // held plans: penalty per u that we get closer than this to the ceiling (a fast ball on the rope can drag us up there and kill us)
+let AI_SUPPORT_GAP = 140;                // u: the player giving way to a teammate holds position this far behind them (towards our goal) instead of freezing
+let AI_YIELD_MARGIN = 20;                // u: a teammate has to be this much closer to the ball before we give way (ties go to the lower player id)
+let AI_CEIL_MARGIN = 70, AI_CEIL_PEN = 5; // held plans: penalty per u that we get closer than this to the ceiling (a fast ball on the rope can drag us up there and kill us)
 const AI_INVADE = true;                    // 2v2: the player giving way to a teammate may jump over the net and crash into an enemy to throw off their shot / positioning (false = never)
 const AI_INVADE_TAPS = [2, 3, 4];          // grapple-jump tap counts the invade search tries
 const AI_INVADE_RUNS = [0.4, 0.3, 0.5, 0.2, 0.6, 0.8, 0, 1.0, 1.2]; // seconds of running at the target before the jump (the search tries each)
-const AI_INVADE_MIN_V = 180;               // u/s: the closing speed a crash needs to be worth the trip
-const AI_INVADE_CD = 5;                    // s between invades
-const AI_INVADE_WAIT = 0.8;                // s of backing up a teammate before the first invade
-const AI_INVADE_REACH = 560;               // u: only enemies this close (horizontally) are worth a try
+let AI_INVADE_MIN_V = 180;               // u/s: the closing speed a crash needs to be worth the trip
+let AI_INVADE_CD = 5;                    // s between invades
+let AI_INVADE_WAIT = 0.8;                // s of backing up a teammate before the first invade
+let AI_INVADE_REACH = 560;               // u: only enemies this close (horizontally) are worth a try
 const AI_RACE = true;                      // the Shot Race: while holding a ball, weigh our shot against another ball about to score on us (false = ignore the other ball, like before)
-const AI_RACE_MARGIN = 4;                  // ticks: our shot has to land at least this long before their ball does to count as winning the race
-const AI_DEFEND_LEAD = 40;                 // ticks (~0.33 s) it takes us, once free, to react and jump to a ball coming at our goal
+let AI_RACE_MARGIN = 4;                  // ticks: our shot has to land at least this long before their ball does to count as winning the race
+let AI_DEFEND_LEAD = 40;                 // ticks (~0.33 s) it takes us, once free, to react and jump to a ball coming at our goal
 let AIB = ball;
 // Is the player putting the death ball on our goal? They hold it on (or near) our half, or it is loose on our half and moving. The stage 5 boss stops playing with her decoy then and defends: grapple the ball
 // and swing round it, or shoot it with an arrow.
@@ -737,24 +737,24 @@ function aiAirGrabSafe(me) {
 }
 
 // ---- tactics ----
-const AI_GRIP_MIN = 1.6, AI_FLOAT_T = 0.5, AI_JUMP_HOLD = 0.6, AI_STAND = 90, AI_STANDS = [90, 130, 70, 160, 110], AI_HOLD_MAX = 1.6;
+let AI_GRIP_MIN = 1.6, AI_FLOAT_T = 0.5, AI_JUMP_HOLD = 0.6, AI_STAND = 90, AI_STANDS = [90, 130, 70, 160, 110], AI_HOLD_MAX = 1.6;
 const AI_SLICE = 96, AI_PRE = 8;          // jump jobs: physics steps per tick, and the ticks of latency they plan around
 const AI_SLICE_H = 48, AI_PRE_H = 24;      // held-plan jobs: bigger, because they must finish within their latency window (AI_PRE_H ticks) to be about the moment they land
-const AI_JUMP_STEPS = 180, AI_SAFE_STEPS = 84, AI_HELD_STEPS = 96, AI_AFTER_STEPS = 72, AI_LOOP_STEPS = 180, AI_LOOP_MAX = 2.4, AI_STALL_MAX = 2.2; // look-ahead lengths (steps): a jump, the safe time after latching, a held plan, the time after a release
-const AI_WAIT_FRAC = 0.5; // where the AI waits when the ball is not its business: 0 = against the net, 0.5 = the midline of its half (the book's Midline Defense), 1 = at its goal. (The old spot was 90 u from the net, about 0.19.)
+let AI_JUMP_STEPS = 180, AI_SAFE_STEPS = 84, AI_HELD_STEPS = 96, AI_AFTER_STEPS = 72, AI_LOOP_STEPS = 180, AI_LOOP_MAX = 2.4, AI_STALL_MAX = 2.2; // look-ahead lengths (steps): a jump, the safe time after latching, a held plan, the time after a release
+let AI_WAIT_FRAC = 0.5; // where the AI waits when the ball is not its business: 0 = against the net, 0.5 = the midline of its half (the book's Midline Defense), 1 = at its goal. (The old spot was 90 u from the net, about 0.19.)
 const AI_RICOCHET = true;                  // a plinko user drops pegs where a shot is going to pass, to aim it (false = pegs only for dodging and at the usual spots)
 const AI_WHIP_PAD = 40;                    // u: a whip look-ahead counts the ball coming within this much more than touching as a death (the boss's keys are delayed a few ticks, so a tight whip kills her for real)
 const AI_CHUCK_MULT = 2.2;                 // campaign 2, stage 5 (ai[i].chuck): a throw that hits the other player is worth this many times as much (her goal is sealed: hits are all there is to aim for)
-const AI_WHIP_BONUS = 60;                  // how much a whip that works in the look-ahead is preferred to the other shots
+let AI_WHIP_BONUS = 60;                  // how much a whip that works in the look-ahead is preferred to the other shots
 const AI_WHIP = true;                      // SPEED OF LIGHT held-ball combo: dash UP with the ball hooked (it is dragged up with us), then dash straight back DOWN so the rope whips it up and round us
 // Each whip plan: wx = sideways lean of both dashes (+1 = towards the goal we attack, 0 = straight up and down), d = seconds between the up-dash and the down-dash (the ball needs time to rise)
 const AI_WHIPS = { whipU: { wx: 0, d: 0.16 }, whipUS: { wx: 0, d: 0.26 }, whipUF: { wx: 1, d: 0.16 }, whipUFS: { wx: 1, d: 0.26 }, whipUB: { wx: -1, d: 0.2 } };
 const AI_SPEED_OF_LIGHT = true;            // a dash with no cooldown (dashMin 0) is used as locomotion
-const AI_HELD_FRAC = 0.8;                  // how far back towards our goal we wait while the enemy holds the ball over our half (1 = at the goal line)
+let AI_HELD_FRAC = 0.8;                  // how far back towards our goal we wait while the enemy holds the ball over our half (1 = at the goal line)
 const aiMid = me => NETX - aiSide(me) * AI_WAIT_FRAC * NETX;
 // Grapple-jump launches: tap the grapple on the floor with weight held (weight multiplies the kick, and each tap within 1.5 s of the last makes the next one stronger and adds to our
 // upward speed), then fly up with jump held. n taps reach higher, faster, than a plain jump; the look-ahead decides which n works.
-const AI_TAP_T = 0.17, AI_TAP_ON = 0.13; // one tap every 0.17 s, the grapple down for 0.13 s (the hook needs 0.1 s to land)
+let AI_TAP_T = 0.17, AI_TAP_ON = 0.13; // one tap every 0.17 s, the grapple down for 0.13 s (the hook needs 0.1 s to land)
 const aiSide = me => (aiLeft(me.team) ? 1 : -1); // +1: we defend the left goal and attack to the right
 const aiNoKeys = () => ({ l: false, r: false, up: false, dn: false, z: false, x: false, sp: false, sp2: false });
 const aiNearest = (me, b) => me.candidates(me.sim ? b : ball).reduce((m, o) => (!m || o.d < m.d ? o : m), null); // (a planning copy only knows the body it plans with; the real game also offers the death ball and every decoy)
@@ -890,8 +890,8 @@ function aiEngageKeys(me, b, E, k) {
 // our own goal we first have to get round it. The only way past a ball that kills on touch is over it, so: jump, drift toward our own goal, land behind it. aiCrossJob plays that forward on a
 // copy of the game with a few jump lengths and only commits to one that never touches the ball and lands clear of it.
 const AI_PRE_X = 2, AI_SLICE_X = 192;      // the plain hop is a standing jump: it needs almost no 'ticks of latency' to plan around (AI_PRE = 8 made it stand and think), and its rollouts are short, so they can be run in bigger slices
-const AI_CROSS_MIN_GAP = 46;               // u: a hop over the ball must stay at least this far from it (contact is ~32: the old 34 left 2 u, and the real jump never starts exactly where the plan assumed)
-const AI_CROSS_HOLDS = [0.7, 1.1, 1.6], AI_CROSS_CLEAR = 40, AI_CROSS_ROOM = 150; // how long the jump key is held (s), and how far behind the ball we must land (u)
+let AI_CROSS_MIN_GAP = 46;               // u: a hop over the ball must stay at least this far from it (contact is ~32: the old 34 left 2 u, and the real jump never starts exactly where the plan assumed)
+let AI_CROSS_HOLDS = [0.7, 1.1, 1.6], AI_CROSS_CLEAR = 40, AI_CROSS_ROOM = 150; // how long the jump key is held (s), and how far behind the ball we must land (u)
 function aiCrossKeys(me, X, k) {
     X.t += DT;
     k.up = X.t < X.hold;
@@ -1374,8 +1374,8 @@ function* aiRetreatJob(me0, frozen, out) {
 // resulting movement beats ordinary steering before the live AI commits.
 const AI_MOBILITY = true;
 const AI_MOBILITY_HORIZON = 54; // 0.45 s at 120 Hz: score the weighted launch and counter-steer pulse
-const AI_MOBILITY_MIN_GAIN = 10; // weighted movement is the default when it has even a modest, safe advantage over running/jumping
-const AI_MOBILITY_COOLDOWN = 1.0;
+let AI_MOBILITY_MIN_GAIN = 10; // weighted movement is the default when it has even a modest, safe advantage over running/jumping
+let AI_MOBILITY_COOLDOWN = 1.0;
 function aiMobilityKeys(me, M, k) {
     M.t += DT;
     const t = M.t;
@@ -1920,6 +1920,10 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
     } else {
         A.anticipationPlan = null;
     }
+    // EVOLVED GENE: shift the waypoint toward (+) or away from (-) the goal we attack. Zero without a genome; never during an urgent save.
+    const shift = typeof aiPlannerMobilityBias === 'function' && !aiUrgent(me) ? aiPlannerMobilityBias(me, 'baseline-run') / 65 * 90 * aiGoalSign(me) : 0;
+    if (shift)
+        tx = Math.max(Math.min(lo, tx), Math.min(Math.max(hi, tx), tx + shift));
     const gap = tx - me.x, toward = me.vx * Math.sign(gap);
     A.mvGap = gap;                             // (where we are heading: a dash with no cooldown uses it)
     if (Math.abs(gap) > 12) {
@@ -1953,7 +1957,7 @@ function aiFree(i, me, A, k) { // keys for an AI that is not tethered
         A.idle = 0;
         A.stand = AI_STANDS[(AI_STANDS.indexOf(A.stand) + 1) % AI_STANDS.length]; // come at it from a different distance
     }
-    if (grip && mine && me.ground && A.cool <= 0 && A.jcool <= 0 && Math.hypot(dx, b.y - me.y) < 260 && !(b === ball && Math.hypot(ball.vx, ball.vy) < AI_SLOW_BALL && aiDodge(me, ball, lo, hi))) { // worth asking whether a jump latches (not while the death ball is about to touch us as things stand: the look-ahead freezes our keys for several ticks, and a pivot slam on landing can slide us into it, so dodge first) (no longer waits for the dash to be ready: openings do not depend on it)
+    if (grip && mine && me.ground && A.cool <= 0 && A.jcool <= 0 && Math.hypot(dx, b.y - me.y) < 260 + (typeof aiPlannerMobilityBias === 'function' ? aiPlannerMobilityBias(me, 'baseline-jump') / 65 * 80 : 0) /* EVOLVED GENE: jump range */ && !(b === ball && Math.hypot(ball.vx, ball.vy) < AI_SLOW_BALL && aiDodge(me, ball, lo, hi))) { // worth asking whether a jump latches (not while the death ball is about to touch us as things stand: the look-ahead freezes our keys for several ticks, and a pivot slam on landing can slide us into it, so dodge first) (no longer waits for the dash to be ready: openings do not depend on it)
         if (Math.abs(dx) < 66) { k.l = k.r = false; }           // too close to keep running while we think
         A.out = {};
         A.job = { kind: 'jump', gen: aiJumpJob(me, { ...k }, [AI_PRE], ['toward', 'none', 'away'], A.out, dx * s > 20 ? AI_OVERHAND_TAPS : AI_LOW ? [2, 4, 0] : [2, 4, 0], true), out: A.out, frozen: { ...k }, age: 0, done: false };

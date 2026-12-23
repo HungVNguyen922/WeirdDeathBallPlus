@@ -52,7 +52,7 @@ function rogueMeter(x, y, w, h, live) {
     cx.restore();
 }
 function drawRogueWorldFx() { // augment and boss effects, in arena coordinates
-    const F = ROGUE_FX, me = allPlayers[0], tm = performance.now();
+    const F = ROGUE_FX, me = (typeof perkHolder === 'function' && perkHolder()) || allPlayers[0], tm = performance.now();
     cx.save();
     cx.lineCap = 'round';
     for (const b of F.blasts) { // Explode-style blasts
@@ -133,6 +133,26 @@ function drawRogueWorldFx() { // augment and boss effects, in arena coordinates
         cx.beginPath(); cx.moveTo(allPlayers[1].x, allPlayers[1].y); cx.lineTo(me.x, me.y); cx.stroke();
     }
     cx.restore();
+}
+function drawPerkFx() { // Ascend (game/perks.js) outside the Ascent: the augment effects of whoever has perks, and the burst when a perk is bought
+    if (rogueOn() || typeof perkHolders !== 'function')
+        return;
+    if (perkHolders().length)
+        drawRogueWorldFx();
+    const tm = performance.now();
+    for (const p of players) {
+        if (!(p.ascFx > 0))
+            continue;
+        const u = 1 - p.ascFx / 0.9;
+        cx.save();
+        cx.globalAlpha = 1 - u; cx.strokeStyle = '#ffd54a'; cx.lineWidth = 4 - 2 * u; cx.lineCap = 'round'; cx.lineJoin = 'round';
+        cx.beginPath(); cx.arc(p.x, p.y, p.r + 6 + 26 * u, 0, 7); cx.stroke();
+        for (let i = -1; i <= 1; i++) {
+            const x = p.x + i * 14, y = p.y - p.r - 4 - 40 * u - Math.abs(i) * 6;
+            cx.beginPath(); cx.moveTo(x - 6, y + 4); cx.lineTo(x, y - 3); cx.lineTo(x + 6, y + 4); cx.stroke();
+        }
+        cx.restore();
+    }
 }
 function drawRogueHud() { // during a fight: the meter under the score line
     if (typeof ROGUE_FX !== 'undefined' && !rogue.screen)
@@ -224,15 +244,11 @@ function drawRogueTree() {
         cx.restore();
         rogueText(a.name, x - 40, 121, 'bold 14px system-ui, sans-serif', on ? '#fff' : '#98a2ad', 'left');
     });
-    const rowY = [172, 240, 308, 380], colX = [W / 2 - 190, W / 2, W / 2 + 190], pos = {};
+    const rowY = [172, 236, 300, 372], colX = [W / 2 - 190, W / 2, W / 2 + 190], pos = {};
     ROGUE_GRID.forEach((row, ri) => row.forEach((k, ci) => { pos[k] = { x: row.length === 1 ? W / 2 : colX[ci], y: rowY[ri] }; }));
     cx.lineWidth = 3;
     const link = (a, b) => { cx.strokeStyle = rogueOwned(sp, a) ? FX_GOLD : '#3a2566'; cx.beginPath(); cx.moveTo(pos[a].x, pos[a].y + 24); cx.lineTo(pos[b].x, pos[b].y - 24); cx.stroke(); };
-    for (const br of ROGUE_BRANCHES) { link(br + '1', br + '2'); link(br + '2', br + '3'); }
-    for (const br of ROGUE_BRANCHES) { // the capstone hangs off tier 2 of each branch
-        cx.strokeStyle = rogueOwned(sp, br + '2') ? 'rgba(255,213,74,.55)' : '#2a1850'; cx.lineWidth = 2;
-        cx.beginPath(); cx.moveTo(pos[br + '3'].x, pos[br + '3'].y + 24); cx.lineTo(pos.x.x, pos.x.y - 24); cx.stroke();
-    }
+    for (const br of ROGUE_BRANCHES) { link(br + '1', br + '2'); link(br + '2', br + '3'); link(br + '3', br + '4'); } // (each branch ends in a capstone of its own)
     ROGUE_GRID.forEach((row, ri) => row.forEach((k, ci) => {
         const t = tree[k], x = pos[k].x - 80, y = pos[k].y - 25, own = rogueOwned(sp, k), buy = rogueCanBuy(sp, k), sel = c[0] === ri && c[1] === ci;
         cx.save();
@@ -242,7 +258,7 @@ function drawRogueTree() {
         cx.globalAlpha = own || buy || sel ? 1 : 0.6;
         cx.beginPath(); cx.roundRect(x, y, 160, 50, 11); cx.fill(); cx.stroke();
         rogueText(t.name.toUpperCase(), x + 80, y + 22, 'bold 13px system-ui, sans-serif', own ? FX_GOLD : '#fff');
-        rogueText(own ? 'OWNED' : (k === 'x' ? 'CAPSTONE  \u00B7  ' : '') + 'COST ' + t.cost, x + 80, y + 40, 'bold 10px system-ui, sans-serif', own ? FX_GOLD : buy ? '#66bb6a' : '#98a2ad');
+        rogueText(own ? 'OWNED' : (k[1] === '4' ? 'CAPSTONE  \u00B7  ' : '') + 'COST ' + t.cost, x + 80, y + 40, 'bold 10px system-ui, sans-serif', own ? FX_GOLD : buy ? '#66bb6a' : '#98a2ad');
         cx.restore();
     }));
     const k = ROGUE_GRID[c[0]][c[1]], t = tree[k], need = rogueNeeds(sp, k), state = rogueOwned(sp, k) ? 'OWNED' : rogueCanBuy(sp, k) ? 'GRAPPLE TO BUY' : need ? 'LOCKED: ' + need : 'NOT ENOUGH POINTS (COST ' + t.cost + ')';

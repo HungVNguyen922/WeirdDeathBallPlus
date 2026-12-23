@@ -66,10 +66,10 @@ const ROGUE_RELICS = [
     { id: 'stand', name: 'Last Stand', desc: 'With 3 or less room left under the cap, cooldowns recover 35% faster', m: M => { M.lastStand += 0.35; } },
 ];
 const rogueRelic = id => ROGUE_RELICS.find(r => r.id === id);
-// ---- skill trees: every special has the same shape. A, B = tier 1 (cost 1)   C (needs A), D (needs B) = tier 2 (cost 2)   E = capstone (needs C or D, cost 3).
+// ---- skill trees: every special has the same shape: three branches (a, b, c) of three tiers, and each branch ends in a capstone (tier 4) of its own. Costs: tiers 1 2 3 = 1 2 4, capstone 5.
 // Node effects `m`: regen (cooldown recovers this much faster, additive), ready (starts every fight off cooldown), refund (a point you score makes it ready), speed (+run speed),
 // dashCut (s off the dash cooldown), dashN (number of dashes), explodeCd (Explode's cooldown, s), arrowN (arrows per shot), arrowSend (a hit ball is sent at the enemy at this speed).
-const ROGUE_COST = { 1: 1, 2: 2, 3: 4 }, ROGUE_X_COST = 5;   // (a full branch costs 7, a whole tree 26: you cannot have everything)
+const ROGUE_COST = { 1: 1, 2: 2, 3: 4 }, ROGUE_X_COST = 5;   // (a full branch costs 12, a whole tree 36: you cannot have everything)
 const ROGUE_PTS = { fight: 1, elite: 2, boss: 3, focus: 2 };   // skill points per fight type / FOCUS
 const ROGUE_BRANCHES = ['a', 'b', 'c'];
 const rogueP = (name, desc, m) => ({ name, desc, m });
@@ -157,7 +157,9 @@ function rogueTree(id) { // the ten nodes of a special, keyed a1..a3 b1..b3 c1..
     for (const br of ROGUE_BRANCHES)
         for (let i = 0; i < 3; i++)
             t[br + (i + 1)] = Object.assign({ key: br + (i + 1), branch: br, tier: i + 1, cost: ROGUE_COST[i + 1] }, (o[br] || ROGUE_GENERIC[br])[i]);
-    t.x = Object.assign({ key: 'x', branch: 'x', tier: 4, cost: ROGUE_X_COST }, o.x || ROGUE_GENERIC.x);
+    const caps = (typeof ROGUE_CAPSTONES !== 'undefined' && (ROGUE_CAPSTONES[id] || ROGUE_CAPSTONES.generic)) || {};
+    for (const br of ROGUE_BRANCHES) // every branch ends in a capstone of its own (game/rogue-capstones.js), which needs that branch's tier 3
+        t[br + '4'] = Object.assign({ key: br + '4', branch: br, tier: 4, cost: ROGUE_X_COST }, caps[br] || (o.x || ROGUE_GENERIC.x));
     return t;
 }
 // ---- the state ----
@@ -174,15 +176,21 @@ const rogueHudLabel = () => 'ACT ' + (rogue.act + 1) + ' \u00B7 ' + (rogue.node 
 const rogueTheme = () => ['c1s4', 'c1s5', 'c1s6'][Math.min(rogue.act, 2)];
 // ---- aggregated modifiers: relics + bought skill nodes ----
 function rogueRecalc() {
-    const M = rogue.mods = { speed: 0, regenAll: 0, regen: {}, ready: {}, refund: {}, dashCut: 0, dashN: 1, explodeCd: 0, arrowN: 1, arrowSend: 0, inv: 0, ward: 0, siphon: 0, capBonus: 0, scholar: 0,
+    rogue.mods = rogueMods(rogue.tree, rogue.relics);
+}
+function rogueMods(tree, relics) { // the aggregated modifiers of a set of bought nodes ({'dash:a1': true, ...}) and relics. The Ascent uses it for the run; Ascend (game/perks.js) for one player's perks
+    const M = { speed: 0, regenAll: 0, regen: {}, ready: {}, refund: {}, dashCut: 0, dashN: 1, explodeCd: 0, arrowN: 1, arrowSend: 0, inv: 0, ward: 0, siphon: 0, capBonus: 0, scholar: 0,
         headStart: 0, enemySlow: 0, enemyLvl: 0, mendBonus: 0, lastStand: 0 };
-    for (const id of rogue.relics)
+    for (const id of relics)
         rogueRelic(id).m(M);
     M.fx = {};
-    for (const key of Object.keys(rogue.tree)) {
-        if (!rogue.tree[key])
+    for (const key of Object.keys(tree)) {
+        if (!tree[key])
             continue;
-        const [sp, k] = key.split(':'), m = rogueTree(sp)[k].m;
+        const [sp, k] = key.split(':'), node = rogueTree(sp)[k];
+        if (!node)
+            continue; // (a node of the old shared capstone, from an older save)
+        const m = node.m;
         if (m.regen) M.regen[sp] = (M.regen[sp] || 0) + m.regen;
         if (m.ready) M.ready[sp] = 1;
         if (m.refund) M.refund[sp] = 1;
@@ -196,6 +204,7 @@ function rogueRecalc() {
             if (!['regen', 'ready', 'refund', 'speed', 'dashCut', 'dashN', 'explodeCd', 'arrowN', 'arrowSend'].includes(f))
                 M.fx[f] = Math.max(M.fx[f] || 0, m[f]);
     }
+    return M;
 }
 const rogueMySpecials = () => [allPlayers[0].special, allPlayers[0].special2].filter(Boolean);
 function rogueApplyPlayer() { // after a fight is set up (resetMatch has reset the cooldowns): the run's buffs onto seat 0
@@ -405,7 +414,7 @@ function rogueScreenStep() { // true while a screen is up
     return true;
 }
 // ---- the skill tree screen ----
-const ROGUE_GRID = [['a1', 'b1', 'c1'], ['a2', 'b2', 'c2'], ['a3', 'b3', 'c3'], ['x']];
+const ROGUE_GRID = [['a1', 'b1', 'c1'], ['a2', 'b2', 'c2'], ['a3', 'b3', 'c3'], ['a4', 'b4', 'c4']];
 function rogueOpenTree() {
     rogue.tab = 0;
     rogue.tcur = [0, 0];
@@ -413,8 +422,6 @@ function rogueOpenTree() {
 }
 const rogueOwned = (sp, k) => !!rogue.tree[sp + ':' + k];
 function rogueNeeds(sp, k) { // why a node is locked ('' = nothing missing)
-    if (k === 'x')
-        return ROGUE_BRANCHES.filter(b => rogueOwned(sp, b + '2')).length >= 2 ? '' : 'NEEDS TIER 2 IN TWO BRANCHES';
     const t = +k[1];
     return t === 1 || rogueOwned(sp, k[0] + (t - 1)) ? '' : 'NEEDS THE NODE ABOVE';
 }

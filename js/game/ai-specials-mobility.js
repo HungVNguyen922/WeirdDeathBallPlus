@@ -27,16 +27,16 @@ function aiInvadeEager(me, tgt) {
 // ================= HOPPER / BOOMERANG / PORTAL / SWAP / SMOKE =================
 // HOPPER is a transition tool: climb to the ceiling, traverse to the useful half,
 // then hop down (or release onto a wall and descend). Never idle on the ceiling.
-const AI_HOP_CLIMB_NEAR = 150;
-const AI_HOP_TRANSIT_MARGIN = 120;
-const AI_HOP_DROP_REACH = 760;
-const AI_BOOM_RANGE = 650;
-const AI_BOOM_MIN = 100;
-const AI_BOOM_LOW = 110;
-const AI_SMOKE_PROJ = 320;
-const AI_SWAP_HOG = 1.5;
-const AI_SWAP_AIM_T = 2.2;
-const AI_PORTAL_WALK = 420;
+let AI_HOP_CLIMB_NEAR = 150;
+let AI_HOP_TRANSIT_MARGIN = 120;
+let AI_HOP_DROP_REACH = 760;
+let AI_BOOM_RANGE = 650;
+let AI_BOOM_MIN = 100;
+let AI_BOOM_LOW = 110;
+let AI_SMOKE_PROJ = 320;
+let AI_SWAP_HOG = 1.5;
+let AI_SWAP_AIM_T = 2.2;
+let AI_PORTAL_WALK = 420;
 const aiRound = () => score[0] + score[1];
 function aiSpHopper(me, A, k) {
     if (me.hopT > 0 || me.casts.length) return;

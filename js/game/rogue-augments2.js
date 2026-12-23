@@ -12,8 +12,8 @@
 //   SMOKE       smokeSize / smokeLong / smokeSpeed.   SWAP  swapGrow (what you swapped with grows)  swapHole (it becomes a black hole: pulls everything within 2 PL; swapHoleKill: enemies reaching the middle die)
 //   REEL        reelChain (things near what you reel come along)  reelAbc (a reeled-in ball is released with the Aerial Counter Boost)  reelBlast (a payout that reaches full length explodes)
 const ROGUE_FX2 = { hooks: false, seen: new Set(), prevSw: undefined, swHold: 0, xT: 0, prevMar: undefined, lock: new Map(), shadow: null, prevPw: 0, prevPos: null, prevLock: 0, lastWarp: null, tick: 0, hopHit: 0, holes: [], chain: [], prevRem: 0, smokeExtra: 0, prevSmoke: undefined, smokeOn: false, lastSwap: null, ballR0: 0, ballGrowT: 0, accMax0: undefined };
-function rogueAug2Reset() {
-    const F = ROGUE_FX2, me = allPlayers[0];
+function rogueAug2Reset(me = allPlayers[0]) {
+    const F = ROGUE_FX2;
     F.seen = new Set(); F.prevSw = undefined; F.swHold = 0; F.xT = 0; F.prevMar = undefined; F.lock = new Map(); F.shadow = null; F.prevPw = 0; F.prevPos = null; F.prevLock = 0; F.wfxT = me && me.warpFx ? me.warpFx.t : 0;
     F.tick = 0; F.holes = []; F.chain = []; F.prevRem = 0; F.smokeExtra = 0; F.prevSmoke = undefined; F.smokeOn = false; F.lastSwap = me ? me.swapFx : null; F.ballR0 = typeof ball !== 'undefined' ? ball.r : 0; F.ballGrowT = 0;
     rogueInstallHooks2();
@@ -27,7 +27,7 @@ function rogueAccelMax(off) { // the accelerator's node limit lives on its stati
     const fx = rogueFx2();
     STATIC_TYPES.accelerator.max = ROGUE_FX2.accMax0 + (off || !fx ? 0 : Math.floor(fx.accelMax || 0));
 }
-const rogueFx2 = () => (typeof rogue !== 'undefined' && rogue.on && rogue.mods ? rogue.mods.fx : null);
+const rogueFx2 = p => rogueFxOf(p || allPlayers[0]); // the perk effects of a player (the Ascent's seat 0, or anyone with Ascend perks; null = none)
 function rogueInstallHooks2() {
     if (ROGUE_FX2.hooks)
         return;
@@ -35,24 +35,24 @@ function rogueInstallHooks2() {
     if (typeof breakBlock === 'function') {
         const orig = breakBlock;
         breakBlock = function (b) {
-            const was = b.broken, fx = rogueFx2();
+            const was = b.broken, fx = rogueFx2(b.owner);
             orig(b);
-            if (!was && fx && fx.blockBlast && b.owner === allPlayers[0])
+            if (!was && fx && fx.blockBlast)
                 rogueBlast(b.owner, b.x, b.y, fx.blockBlast);
         };
     }
     if (typeof smokeReach === 'function') {         // a bigger cloud: the same function draws it and protects with it
         const orig = smokeReach;
         smokeReach = function (p) {
-            const r = orig(p), fx = rogueFx2();
-            return fx && fx.smokeSize && p === allPlayers[0] ? r * (1 + fx.smokeSize) : r;
+            const r = orig(p), fx = rogueFx2(p);
+            return fx && fx.smokeSize ? r * (1 + fx.smokeSize) : r;
         };
     }
     if (typeof STATIC_TYPES !== 'undefined' && STATIC_TYPES.accelerator && typeof segCross === 'function') {
         const T = STATIC_TYPES.accelerator, origStep = T.step;
         T.step = function (s, bodies) {
-            const fx = rogueFx2();
-            if (!fx || !(fx.accelBoost || fx.accelAll) || s.owner !== allPlayers[0])
+            const fx = rogueFx2(s.owner);
+            if (!fx || !(fx.accelBoost || fx.accelAll))
                 return origStep.call(this, s, bodies);
             const mine = bodies.filter(b => acceleratorBoosts(b, s));
             if (!mine.length)
@@ -78,8 +78,8 @@ function rogueInstallHooks2() {
     if (typeof detonateMines === 'function') {
         const orig = detonateMines;
         detonateMines = function (p, sel = null) {
-            const fx = rogueFx2();
-            if (!fx || p !== allPlayers[0])
+            const fx = rogueFx2(p);
+            if (!fx)
                 return orig(p, sel);
             const sh = ROGUE_FX2.shadow;
             if (sh)

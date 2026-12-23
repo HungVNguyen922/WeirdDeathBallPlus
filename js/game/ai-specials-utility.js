@@ -2,16 +2,16 @@
 // Arena-shaping and utility abilities.
 // Load after js/game/ai.js and in the order listed by index.html / sim-node.js / host-worker.js.
 
-const AI_SWERVE_GAIN = 150;                // a swerve must beat the plain shot by this much (rollout units)
-const AI_SWERVE_MIN_V = 250;               // u/s: slower balls are not worth it
-const AI_SWERVE_MIN_W = 1.5;               // rad/s of spin the ball needs (no spin: x5 of nothing)
+let AI_SWERVE_GAIN = 150;                // a swerve must beat the plain shot by this much (rollout units)
+let AI_SWERVE_MIN_V = 250;               // u/s: slower balls are not worth it
+let AI_SWERVE_MIN_W = 1.5;               // rad/s of spin the ball needs (no spin: x5 of nothing)
 const AI_MINE_GOAL_N = 4;                  // mines stacked on our goal
-const AI_MINE_GOAL_X = 90;                 // u from our goal wall
+let AI_MINE_GOAL_X = 90;                 // u from our goal wall
 const AI_MINE_NET_N = 2;                   // mines near the net on our side
-const AI_MINE_GAIN = 200;                  // a blast must be worth this much to the ball's fate
-const AI_ACC_PAIR = 380;                   // u: a node should be this close (sideways) to the one before it
-const AI_ACC_HIGH = 230;                   // y above which a node counts as a high one
-const AI_BLD_RANGE = 520;                  // u: an enemy this close gets a block
+let AI_MINE_GAIN = 200;                  // a blast must be worth this much to the ball's fate
+let AI_ACC_PAIR = 380;                   // u: a node should be this close (sideways) to the one before it
+let AI_ACC_HIGH = 230;                   // y above which a node counts as a high one
+let AI_BLD_RANGE = 520;                  // u: an enemy this close gets a block
 const aiOwnGoalX = me => (aiSide(me) > 0 ? 0 : W);
 function aiSwerveBall(b0, rev) { // what a Swerve cast does to the ball (physics/player-casts.js 'swerve')
     const b = aiBallCopy(b0), wm = ballWMax({ wBoost: 1 });

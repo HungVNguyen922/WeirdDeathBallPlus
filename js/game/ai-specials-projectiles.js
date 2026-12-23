@@ -181,7 +181,7 @@ const aiWaitX = me => (AI_SPECIALS && me.has('plinko') && me.cd.plinko <= 0 && a
 // ---- PLINKO RICOCHET: a peg bounces whatever hits it along the contact normal at twice its speed (PAD_E, at least 500 u/s), so a peg dropped where a shot is going to pass is a mirror that can aim it.
 // She looks at where the free ball is going, tries a peg at each spot on the floor near her (with her pushed out left, right or up, like the real cast), plays the ball on through the peg and keeps the spot
 // when that is clearly better than doing nothing: the ball ends up hitting the player, going into their goal, or at least not into hers. Never when it would also hit her.
-const AI_RIC_REACH = 190, AI_RIC_STEP = 24, AI_RIC_MIN_GAIN = 150;
+let AI_RIC_REACH = 190, AI_RIC_STEP = 24, AI_RIC_MIN_GAIN = 150;
 function aiRicochetFind(me) {
     if (ball.vx * ball.vx + ball.vy * ball.vy < 150 * 150 || me.casts.length)
         return null;

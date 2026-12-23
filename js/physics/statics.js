@@ -23,7 +23,7 @@ function placeStatic(type, owner, x, y, extra = {}) { // extra overrides anythin
     const s = { type, id: ++staticSeq, x, y, owner, team: owner.team, life: T.life || 0, flash: 1, ...extra };
     statics.push(s);
     if (T.max) {
-        const mine = statics.filter(q => q.type === type && q.owner === owner); // oldest first: that is the order they were pushed in
+        const mine = statics.filter(q => q.type === type && q.owner === owner && !!q.echo === !!extra.echo); // (an Echo copy keeps its own, separate set) oldest first: that is the order they were pushed in
         while (mine.length > T.max)
             removeStatic(mine.shift());
     }

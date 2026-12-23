@@ -36,7 +36,7 @@ const events = {
 // their normal keys. On the screen: left / right / up / down move the cursor over a grid PICK_COLS wide, grapple or special locks the choice in, weight takes it back.
 // The computer always takes Dash (it is the only special the AI knows how to use). When everybody is locked in, a short countdown runs and the point starts.
 const PICK_EVERY = 5, PICK_COLS = 5, PICK_GO_T = 0.9; // points between screens, icons per row, seconds of "get ready" after the last lock-in
-const PICK_LIST = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke', 'swerve', 'mines', 'split', 'accelerator', 'builder', 'reel', 'katana', 'thorns', 'fighter' ]; // the grid, in reading order (same ids as SPECIALS in render/special-menu.js)
+const PICK_LIST = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke', 'swerve', 'mines', 'split', 'accelerator', 'builder', 'reel', 'katana', 'thorns', 'paint', 'echo', 'ascend', 'fighter' ]; // the grid, in reading order (same ids as SPECIALS in render/special-menu.js)
 const PICK_DUAL = ['fighter']; // abilities that take both slots: they get their own row(s) at the bottom
 const pickRows = (() => { // rows of PICK_LIST indices
     const norm = [], dual = [], rows = [];
@@ -258,6 +258,8 @@ function point(t, why) {
                 campaignOnPoint(b, 'scores!');
         }
     }
+    if (typeof perkOnPoint === 'function')
+        perkOnPoint(t); // Ascend perks that ready a special when your team scores
     events.onPoint(t, why);
     const w0 = score[0] >= goalOf(0), w1 = score[1] >= goalOf(1);
     let winner = t, draw = false;
@@ -300,6 +302,9 @@ function setRoster(ids, teams = ids.map(id => id % 2)) { // the online server an
     resetMatch();
 }
 function resetMatch() { // R key
+    echoLast = null;
+    if (typeof perkReset === 'function')
+        perkReset(); // Ascend: every perk bought is gone
     overtime = 0;
     thornsBonus = null;
     thornsFree = null;
@@ -394,6 +399,9 @@ function update() {
         events.onPauseTick();
         if (pause <= 0) {
             if (over) {
+                echoLast = null;
+                if (typeof perkReset === 'function')
+                    perkReset(); // the match is won (first to the target, or the tiebreaker): Ascend perks are gone
                 score = [0, 0];
                 over = false;
                 pick.at = -1;
@@ -469,6 +477,8 @@ function update() {
         if (d.dead)
             removeDecoy(d);
     }
+    if (typeof perkTick === 'function')
+        perkTick(); // Ascend perks: cooldown recovery and the special-specific effects of whoever has bought some
     if (campaignOn()) {
         campaignSwarmTick();
         campaignInvTick();
