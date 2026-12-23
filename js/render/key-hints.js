@@ -80,6 +80,36 @@ function iconGlyph(kind, x, y, color) { // little icons: grapple hook, kettlebel
             cx.moveTo(tx + Math.cos(a + 2.5) * 5, ty + Math.sin(a + 2.5) * 5); cx.lineTo(tx, ty); cx.lineTo(tx + Math.cos(a - 2.5) * 5, ty + Math.sin(a - 2.5) * 5);
         }
         cx.stroke();
+    } else if (kind === 'ascend') { // one tall peak with a snowy cap
+        cx.lineWidth = 2.6; cx.lineCap = 'round'; cx.lineJoin = 'round';
+        cx.moveTo(-15, 11); cx.lineTo(0, -11); cx.lineTo(15, 11); cx.closePath();
+        cx.stroke();
+        cx.beginPath(); // the cap: filled, with a jagged lower edge
+        cx.moveTo(0, -11); cx.lineTo(-5.6, -2.4); cx.lineTo(-2.6, -0.4); cx.lineTo(0, -3.4); cx.lineTo(2.6, -0.4); cx.lineTo(5.6, -2.4); cx.closePath();
+        cx.fill();
+        cx.stroke();
+    } else if (kind === 'echo') { // a source and the waves it sends out, each one fainter
+        const ga = cx.globalAlpha;
+        cx.lineWidth = 2.2; cx.lineCap = 'round';
+        cx.arc(-8, 0, 2.6, 0, 7); cx.fill();
+        for (let n = 0; n < 3; n++) {
+            cx.beginPath(); cx.globalAlpha = ga * (1 - n * 0.28);
+            cx.arc(-8, 0, 7 + n * 5.5, -0.85, 0.85); cx.stroke();
+        }
+        cx.globalAlpha = ga;
+    } else if (kind === 'paint') { // a painter's palette (a kidney shape with a thumb hole and three dabs of paint) with a brush laid across its top
+        cx.lineWidth = 2; cx.lineCap = 'round'; cx.lineJoin = 'round';
+        cx.moveTo(-10, 4); cx.bezierCurveTo(-11, -3, -5, -6, 1, -4); cx.bezierCurveTo(8, -2, 12, 4, 9, 9); cx.bezierCurveTo(6, 13, 1, 11, -1, 8);
+        cx.bezierCurveTo(-2, 6, -4, 8, -6, 9); cx.bezierCurveTo(-9, 10, -10, 7, -10, 4);
+        cx.stroke();
+        cx.beginPath(); cx.moveTo(-4.9, 3.5); cx.arc(-6.5, 3.5, 1.6, 0, 7); cx.moveTo(-0.4, 2.2); cx.arc(-2, 2.2, 1.6, 0, 7); cx.moveTo(6.1, 6.5); cx.arc(4.5, 6.5, 1.6, 0, 7); cx.fill(); // the dabs
+        cx.beginPath(); cx.lineWidth = 2.2;  // the brush: handle, ferrule, bristles
+        cx.moveTo(12, -12); cx.lineTo(6, -6);
+        cx.stroke();
+        cx.beginPath(); cx.lineWidth = 4;
+        cx.moveTo(6, -6); cx.lineTo(3.6, -3.6);
+        cx.stroke();
+        cx.beginPath(); cx.moveTo(3.2, -5); cx.lineTo(0.6, -0.6); cx.lineTo(5, -3.2); cx.closePath(); cx.fill();
     } else if (kind === 'thorns') { // a core ringed with eight spikes: the death ball
         cx.arc(0, 0, 5, 0, 7); cx.fill();
         cx.beginPath(); cx.lineWidth = 2.2; cx.lineCap = 'round'; cx.lineJoin = 'round';
@@ -270,7 +300,7 @@ function drawKeyHints() {
             cx.globalAlpha = spec && spec.id === 'dash' && (which === 2 ? !p.dash2Ready && p.cd.dash2 <= 0 : !p.dashReady && p.cd.dash <= 0) ? 0.3 : 1; // the dash icon dims while its once-per-trip charge is used up
             iconGlyph(kind, kx, yy - 2, on ? '#0b0e12' : '#e8e8e4');
             cx.globalAlpha = 1;
-            const ab = spec ? ABILITY[spec.id] : null, cf = i === 0 ? (p.gCool > 0 ? p.gCool / GRAPPLE_COOLDOWN : 1 - p.gCharge / GRAPPLE_MAX) : ab && ab.cd ? p.cd[which === 2 ? 'dash2' : spec.id] / ab.cd : 0; // the grapple key tints as its meter is spent, and the whole lockout
+            const ab = spec ? ABILITY[spec.id] : null, cf = i === 0 ? (p.gCool > 0 ? p.gCool / GRAPPLE_COOLDOWN : 1 - p.gCharge / GRAPPLE_MAX) : ab && ab.cd ? (which === 2 ? p.cd.dash2 : p.cdOf(slotOf, spec.id)) / ab.cd : 0; // the grapple key tints as its meter is spent, and the whole lockout
             if (cf > 0) { // cooldown: a light gray tint over the icon whose top edge moves downward until the normal icon shows
                 cx.save();
                 cx.beginPath(); cx.roundRect(kx - h, yy - h, S, S, 7); cx.clip();

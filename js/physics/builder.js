@@ -159,12 +159,12 @@ function buildBlock(p, hx, hy, tri) {
         p.cd.builder = BUILDER_MISS_CD;
         return false;
     }
-    const mine = projOf('block').filter(b => b.owner === p);
+    const ech = echoIs(p, 'builder'), mine = projOf('block').filter(b => b.owner === p && !!b.echo === ech); // (an Echo copy has its own set of blocks)
     while (mine.length >= BUILDER_MAX)
         removeBlock(mine.shift()); // the oldest goes
     // tm / ti: its mass and inertia as the GRAPPLE code sees them (the same units as BALL_TM / BALL_I; a block weighs as much as the death ball)
     spawnProjectile('block', p, x, y, p.vx * BUILDER_INHERIT, p.vy * BUILDER_INHERIT, { // it is thrown with your momentum
-        pts, r: bound, th: 0, w: 0, k2: sh.k2, tm: BALL_TM, ti: BALL_TM * sh.k2, age: 0, hitV: 0, stress: 0, rest: 0, broken: 0, lastGrab: -1, shape: kind + (tri ? 'T' : ''), dur: kind === 'UD' || (kind === 'N' && tri) ? BUILDER_DUR_BIG : 1 }); // dur: 2:1 shapes (slab, tall slab, oval) are sturdier
+        echo: ech, pts, r: bound, th: 0, w: 0, k2: sh.k2, tm: BALL_TM, ti: BALL_TM * sh.k2, age: 0, hitV: 0, stress: 0, rest: 0, broken: 0, lastGrab: -1, shape: kind + (tri ? 'T' : ''), dur: kind === 'UD' || (kind === 'N' && tri) ? BUILDER_DUR_BIG : 1 }); // dur: 2:1 shapes (slab, tall slab, oval) are sturdier
     p.cd.builder = BUILDER_COOLDOWN;
     return true;
 }
@@ -337,5 +337,3 @@ PROJ_TYPES.block = {
         b.hitV = 0;
     },
 };
-
-

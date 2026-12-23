@@ -1,7 +1,7 @@
 // PHYSICS - Player: the class itself (state, reset, the per-tick step that calls the pieces). Never draws.
 // The rest of Player lives in player-grapple.js, player-collide.js, player-casts.js, player-specials.js and player-hopper.js, and the bat maths in bat.js (all loaded after this file).
 const noKeys = () => ({ l: false, r: false, up: false, z: false, x: false, sp: false, sp2: false, dn: false }); // sp = first special, sp2 = second special (only when twoSpecials), dn = down, z = grapple, x = weight
-const AIMING = ['arrow', 'marionette', 'bat', 'katana']; // casts that read the arrow keys live to aim: only one of them can run at a time
+const AIMING = ['arrow', 'marionette', 'bat', 'katana', 'paint']; // casts that read the arrow keys live to aim: only one of them can run at a time
 const mixin = (cls, methods) => { for (const n of Object.keys(methods)) Object.defineProperty(cls.prototype, n, { value: methods[n], writable: true, configurable: true, enumerable: false }); }; // adds methods to a class from another file, as if they were declared in it
 
 class Player {
@@ -44,6 +44,7 @@ class Player {
         this.prevSp2 = false;
         this.dual = false; // campaign boss: has both specials without the two-specials mode
         this.dashMin = 0.5; // (the shortest a dash cooldown can be: the campaign's Speed of Light takes it to 0)
+        this.ascFx = 0; this.perks = {}; // Ascend: the perk nodes this player has bought this match ('dash:a1': true), see game/perks.js
         this.dashN = 1; this.dashCut = [0, 0]; // campaign boss: number of separate dashes (1 or 2), and how many seconds each one's cooldown has been cut
         this.warp = null; // Warp: the placed marker { x, y }, or null (replaced, never edited in place, so the AI's shallow copies are safe)
         this.awakeT = 0; // Awakened: seconds of power-up left (0 = not awake)
@@ -65,6 +66,8 @@ class Player {
         this.x = sidesSwapped ? W - this.sx : this.sx; // sx is the spawn on the team's normal side; a swapped team spawns mirrored
         this.face = this.x < NETX ? 1 : -1; this.dirHist = []; this.fTick = 0; this.move = null;
         this.fBuf = null;
+        if (this.echo) { this[this.echo.field] = 'echo'; this.cd[this.echo.id] = 0; } // (a copied special goes back to being Echo at the start of a point)
+        this.echo = null;
         this.stunT = 0;
         this.hLast = 1; this.pL = false; this.pR = false;
         this.s = 1; this.r = SPLIT_BASE_R; this.clones = []; this.splitLock = 0; this.cut = false; this.katFx = null; // (cut: shrunk by the Katana: stepSplit keeps that size)
@@ -117,7 +120,7 @@ class Player {
         this.gBurst = 0;
         this.hyperT = 0; this.hyperLiteT = 0; this.xericT = 0;           // seconds left on this player's hyper / xeric aura (they act on every OTHER player)
         this.swapTo = -1; this.swapT = 0;           // Swap: the player I have locked onto (-1 = none) and s until the swap actually happens (physics/swap.js)
-        this.counterT = 0; this.counterFx = 0;      // Aerial Counter Boost: s left that the next ball release is boosted, and a display timer for its burst (physics/player-grapple.js)
+        this.counterT = 0; this.counterFx = 0; this.skyFx = 0;      // Aerial Counter Boost: s left that the next ball release is boosted, and a display timer for its burst (physics/player-grapple.js)
         this.boostFx = 0; this.fizzleFx = 0;        // display timers: a jump / kick was just boosted by another's hyper, or cut by another's xeric
     }
     get grounded() { return this.ground; }
@@ -125,7 +128,7 @@ class Player {
     slots() {
         if (twoSpecials && this.special === 'fighter' && this.special2 === 'fighter') return [['sp', 'fighter'], ['sp2', 'fighter']];
         const s1 = this.special === 'fighter' ? 'dash' : this.special; // a stray Fighter outside its mode counts as Dash
-        return (twoSpecials || this.dual) && this.special2 && this.special2 !== 'fighter' && this.special2 !== s1 ? [['sp', s1], ['sp2', this.special2]] : [['sp', s1]];
+        return (twoSpecials || this.dual) && this.special2 && this.special2 !== 'fighter' && (this.special2 !== s1 || this.echo) ? [['sp', s1], ['sp2', this.special2]] : [['sp', s1]];
     }
     dashSlot() { // which dash can go right now: 0 = the normal one, 1 = a boss's second one, -1 = none
         if (this.dashReady && this.cd.dash <= 0)
@@ -200,7 +203,8 @@ class Player {
         if (this.gjT > GJ_CHAIN_T)
             this.gjN = 0; // chain broken
         const lock = this.moveLocked();
-        const dir = this.casting('arrow') || lock ? 0 : (k.r ? 1 : 0) - (k.l ? 1 : 0);
+        const painting = !!this.casting('paint'); // Paint: you stand perfectly still while the brush is out
+        const dir = this.casting('arrow') || painting || lock ? 0 : (k.r ? 1 : 0) - (k.l ? 1 : 0);
         // Constant acceleration toward the max speed (the demo shows a steady ramp, not a hard build-up curve).
         // Movement is halved for Hopper Special
         const mv = (this.has('hopper') ? HOPPER_MOVE : 1) * (this.speedMul || 1); // (speedMul: a campaign boss that runs faster)
@@ -216,7 +220,7 @@ class Player {
         // Jump: pressing UP on the ground launches at JUMP_V. While UP stays held in the air, gravity drops to G_FLOAT, which
         // gives the long, symmetric float seen in the demo; releasing UP restores full gravity G. While tethered and
         // holding UP, a floaty arc keeps swings and floats working.
-        if (k.up && this.grounded && !lock) 
+        if (k.up && this.grounded && !lock && !painting) 
             this.vy = -JUMP_V;
         let g = (k.up ? G_FLOAT : G) * (heavy ? 1.35 : 1);
         if (k.up && this.rope) {
@@ -233,8 +237,10 @@ class Player {
             this.vy *= 1 - FIGHTER_STUN_DRAG * DT;
         }
         this.stepGrapple(ball, dir);
-        if (this.hopT > 0 || this.clinging)
+        if (this.hopT > 0 || this.clinging || painting)
             g = 0;
+        if (painting)
+            this.vx = this.vy = 0; // (the rope, a bump from last tick: nothing moves a painter but the stroke they are drawing)
         this.vy += g * DT;
         this.vx *= 1 - 0.1 * DT;
         if (this.hopT > 0) { // flying: the hop sets the velocity outright (so the rope cannot slow it)

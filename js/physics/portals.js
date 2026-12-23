@@ -100,10 +100,10 @@ function portalAimStep(c, k, turn = PORTAL_TURN, dbl = PORTAL_DBL_T) { // the sa
         c.ang = wrapAng(c.ang + (now.r ? 1 : -1) * turn * DT);
 }
 function placePortal(p, c) {
-    const mine = portals.filter(q => q.owner === p);
+    const ech = echoIs(p, 'portal'), mine = portals.filter(q => q.owner === p && !!q.echo === ech); // (an Echo copy opens portals of its own)
     if (mine.length >= PORTAL_MAX)
         portals.splice(portals.indexOf(mine[0]), 1); // the oldest closes
-    const q = { id: ++portalSeq, x: c.x, y: c.y, ang: c.ang, owner: p, team: p.team, flash: 1 };
+    const q = { id: ++portalSeq, x: c.x, y: c.y, ang: c.ang, owner: p, team: p.team, flash: 1, echo: ech };
     portals.push(q);
     for (const b of [...players, ball, ...decoys, ...projectiles, ...(typeof splitClones === 'function' ? splitClones() : [])]) // whatever is already inside it is ignored until it leaves
         if (b.alive !== false && Math.hypot(b.x - q.x, b.y - q.y) < PORTAL_R + (b.r || 0))

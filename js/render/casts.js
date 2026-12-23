@@ -102,6 +102,7 @@ function drawCasts() { // abilities being cast: ghost pegs / decoys, marionette 
             cx.beginPath(); cx.moveTo(t1x, t1y); cx.lineTo(tx, ty); cx.lineTo(t2x, t2y); cx.stroke();
             cx.restore();
             arrowShape(hx, hy, c.ang, len, col, full ? 0.7 + 0.3 * pulse : 1);
+        } else if (cast.type === 'paint') { // drawn by drawPaintFx() (render/paint.js)
         } else if (cast.type === 'katana' || cast.type === 'katanaS') { // drawn by drawKatanaFx() (render/katana.js)
         } else if (cast.type === 'reel') { // drawn by drawReelFx() (render/reel.js), after the ropes
         } else if (cast.type === 'barbwire') { // time left on the wire: a ring that only shows (and only drains) while the rope is out, turning red when nearly spent

@@ -15,7 +15,7 @@
 // Throw a volley from player p along the arrows held (hx, hy are -1 / 0 / 1; both 0 = toward the net).
 // inv = flip the arc to bend downward first. Left out, it follows whether p is holding Weight. Returns how many were thrown (0 = already at BOOMERANG_MAX out).
 function throwBoomerang(p, hx, hy, inv = !!(p.keys && p.keys.x)) {
-    const n = Math.min(BOOMERANG_VOLLEY, BOOMERANG_MAX - boomCount(p));
+    const n = Math.min(BOOMERANG_VOLLEY, BOOMERANG_MAX - boomCount(p, echoIs(p, 'boomerang')));
     if (n <= 0)
         return 0;
     const base = hx || hy ? Math.atan2(hy, hx) : (p.x < NETX ? 0 : Math.PI);
@@ -26,7 +26,7 @@ function throwBoomerang(p, hx, hy, inv = !!(p.keys && p.keys.x)) {
         let x = p.x + ux * d, y = p.y + uy * d;
         if (boomBlocked(x, y, BOOMERANG_R)) { x = p.x; y = p.y; } // thrown into a wall: starts on you, hits it on the first step and comes back
         spawnProjectile('boomerang', p, x, y, ux * BOOMERANG_V, uy * BOOMERANG_V,
-            { ang, sp: BOOMERANG_V, spin, phase: 0, trav: 0, back: 0, rot: 0, range: BOOMERANG_RANGE * (1 + t * BOOMERANG_RANGE_SPREAD) });
+            { echo: echoIs(p, 'boomerang'), ang, sp: BOOMERANG_V, spin, phase: 0, trav: 0, back: 0, rot: 0, range: BOOMERANG_RANGE * (1 + t * BOOMERANG_RANGE_SPREAD) });
     }
     return n;
 }
@@ -147,4 +147,4 @@ PROJ_TYPES.boomerang = {
             return 'remove';
     },
 };
-const boomCount = p => projectiles.reduce((n, b) => n + (b.type === 'boomerang' && b.owner === p ? 1 : 0), 0);
+const boomCount = (p, ech = echoIs(p, 'boomerang')) => projectiles.reduce((n, b) => n + (b.type === 'boomerang' && b.owner === p && !!b.echo === ech ? 1 : 0), 0); // (an Echo copy has its own BOOMERANG_MAX)

@@ -73,7 +73,7 @@ mixin(Player, {
         tb.zapFx = 1; // the lightning flash on the ball (render/balls.js)
     },
     auraStep() {
-        const k = this.keys, zEff = k.z && this.gCool <= 0; // the grapple key only counts when the grapple can actually work
+        const k = this.keys, zEff = k.z && this.gCool <= 0 && !this.casting('paint'); // the grapple key only counts when the grapple can actually work (and not while painting)
         const onFloorRope = (this.rope && this.ropeGround && !this.onBall) || (this.pending && this.pending.ground);
         const hyperOn = this.alive && k.x && zEff && (this.ground || onFloorRope) && !this.onBall; // weight + grapple, on the floor or hooked to it
         const xericOn = this.alive && this.ground && k.x && !zEff;                                   // weight on the floor, grapple not held
@@ -85,6 +85,7 @@ mixin(Player, {
         this.fizzleFx = Math.max(0, this.fizzleFx - DT);
         this.counterT = Math.max(0, (this.counterT || 0) - DT);
         this.counterFx = Math.max(0, (this.counterFx || 0) - DT);
+        this.skyFx = Math.max(0, (this.skyFx || 0) - DT);
     },
     // What the OTHER players' floor auras do to me right now: { hyper, xeric }. hyper = the total strength of the other players' hypers (0 = none; a weighted hyper is 1, an unweighted one
     // HYPER_LITE; they ADD, see hyperMul). xeric: true = at least one other player has it up. The AI's planning copies see neither.
@@ -276,7 +277,7 @@ mixin(Player, {
             if (this.gCool === 0)
                 this.gCharge = 0; // lockout over: the meter does NOT jump to full, it restarts from 0 (grapple again right away and it just overcharges again)
         }
-        const z = k.z && this.gCool <= 0 && this.stunT <= 0;
+        const z = k.z && this.gCool <= 0 && this.stunT <= 0 && !this.casting('paint'); // (Paint: no grappling while the brush is out; starting a stroke lets go of any rope)
         if (!z && !primed)
             this.kickReq = false; // a primed kick survives the grapple being up
         if (z && !this.rope && !this.pending)
@@ -303,8 +304,10 @@ mixin(Player, {
                 const sky = this.skyCharged(); // (judged before the first boost changes the ball's speed)
                 if (this.counterT > 0)
                     this.counterRelease(this.tball); // the Aerial Counter Boost
-                if (sky)
+                if (sky) {
+                    this.skyFx = COUNTER_FX; // (the burst, in the team's colour: render/player-fx.js)
                     this.counterRelease(this.tball); // Sky Boost stage: a release from the top half of the arena is boosted too, on top of any Aerial Counter Boost
+                }
                 if (this.tball.relT !== undefined) { // note who let go and when (what an opponent's counter reads)
                     this.tball.relId = this.id;
                     this.tball.relT = 0;

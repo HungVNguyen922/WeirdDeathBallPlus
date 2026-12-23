@@ -168,18 +168,32 @@ function drawFloorFx(p) {
         cx.restore();
     }
 
-    if (p.skyCharged && p.skyCharged()) { // SKY BOOST charge: the Aerial Counter Boost's triangles, in sky blue and white, while you hold a shot in the top half of the arena (the release gets boosted)
-        cx.save();
-        cx.globalCompositeOperation = 'lighter'; cx.shadowColor = '#4fb8ff'; cx.shadowBlur = 8;
-        for (let i = 0; i < 12; i++) {
-            const u = (tm / 800 + i / 12) % 1, a = i * 2.39996 - tm / 1300 + 1.2 * Math.sin(i * 5.7), d = R + 2 + u * 22, ang = a + u * 2.5, sz = 2.5 + 3.5 * (1 - u * 0.5), x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
-            cx.globalAlpha = Math.sin(Math.PI * u) * 0.9;
-            cx.fillStyle = i % 3 ? '#8fd8ff' : '#e6f6ff';
+    if ((p.skyCharged && p.skyCharged()) || p.skyFx > 0) { // SKY BOOST: the Aerial Counter Boost's animation (charge triangles while you hold a shot in the top half, a burst on the release), but in YOUR TEAM'S colours so it never reads as the golden ABC
+        const tc = p.team === 0 ? { a: '#8fd8ff', b: '#e6f6ff', c: '#3f9cf0', g: '#4fb8ff' } : { a: '#ff9d98', b: '#ffe9e7', c: '#f0524c', g: '#ff5a52' };
+        const tri2 = (x, y, ang, sz) => {
             cx.beginPath();
             cx.moveTo(x + Math.cos(ang) * sz, y + Math.sin(ang) * sz);
             cx.lineTo(x + Math.cos(ang + 2.4) * sz * 0.75, y + Math.sin(ang + 2.4) * sz * 0.75);
             cx.lineTo(x + Math.cos(ang - 2.4) * sz * 0.75, y + Math.sin(ang - 2.4) * sz * 0.75);
             cx.closePath(); cx.fill();
+        };
+        cx.save();
+        cx.globalCompositeOperation = 'lighter'; cx.shadowColor = tc.g; cx.shadowBlur = 8;
+        if (p.skyCharged && p.skyCharged())
+            for (let i = 0; i < 12; i++) {
+                const u = (tm / 800 + i / 12) % 1, a = i * 2.39996 - tm / 1300 + 1.2 * Math.sin(i * 5.7), d = R + 2 + u * 22;
+                cx.globalAlpha = Math.sin(Math.PI * u) * 0.9;
+                cx.fillStyle = i % 3 ? tc.a : tc.b;
+                tri2(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, a + u * 2.5, 2.5 + 3.5 * (1 - u * 0.5));
+            }
+        if (p.skyFx > 0) { // the release: a burst of bigger triangles flying straight out (the ABC's burst, recoloured)
+            const u = 1 - p.skyFx / COUNTER_FX;
+            for (let i = 0; i < 14; i++) {
+                const a = i * Math.PI * 2 / 14 + 0.25 * Math.sin(i * 5.1), d = R + 4 + u * (30 + 14 * ((i * 7) % 3));
+                cx.globalAlpha = (1 - u) * 0.95;
+                cx.fillStyle = i % 2 ? tc.b : tc.c;
+                tri2(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, a, 5 + 3 * (1 - u));
+            }
         }
         cx.restore();
     }

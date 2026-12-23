@@ -233,3 +233,7 @@ const IMPACT_V1 = 1000;               // the impact speed (u/s) that gives the b
 // sideSwap(n) turns a team into the side it is on (0 left, 1 right) and a side into the team on it: swapping is its own inverse, so one function does both.
 let sidesSwapped = false;             // true while the teams have traded sides (changes during a match; not a tuning number)
 const sideSwap = n => (sidesSwapped ? 1 - n : n);
+
+// ---- Echo helper (kept here because the specials' own files call it and some tests load only constants.js) ----
+// Is this player's copy of `id` the one running right now? Whatever it creates is tagged `echo`, so it is a second instance beside the real one (the per-player limits, one decoy / PEG_MAX / MINE_MAX..., count the two sets apart).
+const echoIs = (p, id) => !!(p && p.echo && p.echo.id === id);

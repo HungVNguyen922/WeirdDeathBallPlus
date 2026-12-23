@@ -10,7 +10,10 @@ const PICK_DESC = { // two short lines under the highlighted special
     bat: ['Hold to charge, release to', 'swing a half-circle. Full', ' swing overcharges opponents.'],
     barbwire: ['Your grapple rope kills', 'any player it touches.'],
     warp: ['Press to mark a spot, press', 'again to teleport there.'],
-    thorns: ['Spikes for 5 s: crash into a foe to kill', 'them; reach the score line in their goal to score', 'at the cost of your life. Other special locked.'],
+    ascend: ['Costs 1 point: a random perk', 'for your other special, from its', 'Ascent skill tree.'],
+    echo: ['Copies the last special anyone', 'used, cooldown and all: steal theirs,', 'or double your own.'],
+    paint: ['Hold: steer a brush (arrows).', 'Release: a blast, then a wall', 'that breaks if hit too hard.'],
+    thorns: ['Spikes for 5 s: touching kills.', 'Reach their score line to score,', 'at the cost of your life.'],
     awakened: ['Unkillable, endless grapple,', '3x crash power. Lasts 10 s.'],
     explode: ['Blasts discs and balls away.', 'Kill in 5 s: cooldown reset.'],
     hopper: ['Stick to walls and ceiling.', 'Special hops to the far side.'],
@@ -33,7 +36,7 @@ const PICK_CORNER = id => ({ x: id % 2, y: id >> 1 }); // which corner of an ico
 function drawPickBadge(x, y, p, ready, t) { // the player's marker: a round badge in the team colour with the player's number (1 or 2 in the team), a tick once locked in
     const pulse = ready ? 1 : 1 + 0.06 * Math.sin(t / 130 + p.id);
     cx.save();
-    cx.translate(x, y); cx.scale(pulse, pulse);
+    cx.translate(x, y); cx.scale(pulse * 0.85, pulse * 0.85);
     cx.fillStyle = p.color; cx.strokeStyle = '#0b0e12'; cx.lineWidth = 3;
     cx.beginPath(); cx.arc(0, 0, 11, 0, 7); cx.stroke(); cx.fill();
     cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.lineWidth = 1.5;
@@ -191,7 +194,7 @@ function drawPickScreen() {
         pickBadges.length = 0; // the next screen starts with the badges on their icons
         return;
     }
-    const TS = 80, GAP = 14, n = PICK_LIST.length, gx = W / 2 - (PICK_COLS * TS + (PICK_COLS - 1) * GAP) / 2, gy = 150, tm = performance.now();
+    const TS = 54, GAP = 8, n = PICK_LIST.length, gx = W / 2 - (PICK_COLS * TS + (PICK_COLS - 1) * GAP) / 2, gy = 140, tm = performance.now();
     const tileAt = k => { // each row is centred, so the lone Fighter tile sits in the middle
         const row = pickRows.findIndex(r => r.includes(k)), r = pickRows[row];
         return { x: gx + (PICK_COLS - r.length) * (TS + GAP) / 2 + r.indexOf(k) * (TS + GAP), y: gy + row * (TS + GAP) };
@@ -215,10 +218,10 @@ function drawPickScreen() {
     for (let k = 0; k < n; k++) { // the grid
         const r = tileAt(k), sp = pickSp(PICK_LIST[k]);
         cx.fillStyle = '#1a0e30'; cx.strokeStyle = '#4b2f7a'; cx.lineWidth = 2;
-        cx.beginPath(); cx.roundRect(r.x, r.y, TS, TS, 10); cx.fill(); cx.stroke();
-        cx.save(); cx.translate(r.x + TS / 2, r.y + TS / 2 - 6); cx.scale(2.3, 2.3); iconGlyph(sp.icon, 0, 0, '#e8e8e4'); cx.restore();
-        cx.font = 'bold 9px system-ui, sans-serif'; cx.fillStyle = '#98a2ad'; cx.textAlign = 'center';
-        cx.fillText(sp.name, r.x + TS / 2, r.y + TS - 9);
+        cx.beginPath(); cx.roundRect(r.x, r.y, TS, TS, 8); cx.fill(); cx.stroke();
+        cx.save(); cx.translate(r.x + TS / 2, r.y + TS / 2 - 4); cx.scale(TS / 80 * 2.3, TS / 80 * 2.3); iconGlyph(sp.icon, 0, 0, '#e8e8e4'); cx.restore();
+        cx.font = 'bold 7px system-ui, sans-serif'; cx.fillStyle = '#98a2ad'; cx.textAlign = 'center';
+        cx.fillText(sp.name, r.x + TS / 2, r.y + TS - 6);
     }
     const dt = Math.min(0.1, (tm - pickBadgeAt) / 1000), ease = 1 - Math.exp(-dt * 14); // (a badge covers about 95% of the distance in 0.2 s)
     pickBadgeAt = tm;

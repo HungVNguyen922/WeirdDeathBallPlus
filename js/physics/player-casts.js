@@ -31,8 +31,9 @@ mixin(Player, {
         if (AIMING.includes(id) && this.casts.some(c => AIMING.includes(c.type)))
             return false; // two aiming casts would fight over the same arrow keys
         let c = null;
-        if (id === 'dash' && this.dashSlot() >= 0 && (hx || hy) && !(this.ground && !hx && hy > 0)) // pushing straight down into the floor does not use it up
-            c = { type: 'dash', t: DASH_CAST, t0: DASH_CAST, hx, hy };
+        const viaEcho = this.echo && this.echo.id === id && key === (this.echo.field === 'special' ? 'sp' : 'sp2'); // this press is the Echo key's copy
+        if (id === 'dash' && (viaEcho ? this.cd.dash <= 0 : this.dashSlot() >= 0) && (hx || hy) && !(this.ground && !hx && hy > 0)) // pushing straight down into the floor does not use it up. (An Echo dash is a dash of its own: it does not need the real one, which may be spent until you land)
+            c = { type: 'dash', t: DASH_CAST, t0: DASH_CAST, hx, hy, ech: !!viaEcho };
         else if (id === 'plinko' && this.cd.plinko <= 0)
             c = { type: 'plinko', t: PLINKO_CAST, t0: PLINKO_CAST, hx, hy, x: this.x, y: this.y };
         else if (id === 'marionette' && this.cd.marionette <= 0) // starts aiming: no timer, it lasts as long as the key is held
@@ -47,7 +48,10 @@ mixin(Player, {
             c = { type: 'barbwire', t: 1, t0: 1, held: 0, roped: 0, hx, hy };
         else if (id === 'arrow' && this.cd.arrow <= 0)
             c = { type: 'arrow', t: 1, t0: 1, charge: 0, ang: this.arrowAng, noTilt: false, tap: { l: 0, r: 0, u: 0, d: 0 }, prev: { l: k.l, r: k.r, u: k.up, d: k.dn } };
-        else if (id === 'thorns') { // instant, no cast: spikes out if ready and not already out (physics/thorns.js)
+        else if (id === 'paint') { // hold: a brush follows the arrows and draws ink from you; release seals it into a wall (physics/paint.js)
+            if (this.cd.paint <= 0 && !this.sim && this.alive)
+                c = { type: 'paint', t: 1, t0: 1, held: 0, cx: this.x, cy: this.y, cvx: 0, cvy: 0, ink: PAINT_INK, len: 0, pools: [], pausing: false, pts: [[PAINT_R_ROUND(this.x), PAINT_R_ROUND(this.y)]] };
+        } else if (id === 'thorns') { // instant, no cast: spikes out if ready and not already out (physics/thorns.js)
             if (this.cd.thorns <= 0 && this.thornT <= 0 && !this.sim) {
                 this.setThorns(true);
                 return true;
@@ -65,7 +69,7 @@ mixin(Player, {
                 return true;
             }
         } else if (id === 'mines') { // 1 s cast: plant a mine on the nearest surface. Nothing happens if none is in reach or you already have MINE_MAX out
-            if (this.cd.mines <= 0 && !this.sim && mineCount(this) < MINE_MAX) {
+            if (this.cd.mines <= 0 && !this.sim && mineCount(this, echoIs(this, 'mines')) < MINE_MAX) {
                 const s = nearestSurface(this.x, this.y);
                 if (s && s.d <= MINE_REACH)
                     c = { type: 'mine', t: MINE_CAST, t0: MINE_CAST, x: s.x, y: s.y, lift: s.lift, nx: s.nx, ny: s.ny };
@@ -79,6 +83,11 @@ mixin(Player, {
                 ball.vx = vx * c - vy * s;
                 ball.vy = vx * s + vy * c;
                 this.cd.swerve = SWERVE_COOLDOWN;
+                return true;
+            }
+        } else if (id === 'ascend') { // instant: costs a point, gives a random perk for your other special (game/perks.js); a press that cannot pay does nothing
+            if (this.cd.ascend <= 0 && !this.sim && typeof perkAscend === 'function' && perkAscend(this)) {
+                this.cd.ascend = ASCEND_COOLDOWN;
                 return true;
             }
         } else if (id === 'explode') { // instant, no cast
@@ -103,7 +112,7 @@ mixin(Player, {
         } else if (id === 'fighter') { 
             return this.fighterPress(key);
         } else if (id === 'boomerang') { // instant: no cast
-            if (this.cd.boomerang <= 0 && (this.sim || boomCount(this) < BOOMERANG_MAX)) {
+            if (this.cd.boomerang <= 0 && (this.sim || boomCount(this, echoIs(this, 'boomerang')) < BOOMERANG_MAX)) {
                 if (!this.sim)
                     throwBoomerang(this, hx, hy);
                 this.cd.boomerang = BOOMERANG_COOLDOWN;
@@ -173,14 +182,16 @@ mixin(Player, {
             c.t -= DT;
             if (Math.hypot(this.x - c.x, this.y - (c.y + mineLift(c))) > MINE_LEASH)
                 this.endCast(c);
+        } else if (c.type === 'paint') { // the brush: arrows steer it, weight speeds it up, letting go seals the ink (physics/paint.js)
+            this.paintStep(c, k, held);
         } else if (c.type === 'reel') {
             this.reelStep(c, k);
         } else
             c.t -= DT;
         if (this.casts.includes(c) && c.t <= 0) {
             this.endCast(c);
-            if (c.type === 'dash' && this.dashSlot() >= 0) {
-                const ds = this.dashSlot(); // which of the (up to two) dashes goes
+            if (c.type === 'dash' && (c.ech || this.dashSlot() >= 0)) {
+                const ds = c.ech ? 2 : this.dashSlot(); // which of the (up to two) dashes goes (2 = the Echo copy, which uses neither)
                 const m = Math.hypot(c.hx, c.hy), ux = c.hx / m, uy = c.hy / m;
                 if (ux && this.vx * ux < 0)
                     this.vx = 0; // cancel what we were doing against the dash
@@ -188,7 +199,9 @@ mixin(Player, {
                     this.vy = 0;
                 this.vx += ux * DASH_V;
                 this.vy += uy * DASH_V;
-                if (ds) {
+                if (ds === 2) {
+                    this.cd.dash = Math.max(this.dashMin, DASH_COOLDOWN - this.dashCut[0]); // (the real dash keeps its own state)
+                } else if (ds) {
                     this.dash2Ready = false;
                     this.cd.dash2 = Math.max(this.dashMin, DASH_COOLDOWN - this.dashCut[1]);
                 } else {
@@ -200,11 +213,11 @@ mixin(Player, {
             } else if (c.type === 'plinko') {
                 // The peg appears at the spot where the cast began. If we are still overlapping it we get pushed out in the direction of the arrow(s)
                 // held at the press; with none held: up if we are on the floor, otherwise back against our motion.
-                const peg = { x: c.x, y: c.y, vx: 0, vy: 0, r: PEG_R, team: this.team, owner: this, flash: 1, life: PEG_LIFE };
+                const peg = { x: c.x, y: c.y, vx: 0, vy: 0, r: PEG_R, team: this.team, owner: this, flash: 1, life: PEG_LIFE, echo: echoIs(this, 'plinko') };
                 if (!this.sim) { // (the AI's planning copies must not leave pegs in the real game)
                     pegs.push(peg);
-                    if (pegs.filter(q => q.owner === this).length > PEG_MAX)
-                        pegs.splice(pegs.findIndex(q => q.owner === this), 1);
+                    if (pegs.filter(q => q.owner === this && !!q.echo === !!peg.echo).length > PEG_MAX) // (an Echo copy has its own set of pegs)
+                        pegs.splice(pegs.findIndex(q => q.owner === this && !!q.echo === !!peg.echo), 1);
                 }
                 this.pushOutOf(peg.x, peg.y, PEG_R, c);
                 this.cd.plinko = PLINKO_COOLDOWN;
@@ -249,7 +262,7 @@ mixin(Player, {
                 if (placeMine(this, c))
                     this.cd.mines = MINE_COOLDOWN;
             } else if (c.type === 'accelerator') {
-                const node = placeStatic('accelerator', this, c.x, c.y);
+                const node = placeStatic('accelerator', this, c.x, c.y, { echo: !!(this.echo && this.echo.id === 'accelerator') });
                 this.pushOutOf(node.x, node.y, ACCELERATOR_NODE_R, c);
                 this.cd.accelerator = ACCELERATOR_COOLDOWN;
             }
@@ -260,25 +273,50 @@ mixin(Player, {
         const k = this.keys;
         // Start a cast. Each active special has its own key; a press of either starts that ability, unless a cast is already running (then it is ignored, like today).
         // To let the instant abilities (warp, awakened, explode) fire mid-cast, test them here before the `!this.cast` check.
-        const slots = this.slots(), prev = { sp: this.prevSp, sp2: this.prevSp2 };
+        this.echoStep(); // Echo: a copied special runs out / hands the slot back (physics/echo.js)
+        const slots = this.slots().sort((a, b) => (a[1] === 'echo') - (b[1] === 'echo')), prev = { sp: this.prevSp, sp2: this.prevSp2 }; // (Echo's slot last: pressed in the same moment as the special it copies, it copies it)
         for (const [key, id] of slots)
             if (id === 'arrow' && k[key] && this.cd.arrow > 0)
                 this.arrowQueued = key; // held during cooldown: queue the next cast (arrowQueued holds the key it was queued on)
         if (this.arrowQueued && !k[this.arrowQueued])
             this.arrowQueued = false;
-        for (const [key, id] of slots) {
+        for (let [key, id] of slots) {
             if (this.casts.some(c => c.key === key))
                 continue; // that key already has a cast running
+            if (this.casting('paint') && id !== 'paint')
+                continue; // painting: the other special's key is locked (the arrows and weight are the brush's)
             if (this.thornT > 0 && id !== 'thorns')
                 continue; // Thorns: the other special's key is locked while the spikes are out (what needs no key keeps working)
+            let echoed = false;
+            if (id === 'echo') { // Echo: become the last special used, and press that
+                if (!(k[key] && !prev[key]))
+                    continue;
+                id = this.echoBegin(key);
+                if (!id)
+                    continue;
+                echoed = true;
+            }
             const pressed = k[key] && !prev[key], queued = id === 'arrow' && this.arrowQueued === key && this.cd.arrow <= 0, repeat = BOOMERANG_HOLD && id === 'boomerang' && k[key];
             if (!pressed && !queued && !repeat)
                 continue;
-            if (this.startAbility(id, key, ball) && queued)
+            const viaEchoKey = !!(this.echo && this.echo.id === id && key === this.echoKey()), nCasts = this.casts.length;
+            const started = this.echo && this.echo.id === id && !viaEchoKey ? this.echoSwap(id, () => this.startAbility(id, key, ball)) : this.startAbility(id, key, ball); // (the real special beside its own Echo copy uses its own cooldown)
+            for (let ci = nCasts; ci < this.casts.length; ci++)
+                this.casts[ci].ech = viaEchoKey; // which of the two it belongs to, for when it finishes
+            if (started && queued)
                 this.arrowQueued = false; // (if the aiming rule refused it, the queue stays and tries again)
+            if (started)
+                echoNote(id); // (Echo copies the last special that really started)
+            else if (echoed && !ECHO_HELD.includes(id))
+                this.echoEnd(); // the copy could not start: nothing spent, the slot is Echo again
         }
-        for (const c of this.casts.slice()) // (a copy: a cast removes itself from the list when it ends)
-            this.stepCast(c, k, ball);
+        for (const c of this.casts.slice()) { // (a copy: a cast removes itself from the list when it ends)
+            const cid = c.type === 'mine' ? 'mines' : c.type;
+            if (this.echo && this.echo.id === cid && !c.ech)
+                this.echoSwap(cid, () => this.stepCast(c, k, ball)); // a cast of the real special, running beside the copy: its cooldown, not the copy's
+            else
+                this.stepCast(c, k, ball);
+        }
         this.prevSp = k.sp;
         this.prevSp2 = k.sp2;
     },

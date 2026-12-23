@@ -51,10 +51,12 @@ function spawnSwarmBall(owner, x) { // the campaign's swarm: an extra death ball
     decoys.push(d);
     return d;
 }
-function spawnDecoy(owner, x, y) { // one decoy per player: a new one replaces that player's old one (a swarm ball is not a decoy)
-    for (const d of decoys.filter(d => d.owner === owner && !d.swarm))
+function spawnDecoy(owner, x, y) { // one decoy per player: a new one replaces that player's old one (a swarm ball is not a decoy). An Echo copy is a decoy of its own: it replaces only an earlier Echo decoy
+    const ech = echoIs(owner, 'decoy');
+    for (const d of decoys.filter(d => d.owner === owner && !d.swarm && !!d.echo === ech))
         removeDecoy(d);
     const d = new Ball();
+    d.echo = ech;
     d.x = x; d.y = y;
     d.decoy = true;
     d.team = owner.team;

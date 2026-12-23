@@ -345,6 +345,36 @@ const THORNS_COOLDOWN = 15;           // s from the spikes going away until Thor
 const THORNS_REACH = 5;               // how far (in the spiked player's own size) the spikes reach: the kill test and the drawing (physics/thorns.js)
 const THORNS_OT_GOAL = 3;             // overtime (after a draw): first to this many points wins
 
+// --- Paint (hold the special: a brush follows the arrows and draws ink from you; let go and the ink blasts, then hardens into a wall: physics/paint.js, render/paint.js) ------------------------------
+const PAINT_INK = 12 * PL;            // how much ink one stroke holds, as a drawn LENGTH (u). The bar over your head is what is left. Standing still costs nothing: only the brush moving does
+const PAINT_CURSOR_V = 250;           // brush speed (u/s) with the arrows held
+const PAINT_CURSOR_FAST = 560;        // ... with WEIGHT held (the speed-up: you can press it any time during the stroke)
+const PAINT_TURN = 6;                 // how quickly the brush's velocity follows the arrows (1/s). Lower = wider, lazier curves; higher = sharper turns. The brush never turns on the spot: it swings round
+const PAINT_STEP = 10;                // a point is laid down every this many u of brush travel
+const PAINT_MAX_T = 8;                // s a stroke may be held before it is sealed for you (standing still while painting is dangerous)
+const PAINT_MIN_LEN = 1.5 * PL;       // a stroke shorter than this (after the gap by your own body) makes nothing and costs no cooldown: a tap cancels
+const PAINT_COOLDOWN = 10;            // s, from the release, after a FULL tank of ink; a shorter stroke recharges proportionally sooner (never under 40%)
+const PAINT_HALF_W = 7;               // half the wall's thickness (u): what players, the death ball and decoys collide with. The drawn brush is a little wider and tapers
+const PAINT_FORM_T = 0.35;            // s between the blast and the wall: the ink is wet (no collision) while the blast clears the space it hardens in
+const PAINT_LIFE = 9;                 // s a wall lasts once it has hardened (it fades out over its last second)
+const PAINT_FADE = 0.4;               // s a broken wall takes to splash away
+const PAINT_GRACE = 0.4;              // s after hardening in which nothing can break it (the blast's own push must not)
+const PAINT_BREAK_V = 520;            // u/s: a body that hits the wall faster than this (closing speed) breaks it. Resting on it, running into it and landing from a normal jump never do
+const PAINT_BLAST_R = 1.8 * PL;       // the "slight explosion": reach (u, from the point, past the other body's edge) ...
+const PAINT_KICK_MIN = 90, PAINT_KICK_MAX = 320; // ... and kick (u/s) at the edge / dead centre. Explode is 400..1600: this is a nudge. The same blast fires wherever a wall breaks
+const PAINT_BLAST_GAP = 3 * PL;       // the release blast goes off every this far along the stroke (at least once)
+const PAINT_POOL_V = 40;             // u/s: the brush slower than this is PAUSED, and the ink pools under it (it only changes the look: a blot that swells the longer you wait)
+const PAINT_POOL_MAX = 1.5;           // s of pausing at one spot that count (the blot stops growing)
+const PAINT_START_GAP = 6;            // u of clearance kept between your body and where the wall begins (the ink starts at your edge, not inside you)
+
+// --- Echo (copies the last special anyone used: physics/echo.js) ------------------------------------------------------------------------------------------------------------------------
+const ASCEND_COOLDOWN = 10;      // s between two ascends
+const ASCEND_COST = 1;           // points of your own it costs (it does nothing at 0)
+const ECHO_NO = ['ascend', 'echo', 'hopper', 'reel', 'fighter']; // never remembered or copied: Echo itself, the passives, and the mode that takes both slots
+const ECHO_HELD = ['portal', 'swap'];   // specials run by their own held-key step, not startAbility: a copy of one is not handed back for "failing to start" (it starts the tick after)
+const ECHO_GRACE = 0.3;               // s a copy gets to actually start (a press that does nothing hands the slot straight back)
+const ECHO_MAX_T = 30;                // s: a copy never outlasts this (a safety net: the slot is Echo again whatever happened)
+
 // --- The ability table: reads every cooldown above, so it has to stay below them ------------------------------------------------------------------------------------
 
-const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, swerve: { cd: SWERVE_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN }, katana: { cd: KATANA_COOLDOWN_MAX }, thorns: { cd: THORNS_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)
+const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, swerve: { cd: SWERVE_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN }, katana: { cd: KATANA_COOLDOWN_MAX }, thorns: { cd: THORNS_COOLDOWN }, paint: { cd: PAINT_COOLDOWN }, echo: { cd: 0 }, ascend: { cd: ASCEND_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)

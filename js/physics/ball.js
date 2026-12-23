@@ -142,6 +142,7 @@ class Ball {
         collideTerrain(this, 0, 0, OUTSEGS, 0); // the goal lip's face: closes the scoop's wall, so a ball coming back out of the tunnel cannot slip in under the ramp
         collideTerrain(this, 0, 0, OUTCEIL, LEDGE_T);
         collideTerrain(this, 0, 0, stuckSegs, ARROW_HALF_W);
+        paintCollide(this); // painted walls (physics/paint.js)
         if (this.y > H + PIT + 40) { // failsafe
             if (this.decoy)
                 this.dead = true; // a decoy that falls out of the world is just removed

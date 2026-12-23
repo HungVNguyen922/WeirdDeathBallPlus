@@ -82,8 +82,7 @@ function rogueBlast(owner, x, y, power = 1, skip = null) {
 }
 // Everything of yours that can go off with an Explode: arrows (stuck ones too), boomerangs, orbiters, and your decoys.
 const rogueChainSources = me => [...projectiles.filter(p => p.owner === me && (p.type === 'arrow' || p.type === 'boomerang' || p.type === 'orbiter')), ...decoys.filter(d => d.owner === me && !d.swarm && !d.dead)].slice(0, 8);
-function rogueOnExplode(me) { // Player.explode was just called for seat 0
-    const fx = rogue.mods.fx;
+function rogueOnExplode(me, fx) { // Player.explode was just called for a player who has perks (seat 0 of the Ascent, or anyone with Ascend)
     if (fx.over)
         rogueBlast(me, me.x, me.y, fx.over);
     if (fx.concuss)
@@ -110,8 +109,9 @@ function rogueInstallHooks() { // once: wrap Explode, register the orbiting boom
     const orig = Player.prototype.explode;
     Player.prototype.explode = function () {
         orig.call(this);
-        if (rogueOn() && this === allPlayers[0] && !this.sim)
-            rogueOnExplode(this);
+        const fx = rogueFxOf(this);
+        if (fx && !this.sim)
+            rogueOnExplode(this, fx);
     };
     batAngleAt = rogueBatAngleAt;                   // the wider swing: the physics and the renderer both ask these two
     batStep = rogueBatStep;
@@ -119,7 +119,7 @@ function rogueInstallHooks() { // once: wrap Explode, register the orbiting boom
         r: BOOMERANG_R, life: Infinity, swappable: false,
         steer(b) {
             const o = b.owner;
-            if (!o || !o.alive || !rogueOn())
+            if (!o || !o.alive || !rogueFxOf(o))
                 return 'remove';
             b.rot += BOOMERANG_SPIN * DT;
             const a = ROGUE_FX.orbA + b.slot * Math.PI * 2 / b.n, R = o.r + 34;
@@ -209,8 +209,7 @@ function rogueBatStep(p, c, ball) {
     }
 }
 function rogueSegHit(q, ax, ay, bx, by) { return distToSeg(q.x, q.y, ax, ay, bx, by) < q.r + BARBWIRE_HALF_W; }
-function rogueAugReset() { // a fight starts (rogueStartFight, after the match was reset)
-    const me = allPlayers[0];
+function rogueAugReset(me = allPlayers[0]) { // a fight starts (rogueStartFight, after the match was reset), or an Ascend holder gets their first perk
     Object.assign(ROGUE_FX, { blasts: [], wires: [], timers: [], anchors: [], ghostT: 0, prevMar: me.cd.marionette, wfxT: me.warpFx ? me.warpFx.t : 0, orbA: 0, prevDash: 0, sized: false });
     rogueInstallHooks();
 }
@@ -226,7 +225,7 @@ const rogueNearestFoe = (me, x, y) => rogueEnemies(me).sort((a, b) => Math.hypot
 function rogueAugTick(me, M) {
     const fx = M.fx, F = ROGUE_FX, foes = rogueEnemies(me);
     if (!F.anchors)
-        rogueAugReset();
+        rogueAugReset(me);
     for (const b of F.blasts)
         b.t -= DT;
     F.blasts = F.blasts.filter(b => b.t > 0);

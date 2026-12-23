@@ -84,6 +84,8 @@ mixin(Player, {
             this.ground = true; // landing on top of the net's cut end counts as ground
         if (collideTerrain(this, 0, 0, stuckSegs, ARROW_HALF_W))
             this.ground = true; // standing on a stuck arrow counts as ground
+        if (paintCollide(this))
+            this.ground = true; // ... or on a painted wall (physics/paint.js)
         if (!this.sim && blocksVsPlayer(this))
             this.ground = true; // standing on a builder block counts as ground
         if (this.rope && !this.onBall && this.ropeGround && this.hit > PIVOT_MIN_HIT && Math.hypot(this.rope.x - this.x, this.rope.y - this.y) < PIVOT_ZONE) {

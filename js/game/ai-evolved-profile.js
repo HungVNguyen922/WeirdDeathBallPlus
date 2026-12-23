@@ -3,14 +3,14 @@ var AI_EVOLVED_POLICY_PROFILE = {
   "schema": 4,
   "enabled": true,
   "strength": 1,
-  "sourceGeneration": 109,
-  "sourceFitness": 9.2803,
+  "sourceGeneration": 1,
+  "sourceFitness": 200.3534,
   "genome": {
     "schema": 4,
     "intentBias": {
       "defend": 0,
-      "counter": -0.8804375967592932,
-      "attack": 1.1955535801127555,
+      "counter": -0.6279708899441175,
+      "attack": 1.8628082069102676,
       "secure": 0,
       "support": 0,
       "reposition": 0
@@ -27,10 +27,10 @@ var AI_EVOLVED_POLICY_PROFILE = {
         "ballMovingTowardOwnGoal": 0,
         "opponentHasBall": 0,
         "urgency": 0,
-        "specialReady": -0.6827435066457838,
-        "synergyAvailable": 0,
+        "specialReady": 0.3692804031539708,
+        "synergyAvailable": 0.36396782789379356,
         "specialFit": 0,
-        "sequenceValue": 0.41089116213843224
+        "sequenceValue": 0
       },
       "counter": {
         "ballThreat": 0,
@@ -42,10 +42,10 @@ var AI_EVOLVED_POLICY_PROFILE = {
         "freeBall": 0,
         "ballMovingTowardOwnGoal": 0,
         "opponentHasBall": 0,
-        "urgency": -0.6163123167585581,
+        "urgency": 0.9780915979295969,
         "specialReady": 0,
         "synergyAvailable": 0,
-        "specialFit": 0,
+        "specialFit": 0.36364227780140934,
         "sequenceValue": 0
       },
       "attack": {
@@ -58,10 +58,10 @@ var AI_EVOLVED_POLICY_PROFILE = {
         "freeBall": 0,
         "ballMovingTowardOwnGoal": 0,
         "opponentHasBall": 0,
-        "urgency": 0,
+        "urgency": -0.4847769952844828,
         "specialReady": 0,
-        "synergyAvailable": -0.8546726046130061,
-        "specialFit": 0.6193066683132201,
+        "synergyAvailable": 0,
+        "specialFit": -0.7950366464443505,
         "sequenceValue": 0
       },
       "secure": {
@@ -91,10 +91,10 @@ var AI_EVOLVED_POLICY_PROFILE = {
         "ballMovingTowardOwnGoal": 0,
         "opponentHasBall": 0,
         "urgency": 0,
-        "specialReady": 0,
+        "specialReady": -0.7757715749554336,
         "synergyAvailable": 0,
         "specialFit": 0,
-        "sequenceValue": -0.8352042163256556
+        "sequenceValue": -1.2433912029024214
       },
       "reposition": {
         "ballThreat": 0,
@@ -114,15 +114,15 @@ var AI_EVOLVED_POLICY_PROFILE = {
       }
     },
     "specialBias": {
-      "dash": -1.304979848023504,
+      "dash": 0,
       "plinko": 0,
       "marionette": 0,
       "decoy": 0,
-      "arrow": 0,
+      "arrow": -0.6988180312793701,
       "bat": 0,
       "barbwire": 0,
-      "warp": -0.8405949587933719,
-      "awakened": 0,
+      "warp": 0,
+      "awakened": 1.254933839244768,
       "explode": 0,
       "hopper": 0,
       "boomerang": 0,
@@ -130,7 +130,7 @@ var AI_EVOLVED_POLICY_PROFILE = {
       "swap": 0,
       "smoke": 0,
       "swerve": 0,
-      "mines": 0,
+      "mines": 0.8851978849153965,
       "split": 0,
       "accelerator": 0,
       "builder": 0
@@ -147,9 +147,9 @@ var AI_EVOLVED_POLICY_PROFILE = {
         "ballMovingTowardOwnGoal": 0,
         "opponentHasBall": 0,
         "urgency": 0,
-        "specialReady": -0.43142029820010064,
+        "specialReady": 0,
         "synergyAvailable": 0,
-        "specialFit": -0.7764325912808999,
+        "specialFit": 0,
         "sequenceValue": 0
       },
       "plinko": {
@@ -211,10 +211,10 @@ var AI_EVOLVED_POLICY_PROFILE = {
         "ballMovingTowardOwnGoal": 0,
         "opponentHasBall": 0,
         "urgency": 0,
-        "specialReady": 0,
+        "specialReady": -1.0964642308652401,
         "synergyAvailable": 0,
         "specialFit": 0,
-        "sequenceValue": 0
+        "sequenceValue": -1.149562657275237
       },
       "bat": {
         "ballThreat": 0,
@@ -260,7 +260,7 @@ var AI_EVOLVED_POLICY_PROFILE = {
         "opponentHasBall": 0,
         "urgency": 0,
         "specialReady": 0,
-        "synergyAvailable": -0.9705862146802247,
+        "synergyAvailable": 0,
         "specialFit": 0,
         "sequenceValue": 0
       },
@@ -276,9 +276,9 @@ var AI_EVOLVED_POLICY_PROFILE = {
         "opponentHasBall": 0,
         "urgency": 0,
         "specialReady": 0,
-        "synergyAvailable": 0,
+        "synergyAvailable": -1.0135910099605099,
         "specialFit": 0,
-        "sequenceValue": 0
+        "sequenceValue": 0.3716075258329511
       },
       "explode": {
         "ballThreat": 0,
@@ -402,10 +402,10 @@ var AI_EVOLVED_POLICY_PROFILE = {
         "freeBall": 0,
         "ballMovingTowardOwnGoal": 0,
         "opponentHasBall": 0,
-        "urgency": 0,
+        "urgency": 1.021709794923663,
         "specialReady": 0,
         "synergyAvailable": 0,
-        "specialFit": 0,
+        "specialFit": 0.8684333868557588,
         "sequenceValue": 0
       },
       "split": {
@@ -462,9 +462,9 @@ var AI_EVOLVED_POLICY_PROFILE = {
         "defend": 0,
         "counter": 0,
         "attack": 0,
-        "secure": 2.1179200111422687,
+        "secure": 1.2837650372879579,
         "support": 0,
-        "reposition": 1.4044563834089785
+        "reposition": -0.9913482886971906
       },
       "objectiveContext": {
         "defend": {
@@ -520,13 +520,13 @@ var AI_EVOLVED_POLICY_PROFILE = {
           "ballNear": 0,
           "hasBall": 0,
           "nearAttackGoal": 0,
-          "nearOpponent": 0.7371459311805666,
+          "nearOpponent": 0,
           "stunned": 0,
           "freeBall": 0,
           "ballMovingTowardOwnGoal": 0,
-          "opponentHasBall": 0.4349123686319217,
-          "urgency": 0,
-          "specialReady": 0,
+          "opponentHasBall": 0,
+          "urgency": -0.8111541876802221,
+          "specialReady": -0.8474113350734114,
           "synergyAvailable": 0,
           "specialFit": 0,
           "sequenceValue": 0
@@ -555,31 +555,31 @@ var AI_EVOLVED_POLICY_PROFILE = {
           "nearOpponent": 0,
           "stunned": 0,
           "freeBall": 0,
-          "ballMovingTowardOwnGoal": 0.578404173348099,
+          "ballMovingTowardOwnGoal": 0,
           "opponentHasBall": 0,
-          "urgency": 0,
-          "specialReady": 0,
+          "urgency": -0.6073786031687631,
+          "specialReady": -0.7823419451713562,
           "synergyAvailable": 0,
-          "specialFit": -0.764454604848288,
+          "specialFit": 0,
           "sequenceValue": 0
         }
       },
       "mobilityBias": {
-        "baseline-run": -1.5523798361886292,
+        "baseline-run": -0.9828252175124362,
         "baseline-jump": 0,
         "weighted-floor": 0,
-        "weighted-cross": -1.787830008054152,
+        "weighted-cross": 0.917462284420617,
         "wall-arrest": 0
       },
       "mobilityContext": {
         "baseline-run": {
-          "ballThreat": 0.9073646357050166,
+          "ballThreat": 0,
           "ballNear": 0,
           "freeBall": 0,
           "urgency": 0,
-          "grounded": 0,
-          "crossingRace": 1.1455303032882511,
-          "verticalNeed": 0,
+          "grounded": -1.0355648711556569,
+          "crossingRace": 0,
+          "verticalNeed": -0.6945914555341005,
           "resourceReady": 0
         },
         "baseline-jump": {
@@ -603,12 +603,12 @@ var AI_EVOLVED_POLICY_PROFILE = {
           "resourceReady": 0
         },
         "weighted-cross": {
-          "ballThreat": -0.8679168875329196,
-          "ballNear": 1.1795949820196256,
-          "freeBall": 0,
+          "ballThreat": 0,
+          "ballNear": 0,
+          "freeBall": -0.48523792757187034,
           "urgency": 0,
           "grounded": 0,
-          "crossingRace": 0,
+          "crossingRace": -0.4487849885597825,
           "verticalNeed": 0,
           "resourceReady": 0
         },
@@ -623,8 +623,8 @@ var AI_EVOLVED_POLICY_PROFILE = {
           "resourceReady": 0
         }
       },
-      "commitment": -0.13212877372279763,
-      "risk": 0.8250550059601665
+      "commitment": -0.15639656595885754,
+      "risk": 0.4781832783482969
     }
   }
 };
