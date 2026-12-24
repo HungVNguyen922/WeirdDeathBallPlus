@@ -27,6 +27,7 @@ const SPECIALS = [
     { id: 'paint', name: 'PAINT', icon: 'paint' },
     { id: 'echo', name: 'ECHO', icon: 'echo' },
     { id: 'ascend', name: 'ASCEND', icon: 'ascend' },
+    { id: 'lightning', name: 'LIGHTNING', icon: 'lightning' },
     
     { id: 'fighter', name: 'FIGHTER', icon: 'fighter', get locked() { return !twoSpecials; } },
     

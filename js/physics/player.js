@@ -1,7 +1,7 @@
 // PHYSICS - Player: the class itself (state, reset, the per-tick step that calls the pieces). Never draws.
 // The rest of Player lives in player-grapple.js, player-collide.js, player-casts.js, player-specials.js and player-hopper.js, and the bat maths in bat.js (all loaded after this file).
 const noKeys = () => ({ l: false, r: false, up: false, z: false, x: false, sp: false, sp2: false, dn: false }); // sp = first special, sp2 = second special (only when twoSpecials), dn = down, z = grapple, x = weight
-const AIMING = ['arrow', 'marionette', 'bat', 'katana', 'paint']; // casts that read the arrow keys live to aim: only one of them can run at a time
+const AIMING = ['arrow', 'marionette', 'bat', 'katana', 'paint', 'lightning']; // casts that read the arrow keys live to aim: only one of them can run at a time
 const mixin = (cls, methods) => { for (const n of Object.keys(methods)) Object.defineProperty(cls.prototype, n, { value: methods[n], writable: true, configurable: true, enumerable: false }); }; // adds methods to a class from another file, as if they were declared in it
 
 class Player {
@@ -47,8 +47,10 @@ class Player {
         this.ascFx = 0; this.perks = {}; // Ascend: the perk nodes this player has bought this match ('dash:a1': true), see game/perks.js
         this.dashN = 1; this.dashCut = [0, 0]; // campaign boss: number of separate dashes (1 or 2), and how many seconds each one's cooldown has been cut
         this.warp = null; // Warp: the placed marker { x, y }, or null (replaced, never edited in place, so the AI's shallow copies are safe)
+        this.warpE = null; // Warp: the marker an Echo copy of Warp placed (its own, second marker)
         this.awakeT = 0; // Awakened: seconds of power-up left (0 = not awake)
         this.thornT = 0; // Thorns: seconds of spikes left (0 = none)
+        this.shockT = 0; this.shockO = false; // Lightning: how long the shock effect on a player it hit lasts (drawn only), and whether it was an overcharge
         this.exploT = 0; // Explode: seconds left in which a death refunds the cooldown (0 = no blast to reward)
         this.exploDead = 0; // Explode: how many players were already dead when the blast went off
         this.exploCarry = false; // Explode: a refund was earned, so the next round starts with it ready (see reset)
@@ -83,6 +85,8 @@ class Player {
         this.pending = null;
         this.awakeT = 0; // Awakened never survives the round
         this.thornT = 0; // neither do the spikes
+        this.shockT = 0; // nor the shock
+        this.shockO = false;
         this.invT = 0; // campaign: seconds of spawn protection left (nothing that kills can touch you)
         this.smokeT = 0; // neither does the smog
         this.mineFx = null;
@@ -101,6 +105,7 @@ class Player {
         this.tball = null;
         this.cd = { dash: 0, dash2: 0, plinko: 0, marionette: 0, decoy: 0, arrow: 0, bat: 0, barbwire: 0, warp: 0, awakened: 0, explode: 0, thorns: 0 }; // per-ability cooldown remaining (s)
         this.warp = null; // a marker never survives the round
+        this.warpE = null;
         this.warpFx = null;
         for (const id in ABILITY)
             this.cd[id] = ABILITY[id].cd * START_CD;
@@ -152,8 +157,11 @@ class Player {
         for (const id in this.cd)
             this.cd[id] = Math.max(0, this.cd[id] - DT * STG.cdRate); // (50% CDs stage: cooldowns run twice as fast)
         this.dashT = Math.max(0, this.dashT - DT);
-        if (!this.has('warp'))
+        if (!this.has('warp')) {
             this.warp = null; // swapped to another special: the marker goes with it
+            if (!this.has('echo'))
+                this.warpE = null; // (the Echo copy's marker outlives the copy: it waits for the next Echo of Warp)
+        }
         if (this.awakeT > 0) {
             if (!this.has('awakened'))
                 this.setAwake(false, false); // swapped to another special: the power-up ends, no cooldown
@@ -204,7 +212,7 @@ class Player {
             this.gjN = 0; // chain broken
         const lock = this.moveLocked();
         const painting = !!this.casting('paint'); // Paint: you stand perfectly still while the brush is out
-        const dir = this.casting('arrow') || painting || lock ? 0 : (k.r ? 1 : 0) - (k.l ? 1 : 0);
+        const dir = this.casting('arrow') || this.casting('lightning') || painting || lock ? 0 : (k.r ? 1 : 0) - (k.l ? 1 : 0);
         // Constant acceleration toward the max speed (the demo shows a steady ramp, not a hard build-up curve).
         // Movement is halved for Hopper Special
         const mv = (this.has('hopper') ? HOPPER_MOVE : 1) * (this.speedMul || 1); // (speedMul: a campaign boss that runs faster)

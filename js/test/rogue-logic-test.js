@@ -1,3 +1,4 @@
+require('./ai-source.js');
 // Headless logic test for game/rogue.js with stubbed globals (no physics / ai.js needed). Run: node test/rogue-logic-test.js
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const root = path.join(__dirname, '..', 'new');

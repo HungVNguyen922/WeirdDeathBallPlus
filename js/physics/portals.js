@@ -12,7 +12,7 @@
 // are checked once per tick by stepPortals(). A portal just moves the body, so it can carry it across the net; for a player it also refreshes netSide (as Warp does), because Player.step's net guard would otherwise put them back.
 // A body that was inside a portal when it opened, or came out of one and was pushed back into the disc (an exit pointing into the floor), is ignored by that portal until it has left the
 // disc (b.pLock), so nothing ping-pongs.
-// A player who ends up outside the side walls (behind a goal alcove, in the out-of-bounds tunnel) dies.
+// A player who ends up outside the side walls (behind a goal alcove, in the out-of-bounds tunnel) dies (unless Awakened: they are put back at their spawn).
 // PORTAL LOOPS: send the death ball (or a decoy) round a pair of portals and it is "in a loop". Two things then differ from plain physics (the rest of the half is in ball.js):
 //   1. Once the looping ball has reached its speed cap it STAYS at the cap: every portal pass puts it back at the cap, so drag and the climb up the far side cannot bleed it off.
 //   2. Whatever hits it out of the loop only turns it: it keeps the speed it had (see the long comment above class Ball). Neither touches the loop's own physics or any ability.
@@ -143,6 +143,10 @@ function stepPortals() { // once per tick, after the bodies have moved
     }
     for (const p of players)
         if (p.alive && (p.x < 0 || p.x > W) && !(typeof campaignNoVeil === 'function' && campaignNoVeil(p)) && !(p.thornT > 0)) { // behind a goal alcove: out of the arena (Thorns: the goal is theirs to walk through, up to the score line)
+            if (p.awakeT > 0 && !p.sim) { // AWAKENED cannot die in a goal: back to the spawn point, no point conceded
+                p.awakeRespawn();
+                continue;
+            }
             p.alive = false;
             p.rope = null;
             p.pending = null;

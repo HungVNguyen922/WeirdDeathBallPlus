@@ -1,3 +1,4 @@
+require('./ai-source.js');
 // Regression checks for loose-ball race priority, displacement-based decoy cleanup,
 // and Awakened defensive positioning.
 // Run: node js/test/ai-ball-race-decoy-awake-priority-test.js

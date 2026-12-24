@@ -7,6 +7,8 @@
 const MARIONETTE_CHARGE_MIN = 0.2, MARIONETTE_CHARGE_T = 1, MARIONETTE_V_MIN = 100, MARIONETTE_CANCEL_SCALES = true;
 const marionetteCharge = held => Math.max(0, Math.min(1, (held - MARIONETTE_CHARGE_MIN) / (MARIONETTE_CHARGE_T - MARIONETTE_CHARGE_MIN))); // 0 .. 1 along the charge
 const marionetteV = held => MARIONETTE_V_MIN * Math.pow(MARIONETTE_V / MARIONETTE_V_MIN, marionetteCharge(held)); // the shove speed for that hold
+// The AI still presses Warp and Mines the old way (a bare press places / jumps, special held + weight blows mines up): for an AI player the weight-first rules below do not apply.
+const aiLegacyKeys = p => typeof ai !== 'undefined' && !!(ai[p.id] && ai[p.id].on);
 mixin(Player, {
     // Something just appeared at (x, y) with radius rr: if we overlap it we are moved out along the arrow(s) held when the cast began (c.hx / c.hy); with none held: up if
     // we are on the floor, otherwise back against our motion. We keep the speed that was carrying us away from it and lose the part that carried us into it.
@@ -68,6 +70,15 @@ mixin(Player, {
                 this.smokeY = this.y;
                 return true;
             }
+        } else if (id === 'mines' && k.x && !aiLegacyKeys(this)) { // weight held when the key goes down: blow your mines up (any time, whatever the cooldown). An arrow that points at none of them blows nothing up
+            const sel = mineSelection(this);
+            if (this.alive && !this.sim && !(sel && !sel.length) && detonateMines(this, sel)) {
+                for (const m of this.casts.filter(m => m.type === 'mine'))
+                    this.endCast(m); // a plant that was in progress is dropped
+                this.cd.mines = MINE_COOLDOWN;
+                return true;
+            }
+            return false;
         } else if (id === 'mines') { // 1 s cast: plant a mine on the nearest surface. Nothing happens if none is in reach or you already have MINE_MAX out
             if (this.cd.mines <= 0 && !this.sim && mineCount(this, echoIs(this, 'mines')) < MINE_MAX) {
                 const s = nearestSurface(this.x, this.y);
@@ -84,6 +95,11 @@ mixin(Player, {
                 ball.vy = vx * s + vy * c;
                 this.cd.swerve = SWERVE_COOLDOWN;
                 return true;
+            }
+        } else if (id === 'lightning') { // hold: a storm cloud forms on the ceiling and charges, the arrows steer it; let go to strike (physics/lightning.js)
+            if (this.cd.lightning <= 0 && !this.sim && this.alive) {
+                const [lo, hi] = lightCloudLimits();
+                c = { type: 'lightning', t: 1, t0: 1, held: 0, cx: Math.max(lo, Math.min(hi, this.x)), cv: 0, up: false };
             }
         } else if (id === 'ascend') { // instant: costs a point, gives a random perk for your other special (game/perks.js); a press that cannot pay does nothing
             if (this.cd.ascend <= 0 && !this.sim && typeof perkAscend === 'function' && perkAscend(this)) {
@@ -104,9 +120,8 @@ mixin(Player, {
             }
         } else if (id === 'reel') {
             c = this.reelStart(!!k.x);
-        } else if (id === 'warp') { // instant: no cast, no timer (see warpPress)
-            this.warpPress();
-            return true;
+        } else if (id === 'warp') { // instant: no cast, no timer. Weight + key: place the marker; key alone: jump to it (see warpPress)
+            return this.warpPress(!!k.x && !aiLegacyKeys(this), !!viaEcho);
         } else if (id === 'split') { // instant: halve yourself (or, with weight held, switch bodies)
             return this.splitPress();
         } else if (id === 'fighter') { 
@@ -182,6 +197,8 @@ mixin(Player, {
             c.t -= DT;
             if (Math.hypot(this.x - c.x, this.y - (c.y + mineLift(c))) > MINE_LEASH)
                 this.endCast(c);
+        } else if (c.type === 'lightning') { // the cloud: arrows steer it, letting go strikes (physics/lightning.js)
+            this.lightningStep(c, k, held);
         } else if (c.type === 'paint') { // the brush: arrows steer it, weight speeds it up, letting go seals the ink (physics/paint.js)
             this.paintStep(c, k, held);
         } else if (c.type === 'reel') {
@@ -305,7 +322,7 @@ mixin(Player, {
                 this.casts[ci].ech = viaEchoKey; // which of the two it belongs to, for when it finishes
             if (started && queued)
                 this.arrowQueued = false; // (if the aiming rule refused it, the queue stays and tries again)
-            if (started)
+            if (started && !this.sim)
                 echoNote(id); // (Echo copies the last special that really started)
             else if (echoed && !ECHO_HELD.includes(id))
                 this.echoEnd(); // the copy could not start: nothing spent, the slot is Echo again

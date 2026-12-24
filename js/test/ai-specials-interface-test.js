@@ -1,3 +1,4 @@
+require('./ai-source.js');
 // Focused checks for the extracted AI special modules and their shared invocation contract.
 // Run: node js/test/ai-specials-interface-test.js
 const fs = require('fs');

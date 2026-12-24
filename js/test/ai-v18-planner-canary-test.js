@@ -1,3 +1,4 @@
+require('./ai-source.js');
 // V18 behavioral planner canary: verifies learned genes alter live decision scores.
 const assert=require('assert'),fs=require('fs'),path=require('path'),vm=require('vm');
 const src=fs.readFileSync(path.join(__dirname,'../game/ai-planner.js'),'utf8');

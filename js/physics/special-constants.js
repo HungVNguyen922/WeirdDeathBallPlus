@@ -236,7 +236,7 @@ const SWERVE_FLICK_MULT = 2;      // BALL_FLICK is multiplied by this while Swer
 const SWERVE_FLICK_MAX_MULT = 2;  // BALL_FLICK_MAX is multiplied by this while Swerve is on
 
 // --- Mines ---------------------------------------------------------------------------------------------------------------------------------------------------------
-// Press the special key to plant a mine on the nearest surface (MINE_CAST s). Hold the special key and press weight to blow up all your mines: everything within MINE_R of a mine
+// Press the special key to plant a mine on the nearest surface (MINE_CAST s). Hold weight and press the special key to blow up all your mines: everything within MINE_R of a mine
 // is pushed away from it, harder for a stacked mine, and the pushes of nearby mines add. See physics/mines.js.
 const MINE_CAST = 0;            // s to plant one
 const MINE_DRAW_R = PL;         // dome radius (u) of a single mine. Raise it for bigger mines
@@ -341,7 +341,7 @@ const KATANA_FX = 0.3, KATANA_FULL_FX = 0.9;     // s the slash animation lasts 
 
 // --- Thorns (the player becomes the death ball for a moment: physics/thorns.js; its cooldown starts when the spikes wear off) ---------------------------------------------
 const THORNS_T = 5;                   // s the spikes stay out. While they do, other specials are locked, you can be grappled, touching a foe kills them, and you may enter either goal
-const THORNS_COOLDOWN = 15;           // s from the spikes going away until Thorns can be used again
+const THORNS_COOLDOWN = 10;           // s from the spikes going away until Thorns can be used again
 const THORNS_REACH = 5;               // how far (in the spiked player's own size) the spikes reach: the kill test and the drawing (physics/thorns.js)
 const THORNS_OT_GOAL = 3;             // overtime (after a draw): first to this many points wins
 
@@ -370,11 +370,23 @@ const PAINT_START_GAP = 6;            // u of clearance kept between your body a
 // --- Echo (copies the last special anyone used: physics/echo.js) ------------------------------------------------------------------------------------------------------------------------
 const ASCEND_COOLDOWN = 10;      // s between two ascends
 const ASCEND_COST = 1;           // points of your own it costs (it does nothing at 0)
-const ECHO_NO = ['ascend', 'echo', 'hopper', 'reel', 'fighter']; // never remembered or copied: Echo itself, the passives, and the mode that takes both slots
+// Lightning: hold the key and a storm cloud forms on the ceiling above you; the left / right arrows steer the cloud (you stay on your feet, but do not run). The longer you hold, the more it charges
+// (LIGHTNING_CHARGE_T s for a full charge). LET GO: a strike drops from the cloud straight down the whole arena, LIGHTNING_W wide, ending in a half-circle of radius LIGHTNING_CAP_R on the floor. Enemies in it
+// are stunned (Fighter's stun; longer with charge) and every projectile, the death ball included, is slammed downward (faster with charge). A FULL charge overcharges the enemies it hits (their grapple is torn away and locked out for GRAPPLE_COOLDOWN)
+// and destroys every projectile in it (not the death ball). WEIGHT held when you let go turns the strike round: it rises from the floor to the ceiling, the half-circle is at the ceiling, and everything is thrown up.
+// The cooldown starts at the release: LIGHTNING_CD_MIN s for a quick tap, LIGHTNING_COOLDOWN s for a full charge. See physics/lightning.js.
+const LIGHTNING_W = 2 * PL, LIGHTNING_CAP_R = 2 * PL; // the strike's width, and the radius of the half-circle at its end
+const LIGHTNING_CHARGE_T = 4, LIGHTNING_HOLD_MAX = 6;  // s to a full charge; s after which an unreleased charge goes off on its own
+const LIGHTNING_CLOUD_V = 560, LIGHTNING_CLOUD_TURN = 9; // the cloud's top speed (u/s) and how quickly it eases to the arrows (it never turns on the spot)
+const LIGHTNING_STUN_MIN = 0.5, LIGHTNING_STUN_MAX = 2; // stun (s) from a tap, and from a full charge
+const LIGHTNING_DROP_MIN = 500, LIGHTNING_DROP_MAX = 1400, LIGHTNING_PLAYER_V = 420; // the speed (u/s) projectiles are slammed to (tap .. full), and what a hit enemy is thrown at
+const LIGHTNING_COOLDOWN = 12, LIGHTNING_CD_MIN = 5;   // s: full charge / a tap
+const LIGHTNING_FX_T = 0.5, LIGHTNING_WEIGHT_GRACE = 0.08; // how long a strike is drawn; weight let go this recently before the key still counts as held
+const ECHO_NO = ['ascend', 'echo', 'reel', 'fighter']; // never remembered or copied: Echo itself, Reel (a pure passive) and the mode that takes both slots (Hopper IS copied: its hop is an active press, and the copy wears the wall-climb too while it lasts)
 const ECHO_HELD = ['portal', 'swap'];   // specials run by their own held-key step, not startAbility: a copy of one is not handed back for "failing to start" (it starts the tick after)
 const ECHO_GRACE = 0.3;               // s a copy gets to actually start (a press that does nothing hands the slot straight back)
 const ECHO_MAX_T = 30;                // s: a copy never outlasts this (a safety net: the slot is Echo again whatever happened)
 
 // --- The ability table: reads every cooldown above, so it has to stay below them ------------------------------------------------------------------------------------
 
-const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, swerve: { cd: SWERVE_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN }, katana: { cd: KATANA_COOLDOWN_MAX }, thorns: { cd: THORNS_COOLDOWN }, paint: { cd: PAINT_COOLDOWN }, echo: { cd: 0 }, ascend: { cd: ASCEND_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)
+const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, swerve: { cd: SWERVE_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN }, katana: { cd: KATANA_COOLDOWN_MAX }, thorns: { cd: THORNS_COOLDOWN }, paint: { cd: PAINT_COOLDOWN }, echo: { cd: 0 }, ascend: { cd: ASCEND_COOLDOWN }, lightning: { cd: LIGHTNING_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)

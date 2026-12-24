@@ -36,7 +36,7 @@ const events = {
 // their normal keys. On the screen: left / right / up / down move the cursor over a grid PICK_COLS wide, grapple or special locks the choice in, weight takes it back.
 // The computer always takes Dash (it is the only special the AI knows how to use). When everybody is locked in, a short countdown runs and the point starts.
 const PICK_EVERY = 5, PICK_COLS = 5, PICK_GO_T = 0.9; // points between screens, icons per row, seconds of "get ready" after the last lock-in
-const PICK_LIST = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke', 'swerve', 'mines', 'split', 'accelerator', 'builder', 'reel', 'katana', 'thorns', 'paint', 'echo', 'ascend', 'fighter' ]; // the grid, in reading order (same ids as SPECIALS in render/special-menu.js)
+const PICK_LIST = ['dash', 'plinko', 'marionette', 'decoy', 'arrow', 'bat', 'barbwire', 'warp', 'awakened', 'explode', 'hopper', 'boomerang', 'portal', 'swap', 'smoke', 'swerve', 'mines', 'split', 'accelerator', 'builder', 'reel', 'katana', 'thorns', 'paint', 'echo', 'ascend', 'lightning', 'fighter' ]; // the grid, in reading order (same ids as SPECIALS in render/special-menu.js)
 const PICK_DUAL = ['fighter']; // abilities that take both slots: they get their own row(s) at the bottom
 const pickRows = (() => { // rows of PICK_LIST indices
     const norm = [], dual = [], rows = [];
@@ -199,6 +199,7 @@ function newRound() {
     clearMines();
     clearStatics();
     clearProjectiles();
+    clearLightning();
     stageNewRound(); // every round starts on a random Normal stage (the Second Ball stage drops its extra ball here too); before the players and ball reset, since the floor and ball size depend on the stage
     ai.forEach((a, i) => aiReset(i)); // forget any look-ahead / plan from the last round
     players.forEach(p => p.reset()); 
@@ -302,7 +303,9 @@ function setRoster(ids, teams = ids.map(id => id % 2)) { // the online server an
     resetMatch();
 }
 function resetMatch() { // R key
+    stepFlip = false;
     echoLast = null;
+    clearLightning();
     if (typeof perkReset === 'function')
         perkReset(); // Ascend: every perk bought is gone
     overtime = 0;
@@ -368,7 +371,9 @@ function netBetween(a, b) { // (any piece of the net: Broken Net has a hole, Hor
             return true; // the line between the two players crosses this piece
     return false;
 }
+let stepFlip = false; // alternates which end of the player list moves first, so neither side has an edge
 function update() {
+    if (typeof aiSaveThink === 'function') aiSaveThink(); // the trained AI looks ahead before the tick (ai-planner.js)
     sawStep();
     for (const q of pegs) {
         q.flash = Math.max(0, q.flash - DT / 0.3);
@@ -428,7 +433,8 @@ function update() {
             aiDrive(p.id);
     for (const p of players)
         p.auraStep(); // hyper / xeric bookkeeping for everyone first, so no player's step depends on who happens to be stepped first
-    for (const p of players)
+    stepFlip = !stepFlip;
+    for (const p of (stepFlip ? [...players].reverse() : players))
         if (p.alive) {
             p.step(ball);
             events.onBodyStep(p);
@@ -477,6 +483,7 @@ function update() {
         if (d.dead)
             removeDecoy(d);
     }
+    lightningStep(); // Lightning: the charge spreads, enemies next to it are stunned
     if (typeof perkTick === 'function')
         perkTick(); // Ascend perks: cooldown recovery and the special-specific effects of whoever has bought some
     if (campaignOn()) {

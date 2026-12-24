@@ -108,7 +108,36 @@ const movesUi = (() => {
         return box;
     }
 
-    const ABILITY_PAGES = { fighter: { title: 'Fighter', build: buildFighter } };
+    // ---- Ascend: the skill tree of your other special, every perk it can roll (what you actually got is for you to notice) ----
+    const BRANCH_NAMES = { a: 'Branch A', b: 'Branch B', c: 'Branch C' };
+    function buildAscend(seat) {
+        const box = el('div'), p = seat >= 0 ? allPlayers[seat] : null;
+        box.append(el('p', { className: 'hint', textContent: 'Ascend costs 1 point and buys one random perk for your other special: from a random branch, the next one you do not have yet (so the highest you can take). Perks last until the match is won. Each branch ends in a capstone of its own.' }));
+        const ids = p ? [...new Set(p.slots().map(s => s[1]))].filter(id => id !== 'ascend') : [];
+        if (!ids.length)
+            box.append(el('p', { className: 'hint', textContent: 'Pick a second special for Ascend to upgrade.' }));
+        for (const id of ids) {
+            const tree = rogueTree(id), name = ((SPECIALS.find(s => s.id === id) || {}).name) || id.toUpperCase();
+            box.append(el('h3', { textContent: name + ' perks' }));
+            for (const br of ROGUE_BRANCHES) {
+                box.append(el('h4', { textContent: BRANCH_NAMES[br] }));
+                for (let t = 1; t <= 4; t++) {
+                    const n = tree[br + t];
+                    if (!n)
+                        continue;
+                    box.append(el('details', { className: 'move', open: true },
+                        el('summary', {},
+                            el('span', { className: 'nm', textContent: n.name }),
+                            el('span', { className: 'mot', textContent: t === 4 ? 'capstone' : 'tier ' + t }),
+                            el('span', { className: 'tot', textContent: '' })),
+                        el('p', { className: 'hint', textContent: n.desc })));
+                }
+            }
+        }
+        return box;
+    }
+
+    const ABILITY_PAGES = { fighter: { title: 'Fighter', build: buildFighter }, ascend: { title: 'Ascend', build: buildAscend } };
 
     let shown = null;
     function refresh() {

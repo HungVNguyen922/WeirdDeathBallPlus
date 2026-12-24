@@ -146,7 +146,14 @@ mixin(Player, {
             c.push({ p, d, len: Math.max(d, MIN_LEN), b: false, ground });
         };
         const o = sawY(this.x); // the floor can be raised by a quake: look it up in the floor's own frame, then lift the result
-        add({ x: this.x, y: FLOOR_Y + o }, true);
+        const tunnel = this.thornT > 0 && (this.x < 0 || this.x > W); // Thorns, inside a goal: the arena's flat floor is not there (collision skips it too), so it cannot be grappled: the goal's own floor, hatchet and ceiling are
+        if (tunnel) {
+            for (const sg of OUTSEGS.concat(PADS))
+                add(nearestOnSeg(sg, this.x, this.y), true);
+            for (const sg of OUTCEIL)
+                add(nearestOnSeg(sg, this.x, this.y), false);
+        } else
+            add({ x: this.x, y: FLOOR_Y + o }, true);
         for (const p of STG.wallless ? [{ x: this.x, y: 0 }, { x: 0, y: Math.min(this.y, GOAL_Y1) }, { x: W, y: Math.min(this.y, GOAL_Y1) }] : [{ x: this.x, y: 0 }, { x: 0, y: this.y }, { x: W, y: this.y }]) // (Wallless: no walls, but the goal line, the big net at each end, from the ceiling down to the goal's bottom, can be hooked)
             add(p, false);
         for (const sg of NETSEGS)
