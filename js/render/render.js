@@ -34,6 +34,7 @@ function drawScene() {
     drawPegs();    drawAITags();
     drawCasts();
     drawWarps();
+    drawWarpEcho();
     drawPortals();
     drawSwaps();
     drawAwakened();
@@ -60,6 +61,7 @@ function drawScene() {
     drawSmoke();
     drawFog();
     drawPointFx();
+    drawLightning();
     if (typeof drawPerkFx === 'function')
         drawPerkFx(); // Ascend: perk effects and the burst when one is bought
     cx.restore();

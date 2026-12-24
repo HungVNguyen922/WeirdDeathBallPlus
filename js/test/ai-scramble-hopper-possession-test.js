@@ -1,3 +1,4 @@
+require('./ai-source.js');
 // Regression checks for post-invade ball races and possession-preserving shots.
 // Run: node js/test/ai-scramble-hopper-possession-test.js
 const fs = require('fs');

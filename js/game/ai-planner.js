@@ -75,6 +75,11 @@ function aiPlannerCommitDuration(me, action) {
 // Each gene scales one AI tuning number for the player being driven: 0 = unchanged, +3 = double, -3 = half.
 // Add a gene by adding a row (the number must be declared with let). Training picks up new rows by itself.
 var AI_GENES = [
+    ['AI_SAVE_PLAN', 'defense', () => AI_SAVE_PLAN, v => { AI_SAVE_PLAN = v; }],
+    ['AI_SAVE_HORIZON', 'defense', () => AI_SAVE_HORIZON, v => { AI_SAVE_HORIZON = v; }],
+    ['AI_SAVE_EVERY', 'defense', () => AI_SAVE_EVERY, v => { AI_SAVE_EVERY = v; }],
+    ['AI_SAVE_RANGE', 'defense', () => AI_SAVE_RANGE, v => { AI_SAVE_RANGE = v; }],
+    ['AI_SAVE_HOLD', 'defense', () => AI_SAVE_HOLD, v => { AI_SAVE_HOLD = v; }],
     ['AI_DASH_USE', 'offense', () => AI_DASH_USE, v => { AI_DASH_USE = v; }],
     ['AI_COUNTER_BONUS', 'offense', () => AI_COUNTER_BONUS, v => { AI_COUNTER_BONUS = v; }],
     ['AI_COUNTER_HOLD_PEN', 'offense', () => AI_COUNTER_HOLD_PEN, v => { AI_COUNTER_HOLD_PEN = v; }],
@@ -172,6 +177,96 @@ if (typeof aiDrive === 'function') {
     aiDrive = function (i) {
         const restore = aiGeneApply(allPlayers[i]);
         try { return aiDriveUntuned.apply(this, arguments); }
-        finally { if (restore) restore(); }
+        finally { if (restore) restore(); aiSaveSteer(allPlayers[i]); }
     };
+}
+
+// ================= SAVE SEARCH =================
+// When carrying on as now would concede, simulate a few simple moves ahead and follow one that does not.
+// The opponent's next presses are unknown, so they are assumed to keep holding what they hold now. Only trained profiles use it.
+let AI_SAVE_HORIZON = 100, AI_SAVE_EVERY = 12, AI_SAVE_RANGE = 2000, AI_SAVE_HOLD = 30, AI_SAVE_PLAN = 45;
+let AI_SAVE_ON = false; // set to false to switch the save search off
+let aiSaveBusy = false, aiSaveClock = 0;
+const aiSavePlans = [], aiSaveStats = { searches: 0, found: 0 };
+const AI_SAVE_MOVES = (() => { // [keys held, jump/grapple held]; most useful first
+    const out = [];
+    for (const dir of [null, 'l', 'r']) for (const z of [true, false]) for (const v of [null, 'up', 'dn']) out.push({ dir, v, z, x: v === 'dn', sp: false });
+    for (const dir of [null, 'l', 'r']) out.push({ dir, v: null, z: false, x: false, sp: true });
+    return out;
+})();
+function aiSaveKeys(move, t) {
+    const k = noKeys();
+    if (move.dir) k[move.dir] = true;
+    if (move.v) k[move.v] = true;
+    k.z = move.z && t % 40 < AI_SAVE_HOLD;
+    k.x = move.x;
+    k.sp = move.sp && t % 60 < 8;
+    return k;
+}
+function aiSaveSteer(me) { // overrides the ordinary AI's keys while a save is being made
+    const plan = me && aiSavePlans[me.id];
+    if (!plan) return;
+    me.keys = aiSaveKeys(plan.move, plan.t++);
+    if (plan.t >= AI_SAVE_PLAN) aiSavePlans[me.id] = null; // a save is a short burst, then the normal AI takes back over
+}
+function aiSaveSurvives(snap, flip, id, move) { // play the move forward from snap: true if nothing is conceded
+    loadState(snap);
+    stepFlip = flip;
+    const me = allPlayers[id], total = score[0] + score[1], theirs = score[1 - me.team];
+    for (let t = 0; t < AI_SAVE_HORIZON; t++) {
+        if (move) me.keys = aiSaveKeys(move, t);
+        update();
+        if (score[1 - me.team] > theirs || !allPlayers[id].alive) return false;
+        if (score[0] + score[1] > total || over) break;
+    }
+    return true;
+}
+const aiSaveNext = []; // per player: index of the next move to try while a search is on
+function aiSaveTry(me, move) { // one imagined future, with the real game restored afterwards
+    const snap = saveState(), flip = stepFlip, on = players.map(p => [p.id, ai[p.id].on]), hooks = Object.assign({}, events);
+    for (const name in events) events[name] = () => {}; // no sounds or effects from imagined frames
+    for (const [id] of on) ai[id].on = false;
+    aiSaveBusy = true;
+    try { return aiSaveSurvives(snap, flip, me.id, move); }
+    finally {
+        loadState(snap);
+        stepFlip = flip;
+        Object.assign(events, hooks);
+        for (const [id, was] of on) { ai[id].on = was; ai[id].job = null; } // the look-ahead may hold objects the restore replaced
+        aiSaveBusy = false;
+    }
+}
+function aiSaveSearch(me) { // at most one imagined future per tick, so the game does not stutter
+    const next = aiSaveNext[me.id];
+    if (next === undefined || next === null) {
+        if (aiSaveClock % Math.max(6, Math.round(AI_SAVE_EVERY))) return;
+        const plan = aiSavePlans[me.id];
+        if (!aiSaveTry(me, plan ? plan.move : null)) { aiSaveNext[me.id] = 0; aiSaveStats.searches++; }
+        return;
+    }
+    const move = AI_SAVE_MOVES[next];
+    if (aiSaveTry(me, move)) {
+        aiSavePlans[me.id] = { move, t: 0 };
+        aiSaveNext[me.id] = null;
+        aiSaveStats.found++;
+    } else
+        aiSaveNext[me.id] = next + 1 < AI_SAVE_MOVES.length ? next + 1 : null;
+}
+function aiSaveThink() { // called at the top of update()
+    if (!AI_SAVE_ON) return;
+    if (aiSaveBusy || pause > 0 || over || pick.on || typeof saveState !== 'function' || (typeof campaignOn === 'function' && campaignOn())) {
+        if (!aiSaveBusy) aiSavePlans.length = aiSaveNext.length = 0;
+        return;
+    }
+    aiSaveClock++;
+    for (const me of players) {
+        if (!ai[me.id].on || !me.alive || me.sim || !aiPlannerProfile(me)) { aiSavePlans[me.id] = aiSaveNext[me.id] = null; continue; }
+        const restore = aiGeneApply(me);
+        try {
+            const goalSide = aiLeft(me.team) ? -1 : 1; // the way the ball flies when heading for this AI's own goal
+            const danger = Math.hypot(ball.vx, ball.vy) > 150 && (Math.hypot(ball.x - me.x, ball.y - me.y) < AI_SAVE_RANGE || ball.vx * goalSide > 150);
+            if (!danger) aiSavePlans[me.id] = aiSaveNext[me.id] = null;
+            else aiSaveSearch(me);
+        } finally { if (restore) restore(); }
+    }
 }

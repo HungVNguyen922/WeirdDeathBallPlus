@@ -16,6 +16,24 @@ mixin(Player, {
                 this.cd.awakened = AWAKENED_COOLDOWN;
         }
     },
+    // Awakened, and in a goal (or any way out of the arena): the player cannot die there. They are put back at their spawn point instead, with the point NOT conceded and everything else carried on
+    // (Awakened itself, cooldowns, the Echo copy, Thorns...). The rope is let go and they stop dead.
+    awakeRespawn() {
+        this.x = sidesSwapped ? W - this.sx : this.sx;
+        this.y = FLOOR_Y - this.r;
+        if (STG.deadly && STG.island) { // the floor kills: each side starts on top of its island (as in reset())
+            this.x = this.x < NETX ? NETX / 2 : NETX + NETX / 2;
+            this.y = ISLAND_Y - (ISLAND_H / 2 - LEDGE_T) - LEDGE_T - this.r - 1;
+        }
+        this.vx = this.vy = 0;
+        this.face = this.x < NETX ? 1 : -1;
+        this.rope = null;
+        this.pending = null;
+        this.onBall = false;
+        this.tball = null;
+        this.clinging = false;
+        this.surf = null;
+    },
     // Explode key press (instant): every other living player, and the death ball and every decoy, whose edge is within EXPLODE_R of our centre gets an ADDITIVE kick. The kick is stronger
     // the closer the body is (EXPLODE_KICK_MIN at the edge .. EXPLODE_KICK_MAX in the middle), and it follows the body's own motion where it has some (so it amplifies a swing / a shot) and
     // goes straight away from us where it has none. Starts the cooldown and the EXPLODE_WINDOW in which a death refunds it (checked in update(), rules.js). The AI's planning copies only
@@ -84,22 +102,29 @@ mixin(Player, {
         if (EXPLODE_CARRY)
             this.exploCarry = true;
     },
-    // Warp key press. No marker yet: drop one here. A marker and the cooldown is over: jump to it. A marker and the cooldown still running: move the marker to where you stand (free, as often as you like). Position only: vx / vy are untouched, so all momentum carries over.
-    // The grapple is kept: the rope stays on its pivot (or ball) and the normal tether rules take over from the new spot. netSide is refreshed so the net guard in step() does not drag us back across the net.
-    warpPress() {
-        if (!this.warp) {
-            this.warp = { x: this.x, y: this.y };
-            return;
+    // Warp key press. WEIGHT held: put the marker where you stand (free, any time, whatever the cooldown; again to move it). Weight not held: jump to a marker, if you have one and the cooldown is over.
+    // Position only: vx / vy are untouched, so all momentum carries over. The grapple is kept: the rope stays on its pivot (or ball) and the normal tether rules take over from the new spot.
+    // netSide is refreshed so the net guard in step() does not drag us back across the net. Returns true if it did something (an Echo copy that could not is handed back at once).
+    // viaEcho: this press is the Echo key's copy of Warp. It is a second, separate Warp: it places (and jumps to) its OWN marker (warpE) on its own cooldown, and with none of its own it
+    // jumps to the real one (and the other way round), so "weight + warp, then Echo" is a second jump that does not wait for the first.
+    warpPress(weight = !!this.keys.x, viaEcho = false) {
+        const own = viaEcho ? 'warpE' : 'warp', other = viaEcho ? 'warp' : 'warpE';
+        if (weight || (aiLegacyKeys(this) && (!this[own] || this.cd.warp > 0))) { // (the AI's bare press still places: see aiLegacyKeys)
+            this[own] = { x: this.x, y: this.y };
+            return true;
         }
-        if (this.cd.warp > 0) { // the teleport is on cooldown, but the spot can be recast freely
-            this.warp = { x: this.x, y: this.y };
-            return;
-        }
-        this.warpFx = { t: WARP_FX, ax: this.x, ay: this.y, bx: this.warp.x, by: this.warp.y };
-        this.x = this.warp.x;
-        this.y = this.warp.y;
-        this.warp = null;
+        const from = this[own] ? own : this[other] ? other : null;
+        if (!from || this.cd.warp > 0)
+            return false;
+        const m = this[from];
+        this.warpFx = { t: WARP_FX, ax: this.x, ay: this.y, bx: m.x, by: m.y };
+        this.x = m.x;
+        this.y = m.y;
+        this[from] = null;
         this.cd.warp = WARP_COOLDOWN;
         this.netSide = this.x < NETX ? 0 : 1;
+        return true;
     },
 });
+
+

@@ -1,3 +1,4 @@
+require('./ai-source.js');
 // Regression checks for urgent cross-arena loose-ball recovery.
 // Run: node js/test/ai-cross-arena-race-mobility-test.js
 const fs = require('fs');

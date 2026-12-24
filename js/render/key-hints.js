@@ -80,6 +80,10 @@ function iconGlyph(kind, x, y, color) { // little icons: grapple hook, kettlebel
             cx.moveTo(tx + Math.cos(a + 2.5) * 5, ty + Math.sin(a + 2.5) * 5); cx.lineTo(tx, ty); cx.lineTo(tx + Math.cos(a - 2.5) * 5, ty + Math.sin(a - 2.5) * 5);
         }
         cx.stroke();
+    } else if (kind === 'lightning') { // a bolt
+        cx.lineWidth = 2.6; cx.lineCap = 'round'; cx.lineJoin = 'round';
+        cx.moveTo(4, -12); cx.lineTo(-7, 2); cx.lineTo(0, 2); cx.lineTo(-4, 12); cx.lineTo(8, -4); cx.lineTo(1, -4); cx.closePath();
+        cx.stroke();
     } else if (kind === 'ascend') { // one tall peak with a snowy cap
         cx.lineWidth = 2.6; cx.lineCap = 'round'; cx.lineJoin = 'round';
         cx.moveTo(-15, 11); cx.lineTo(0, -11); cx.lineTo(15, 11); cx.closePath();
@@ -296,7 +300,7 @@ function drawKeyHints() {
         const n = actions.length, S = n >= 5 ? 30 : n === 4 ? 36 : 40, step = n >= 5 ? 35 : n === 4 ? 42 : 46, h = S / 2; // more caps are a little smaller so they still fit on the wall
         actions.forEach(([kind, label, on, spec, which], i) => {
             const kx = x + (i - (n - 1) / 2) * step, yy = keyCap(kx, HINT_ACT_Y, S, col, on, false);
-            const slotOf = spec === sp ? 0 : 1; // which of the player's specials this cap is (only meaningful when spec is set)
+            const slotOf = actIdx[i] === 3 ? 1 : 0; // which of the player's specials this cap is (by position: an Echo copy of the other slot's special is the same object, so it cannot be told by identity)
             cx.globalAlpha = spec && spec.id === 'dash' && (which === 2 ? !p.dash2Ready && p.cd.dash2 <= 0 : !p.dashReady && p.cd.dash <= 0) ? 0.3 : 1; // the dash icon dims while its once-per-trip charge is used up
             iconGlyph(kind, kx, yy - 2, on ? '#0b0e12' : '#e8e8e4');
             cx.globalAlpha = 1;

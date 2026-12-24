@@ -52,7 +52,7 @@ function saveState() {
         return o;
     };
     return {
-        score: [...score], pause, over, msg, teamSize, echoLast,
+        score: [...score], pause, over, msg, teamSize, echoLast, lightning: cloneData(lightning),
         saw: { t: saw.t, v: saw.v },
         quakeFx: { t: quakeFx.t, x: quakeFx.x, s: quakeFx.s },
         padFlash: [...padFlash],
@@ -77,6 +77,11 @@ function saveState() {
 function loadState(s) {
     score = [...s.score];
     echoLast = s.echoLast || null;
+    clearLightning();
+    if (s.lightning) {
+        lightning.seq = s.lightning.seq;
+        lightning.strikes.push(...cloneData(s.lightning.strikes));
+    }
     pause = s.pause;
     over = s.over;
     msg = s.msg;

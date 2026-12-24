@@ -10,14 +10,17 @@ function fresh() {
     sim.run('pause = 0; players[0].cd.warp = 0'); // skip the opening cooldown unless a test wants it
     return sim;
 }
-const press = (sim, n = 1) => { sim.run('players[0].keys.sp = true'); for (let i = 0; i < n; i++) sim.tick(); sim.run('players[0].keys.sp = false'); sim.tick(); };
+const press = (sim, n = 1, wt = false) => { sim.run(`players[0].keys.x = ${wt}; players[0].keys.sp = true`); for (let i = 0; i < n; i++) sim.tick(); sim.run('players[0].keys.sp = false; players[0].keys.x = false'); sim.tick(); }; // wt: weight held = place the marker
+const place = sim => press(sim, 1, true);
 const P = (sim, expr) => sim.run('players[0].' + expr);
 
-// 1. first press places a marker where you stand, no cooldown is spent
+// 1. weight + press places a marker where you stand, no cooldown is spent (a plain press with no marker does nothing)
 {
     const sim = fresh();
     sim.run('players[0].x = 200; players[0].y = 300; players[0].vx = 0; players[0].vy = 0');
     press(sim);
+    check(P(sim, 'warp') === null, 'a plain press with no marker does nothing');
+    place(sim);
     const w = P(sim, 'warp');
     check(!!w && Math.abs(w.x - 200) < 1 && Math.abs(w.y - 300) < 80, `press 1 places a marker at the player (${w && w.x.toFixed(1)}, ${w && w.y.toFixed(1)})`);
     check(P(sim, 'cd.warp') === 0, 'placing costs no cooldown');
@@ -27,7 +30,7 @@ const P = (sim, expr) => sim.run('players[0].' + expr);
 {
     const sim = fresh();
     sim.run('players[0].x = 200; players[0].y = 200; players[0].vx = 0; players[0].vy = 0');
-    press(sim);
+    place(sim);
     const w = P(sim, 'warp');
     sim.run('players[0].x = 600; players[0].y = 150; players[0].vx = 240; players[0].vy = -90');
     sim.run('players[0].keys.sp = true');
@@ -42,14 +45,16 @@ const P = (sim, expr) => sim.run('players[0].' + expr);
     const WCD = sim.run('WARP_COOLDOWN'); // (read, not hard-coded, so tuning it does not break the test)
     check(Math.abs(P(sim, 'cd.warp') - WCD) < 0.05, `cooldown is ${WCD} s (${P(sim, 'cd.warp').toFixed(2)})`);
     // cooldown blocks a re-teleport, but a new marker can still be placed
-    press(sim);
+    place(sim);
     check(!!P(sim, 'warp'), 'a new marker can be placed while the cooldown runs');
     sim.run('players[0].x = 400; players[0].y = 100');
+    place(sim);
+    sim.run('players[0].x = 700; players[0].y = 100');
     press(sim);
-    check(!!P(sim, 'warp') && Math.abs(P(sim, 'x') - 400) < 20, 'a second teleport during the cooldown does nothing');
-    check(Math.abs(P(sim, 'warp.x') - 400) < 20 && Math.abs(P(sim, 'warp.y') - 100) < 80, 'pressing during the cooldown moves the marker to where you stand');
+    check(Math.abs(P(sim, 'x') - 700) < 20 && !!P(sim, 'warp'), 'a plain press during the cooldown does not teleport');
+    check(Math.abs(P(sim, 'warp.x') - 400) < 20 && Math.abs(P(sim, 'warp.y') - 100) < 80, 'weight + press during the cooldown moves the marker to where you stood');
     sim.run('players[0].x = 250; players[0].y = 200');
-    press(sim);
+    place(sim);
     check(Math.abs(P(sim, 'warp.x') - 250) < 20 && P(sim, 'cd.warp') > 0, 'and it can be moved again and again while the cooldown runs, without costing anything');
     for (let i = 0; i < (WCD + 0.1) * 120; i++) sim.tick();
     check(P(sim, 'cd.warp') === 0, `cooldown runs out after ${WCD} s`);
@@ -59,7 +64,7 @@ const P = (sim, expr) => sim.run('players[0].' + expr);
 {
     const sim = fresh();
     sim.run('players[0].x = 250; players[0].y = 500; players[0].vx = 0; players[0].vy = 0');
-    press(sim);
+    place(sim);
     sim.run('players[0].x = 200; players[0].y = 480; players[0].vx = 100; players[0].vy = 0; ball.x = 800; ball.y = 100; ball.vx = ball.vy = 0');
     sim.run('players[0].keys.z = true');
     for (let i = 0; i < 40; i++) sim.tick();
@@ -72,7 +77,7 @@ const P = (sim, expr) => sim.run('players[0].' + expr);
 {
     const sim = fresh();
     sim.run('players[0].x = 260; players[0].y = 500; players[0].vx = 0; players[0].vy = 0');
-    press(sim);
+    place(sim);
     sim.run('players[0].x = 200; players[0].y = 480; players[0].vx = 100; players[0].vy = 0; ball.x = 280; ball.y = 440; ball.vx = ball.vy = 0');
     sim.run('players[0].keys.z = true');
     for (let i = 0; i < 40; i++) sim.tick();
@@ -86,7 +91,7 @@ const P = (sim, expr) => sim.run('players[0].' + expr);
 {
     const sim = fresh();
     sim.run('players[0].x = 700; players[0].y = 550; players[0].vx = 0; players[0].vy = 0');
-    press(sim);
+    place(sim);
     sim.run('players[0].x = 100; players[0].y = 550; players[0].netSide = 0'); // walked there legitimately: the net guard knows we are on the left
     for (let i = 0; i < 5; i++) sim.tick();
     press(sim);
@@ -98,7 +103,7 @@ const P = (sim, expr) => sim.run('players[0].' + expr);
 {
     const sim = fresh();
     sim.run('players[0].x = 300; players[0].y = 300');
-    press(sim);
+    place(sim);
     const snap = JSON.parse(JSON.stringify(sim.save()));
     sim.run('players[0].warp = null');
     sim.load(snap);
@@ -107,11 +112,46 @@ const P = (sim, expr) => sim.run('players[0].' + expr);
     sim.tick();
     check(P(sim, 'warp') === null, 'swapping to another special clears the marker');
     sim.run("players[0].special = 'warp'");
-    press(sim);
+    place(sim);
     sim.run('players[0].reset()');
     check(P(sim, 'warp') === null, 'a new round clears the marker');
     check(Math.abs(P(sim, 'cd.warp') - sim.run('WARP_COOLDOWN')) < 0.01, 'a new round starts with the full cooldown (START_CD), like every other special');
 }
 
+// 6. Echo: weight + warp, then Echo gives a second, separate Warp (its own marker, its own cooldown)
+{
+    const sim = fresh();
+    sim.run("players[0].special2 = 'echo'; players[0].dual = true; players[0].cd.echo = 0");
+    const pe = (wt, n = 1) => { sim.run(`players[0].keys.x = ${wt}; players[0].keys.sp2 = true`); for (let i = 0; i < n; i++) sim.tick(); sim.run('players[0].keys.sp2 = false; players[0].keys.x = false'); sim.tick(); };
+    sim.run('players[0].x = 200; players[0].y = 300; players[0].vx = 0; players[0].vy = 0');
+    place(sim);
+    check(sim.run('echoLast') === 'warp', 'placing the marker with weight + warp is what Echo sees');
+    sim.run('players[0].x = 500; players[0].y = 300');
+    pe(true);
+    check(!!P(sim, 'warpE') && Math.abs(P(sim, 'warpE.x') - 500) < 20 && Math.abs(P(sim, 'warp.x') - 200) < 20, 'weight + Echo places the copy\'s own marker; the real one stays put');
+    sim.run('players[0].x = 800; players[0].y = 300');
+    for (let i = 0; i < 60; i++) sim.tick(); // the copy hands the slot back
+    check(P(sim, 'special2') === 'echo' && !!P(sim, 'warpE'), 'the slot is Echo again and the copy\'s marker is kept');
+    pe(false);
+    check(Math.abs(P(sim, 'x') - 500) < 20 && P(sim, 'warpE') === null && !!P(sim, 'warp'), 'Echo warps to its own marker, leaving the real marker');
+    check(P(sim, 'cd.warp') > 0 || sim.run('players[0].echo') !== null, 'the copy took a cooldown of its own');
+    sim.run('players[0].x = 900; players[0].y = 300');
+    press(sim);
+    check(Math.abs(P(sim, 'x') - 200) < 20, 'the real Warp still jumps to the real marker (its own cooldown was not spent)');
+}
+// 7. Echo with no marker of its own jumps to the real one
+{
+    const sim = fresh();
+    sim.run("players[0].special2 = 'echo'; players[0].dual = true; players[0].cd.echo = 0");
+    sim.run('players[0].x = 200; players[0].y = 300; players[0].vx = 0; players[0].vy = 0');
+    place(sim);
+    sim.run('players[0].x = 700; players[0].y = 300');
+    sim.run('players[0].keys.sp2 = true'); sim.tick(); sim.run('players[0].keys.sp2 = false'); sim.tick();
+    check(Math.abs(P(sim, 'x') - 200) < 20 && P(sim, 'warp') === null, 'Echo (no marker of its own) warps to the real marker straight away');
+    check(P(sim, 'cd.warp') > 0 || !!sim.run('players[0].echo'), 'on the copy\'s cooldown');
+}
+
 console.log(fails ? `\n${fails} FAILURE(S)` : '\nall good');
 process.exit(fails ? 1 : 0);
+
+

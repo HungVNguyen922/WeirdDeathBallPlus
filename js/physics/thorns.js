@@ -84,12 +84,16 @@ function thornsStep() {
     }
     for (const p of players)
         if (p.alive && p.thornT > 0 && p.thornsAtScoreLine(1 - p.thornsEnemyGoal())) { // the score line of your OWN goal: the same trip the other way, and it only kills you (the other team scores, as for any death)
+            if (p.awakeT > 0 && !p.sim) { // (Awakened cannot die in a goal: back to the spawn point, nothing conceded, spikes still out)
+                p.awakeRespawn();
+                continue;
+            }
             thornsKill(p);
             p.thornT = 0;
         }
     for (const p of players)
         if (p.alive && p.thornT > 0 && p.thornsAtScoreLine()) {
-            if (p.thornFree) { // (a skill: the goal does not cost your life, only the spikes)
+            if (p.thornFree || p.awakeT > 0) { // (a skill, or Awakened: the goal does not cost your life, only the spikes: +1 for your team and nothing for theirs)
                 p.setThorns(false);
                 thornsFree = p.team;
             } else {

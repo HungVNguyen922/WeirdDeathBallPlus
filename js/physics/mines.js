@@ -3,7 +3,7 @@
 // Tuning numbers live in constants.js (MINE_*).
 //
 // HOW IT PLAYS: press the special key and a mine is planted on the nearest surface 1 s later (nothing floats: no surface within MINE_REACH of you means nothing happens). Up to MINE_MAX
-// mines per player. Mines planted within MINE_STACK_R of one of your own join it: a stack of n is one mine that counts n times (and kicks exponentially harder). Hold the special key and press WEIGHT to blow them all up:
+// mines per player. Mines planted within MINE_STACK_R of one of your own join it: a stack of n is one mine that counts n times (and kicks exponentially harder). Hold WEIGHT and press the special key to blow them all up:
 // every player, the death ball, every decoy and every arrow within MINE_R of a mine is pushed away from it, n times as hard for a stack, and the pushes of all your nearby mines add up.
 const mines = []; // { id, x, y, lift, nx, ny, n, owner, team, flash }  y is the surface point WITHOUT the seesaw offset; lift says which part of the seesaw carries it; (nx, ny) points out of the surface
 let mineSeq = 0;  // last mine id handed out (saved, so a rollback hands out the same ids)
@@ -148,13 +148,16 @@ function detonateMines(p, sel = null) {
 function stepMines() { // once per tick, after the bodies have moved
     for (const m of mines)
         m.flash = Math.max(0, (m.flash || 0) - DT / MINE_FX);
+    // A human's detonation is weight held + the mines key (startAbility, physics/player-casts.js). The AI still does it the old way: special held, then a fresh press of weight.
     for (const p of players) {
         const wt = !!p.keys.x, press = wt && !p.minePrevX, held = p.slots().some(([key, id]) => id === 'mines' && p.keys[key]);
         p.minePrevX = wt;
+        if (!aiLegacyKeys(p))
+            continue;
         const sel = held && press ? mineSelection(p) : null;
-        if (p.alive && held && press && !(sel && !sel.length) && detonateMines(p, sel)) { // (an arrow that points at none of your mines blows nothing up)
+        if (p.alive && held && press && !(sel && !sel.length) && detonateMines(p, sel)) {
             for (const c of p.casts.filter(c => c.type === 'mine'))
-                p.endCast(c); // a plant that was in progress is dropped
+                p.endCast(c);
             p.cd.mines = MINE_COOLDOWN;
         }
     }

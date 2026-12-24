@@ -1,3 +1,4 @@
+require('./ai-source.js');
 'use strict';
 // Source-level regression checks for the cross-arena ball-race controller.
 // These guard the arbitration/execution contract; they are not a physics simulation.

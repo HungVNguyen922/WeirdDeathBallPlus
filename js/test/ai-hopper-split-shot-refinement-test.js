@@ -1,3 +1,4 @@
+require('./ai-source.js');
 // Regression checks for Hopper transit, Split's grapple-range tradeoff, and weak aerial releases.
 // Run: node js/test/ai-hopper-split-shot-refinement-test.js
 const fs = require('fs');

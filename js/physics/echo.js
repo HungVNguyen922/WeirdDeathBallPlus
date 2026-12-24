@@ -55,9 +55,9 @@ mixin(Player, {
     // Every tick (stepCasts): the copy runs out when its cooldown has run its course, or at once if it never started.
     echoStep() {
         const pc = !!this.pcast, sc = !!this.scast; // Portal and Swap are held-key specials run by their own steps (portals.js, swap.js), not by startAbility: notice their cast beginning
-        if (pc && !this.pcWas)
+        if (pc && !this.pcWas && !this.sim)
             echoNote('portal');
-        if (sc && !this.scWas)
+        if (sc && !this.scWas && !this.sim)
             echoNote('swap');
         this.pcWas = pc;
         this.scWas = sc;
@@ -72,7 +72,7 @@ mixin(Player, {
         }
         if (this.cd[e.id] > 0)
             e.seen = true;
-        const busy = this.casts.length > 0 || this.awakeT > 0 || this.thornT > 0 || this.smokeT > 0 || pc || sc || this.swapTo >= 0;
+        const busy = this.casts.length > 0 || this.hopT > 0 || this.clinging || this.awakeT > 0 || this.thornT > 0 || this.smokeT > 0 || pc || sc || this.swapTo >= 0;
         if ((e.seen && this.cd[e.id] <= 0 && !busy) || (!e.seen && e.t > ECHO_GRACE && !busy) || e.t > ECHO_MAX_T || !this.alive)
             this.echoEnd();
     },

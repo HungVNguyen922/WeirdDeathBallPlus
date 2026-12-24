@@ -1,3 +1,4 @@
+require('./ai-source.js');
 // Regression checks for emergency swaps, decoy clearing, strategic Split, Hopper exits, and sustained invasions.
 // Run: node js/test/ai-pressure-defense-cleanup-test.js
 const fs = require('fs');

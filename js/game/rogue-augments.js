@@ -1,4 +1,4 @@
-// ROGUELIKE AUGMENTS - the special-specific skill-tree effects (the numbers live in ROGUE_PERKS, game/rogue.js; rogueRecalc() puts them in rogue.mods.fx). Nothing in the physics files is edited:
+    // ROGUELIKE AUGMENTS - the special-specific skill-tree effects (the numbers live in ROGUE_PERKS, game/rogue.js; rogueRecalc() puts them in rogue.mods.fx). Nothing in the physics files is edited:
 // everything here is done from rogueAugTick() (called once per live tick of a fight, from rogueTick) or by wrapping Player.prototype.explode when a run starts.
 //   DASH        dashInv: you cannot be hurt while dashing (and a moment after).
 //   EXPLODE     chain: your arrows, boomerangs, orbiters and decoys detonate with it.   echo: the blast fires again a moment later.   (rogueBlast = the Explode blast, centred anywhere)
@@ -83,6 +83,7 @@ function rogueBlast(owner, x, y, power = 1, skip = null) {
 // Everything of yours that can go off with an Explode: arrows (stuck ones too), boomerangs, orbiters, and your decoys.
 const rogueChainSources = me => [...projectiles.filter(p => p.owner === me && (p.type === 'arrow' || p.type === 'boomerang' || p.type === 'orbiter')), ...decoys.filter(d => d.owner === me && !d.swarm && !d.dead)].slice(0, 8);
 function rogueOnExplode(me, fx) { // Player.explode was just called for a player who has perks (seat 0 of the Ascent, or anyone with Ascend)
+    fx = fx || (typeof rogueFxOf === 'function' ? rogueFxOf(me) : null); if (!fx) return;
     if (fx.over)
         rogueBlast(me, me.x, me.y, fx.over);
     if (fx.concuss)
