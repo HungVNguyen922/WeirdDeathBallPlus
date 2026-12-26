@@ -60,6 +60,7 @@ function saveState() {
         sidesSwapped, swapAt, swapOn, continuousOn, twoSpecials, swapBanner,
         stageOn, stage: cloneData(stage), // the stage augments toggle, and where the loop is (the geometry is rebuilt from it in loadState)
         stageId: STG.id,
+        dungeon: dungeonOn() ? cloneData(dungeon.rw ? { ...dungeon, rw: { ...dungeon.rw, items: dungeon.rw.items.map(i => ({ ...i, p: { id: i.p.id } })) } } : dungeon) : undefined, // (a player object can loop back on itself)
         inMatch: players.map(p => p.id), // who is in the current match, in order
         players: allPlayers.map(p => (players.includes(p) ? player(p) : null)), // players that are not in the match are not sent: they are idle, and they were half of every 1v1 snapshot
         ball: body(ball),
@@ -101,6 +102,16 @@ function loadState(s) {
     continuousOn = !!s.continuousOn;
     stageOn = !!s.stageOn;
     Object.assign(stage, { i: 0, dir: 0, flip: 1, cd: 0, fx: 0, why: '', chain: 0, chainT: 0, joustT: 0, joustFired: false, seed: 0, n: 0 }, s.stage ? cloneData(s.stage) : {});
+    if (s.dungeon) { // before stageApply: the room terrain depends on it
+        Object.assign(dungeon, cloneData(s.dungeon));
+        if (dungeon.rw)
+            for (const i of dungeon.rw.items)
+                i.p = allPlayers[i.p.id];
+        for (const k of ['pos', 'start', 'boss']) // these point at cells of the grid, not copies
+            if (dungeon[k])
+                dungeon[k] = dgCell(dungeon[k].x, dungeon[k].y);
+    } else if (dungeonOn())
+        Object.assign(dungeon, { on: false, phase: 'none' });
     stageApply(false); // rebuild the arena for that stage (the balls and ropes below come from the snapshot itself)
     swapBanner = s.swapBanner === undefined ? 0 : s.swapBanner;
     twoSpecials = !!s.twoSpecials;

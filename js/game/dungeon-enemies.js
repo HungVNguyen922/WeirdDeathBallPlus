@@ -18,7 +18,8 @@ const DG_TYPES = {
 function dgSpawnEnemies(cell) {
     const d = dungeon, list = d.minions;
     if (cell.kind === 'boss') {
-        list.push(dgMake('warden', W / 2, 220));
+        d.beams = [];
+        list.push(dgMake(dgPick(Object.keys(DG_BOSS)), W / 2, 220)); // a random animal
         return;
     }
     const depth = cell.depth, tier = depth >= 5 ? 3 : depth >= 3 ? 2 : 1;
@@ -46,7 +47,7 @@ function dgMake(type, x, y) {
 const dgTarget = m => {
     let best = null, bd = 1e9;
     for (const p of players)
-        if (p.alive && !p.dgOut) {
+        if (p.alive && !p.dgOut && !(p.smokeT > 0)) { // smoke: they lose sight of you
             const dd = Math.hypot(p.x - m.x, p.y - m.y);
             if (dd < bd) { bd = dd; best = p; }
         }
@@ -147,7 +148,7 @@ function dgWardenAI(m, tg) { // the placeholder boss: drifts, fires pellet rings
 }
 function dgBossGoal() { // a goal on the boss: -2 HP, the ball goes back up
     const d = dungeon, m = d.minions.find(q => q.boss);
-    if (m && !m.shield && !(m.goalT > 0)) {
+    if (m && !m.shield && !(m.lock > 0) && !(m.goalT > 0)) {
         m.hp -= 2;
         m.flash = 0.4;
         m.goalT = 1.5;
@@ -175,7 +176,11 @@ function dgEnemiesStep() {
         if (m.goalT !== undefined) m.goalT -= DT;
         const tg = dgTarget(m);
         m.hitWall = false;
-        dgMinionAI(m, tg);
+        if (!(m.daze > 0))
+            (DG_BOSS[m.type] ? dgBossAI : dgMinionAI)(m, tg);
+        dgSpecialHits(m);
+        if (m.hp <= 0)
+            continue;
         m.x += m.vx * DT;
         m.y += m.vy * DT;
         const x0 = m.r + 4, x1 = W - m.r - 4, y0 = m.r + 4, y1 = FLOOR_Y - m.r - 4;
@@ -194,7 +199,7 @@ function dgEnemiesStep() {
             if (vn < 0) {
                 ball.vx -= 1.8 * vn * nx;
                 ball.vy -= 1.8 * vn * ny;
-                if (!m.shield && sp >= DG_HIT_V && m.hitT <= 0) {
+                if (!m.shield && (!DG_BOSS[m.type]?.weak || DG_BOSS[m.type].weak(nx, ny)) && sp >= DG_HIT_V && m.hitT <= 0) {
                     m.hp -= 1;
                     m.hitT = m.boss ? 0.5 : DG_HIT_GAP;
                     m.flash = 0.25;
@@ -210,9 +215,9 @@ function dgEnemiesStep() {
                 continue;
             const hit = Math.hypot(p.x - m.x, p.y - m.y) < p.r + m.r;
             if (hit) {
-                if ((m.type === 'boar' || m.type === 'warden') && m.st === 'charge')
+                if ((m.type === 'boar' || m.boss) && m.st === 'charge')
                     dgHurt(p, 'kill');
-                else if (m.type === 'slime' || m.type === 'warden' || m.type === 'boar') {
+                else if (m.type === 'slime' || m.boss || m.type === 'boar') {
                     if (dgHurt(p, 'stun')) { const a = Math.atan2(p.y - m.y, p.x - m.x); p.vx += Math.cos(a) * 220; p.vy += Math.sin(a) * 220; }
                 }
             }

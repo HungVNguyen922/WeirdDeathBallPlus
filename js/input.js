@@ -108,11 +108,13 @@ function setKey(e, v) {
     if (v && key === 'Escape')
         closeSpecialMenu();
     const digit = /^Digit([1-4])$/.exec(e.code); // top-row 1-4 toggle each player's AI (3 and 4 only exist in 2v2)
-    if (v && !e.repeat && digit && +digit[1] <= players.length)
+    if (v && !e.repeat && digit && +digit[1] <= players.length && !dungeonOn())
         setAI(+digit[1] - 1, !ai[+digit[1] - 1].on);
     if (v && !e.repeat && key === 't')
         setTeams(teamSize === 2 ? 1 : 2);
-    if (v && key === 'r' && !campaignOn()) // (no restart in the middle of a campaign run)
+    if (v && !e.repeat && key === 'm' && dungeonOn())
+        typeof net !== 'undefined' && net.on ? net.dungeonMap() : dungeonToggleMap();
+    if (v && key === 'r' && !campaignOn() && !dungeonOn()) // (no restart in the middle of a campaign run)
         resetMatch();
 }
 window.addEventListener('keydown', e => setKey(e, true));
