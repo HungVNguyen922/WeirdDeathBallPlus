@@ -128,7 +128,7 @@ function drawPaintWalls() {
                 paintBlob(s.brk.x + Math.cos(a) * d, s.brk.y + Math.sin(a) * d, 1.2 + 3 * paintHash(seed + 8, i) * f, seed + i, PAINT_INK_RGB, 0.9 * f);
             }
             cx.strokeStyle = 'rgba(' + PAINT_WASH_RGB + ',' + 0.55 * f + ')'; cx.lineWidth = 2 + 4 * f; // the slight blast
-            cx.beginPath(); cx.arc(s.brk.x, s.brk.y, PAINT_BLAST_R * Math.sqrt(t), 0, 7); cx.stroke();
+            cx.beginPath(); cx.arc(s.brk.x, s.brk.y, PAINT_BLAST_R * (s.reach || 1) * Math.sqrt(t), 0, 7); cx.stroke();
             continue;
         }
         const fadeOut = Math.max(0, Math.min(1, s.life / 1)); // the last second: it fades away
@@ -137,7 +137,7 @@ function drawPaintWalls() {
             const k = 1 - wet;
             for (const q of paintBlastPoints(s.pts)) {
                 cx.strokeStyle = 'rgba(' + PAINT_WASH_RGB + ',' + 0.6 * wet + ')'; cx.lineWidth = 1.5 + 3.5 * wet;
-                cx.beginPath(); cx.arc(q[0], q[1], PAINT_BLAST_R * (0.25 + 0.75 * Math.sqrt(k)), 0, 7); cx.stroke();
+                cx.beginPath(); cx.arc(q[0], q[1], PAINT_BLAST_R * (s.reach || 1) * (0.25 + 0.75 * Math.sqrt(k)), 0, 7); cx.stroke();
             }
         }
     }
@@ -167,7 +167,7 @@ function drawPaintFx() {
         }
         cx.restore();
         // the ink bar above the painter's head: what is left in the tank
-        const left = Math.max(0, Math.min(1, c.ink / PAINT_INK)), bw = 46, bh = 7, bx = p.x - bw / 2, by = p.y - p.r - 20, low = left < 0.2;
+        const left = Math.max(0, Math.min(1, c.ink / (c.ink0 || PAINT_INK))), bw = 46, bh = 7, bx = p.x - bw / 2, by = p.y - p.r - 20, low = left < 0.2;
         cx.save();
         cx.fillStyle = 'rgba(226,214,190,.22)';
         cx.beginPath(); cx.roundRect(bx, by, bw, bh, 3.5); cx.fill();

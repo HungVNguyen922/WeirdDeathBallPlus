@@ -32,8 +32,9 @@ function katanaFrame(ox, oy, ux, uy, fn) {
     cx.restore();
 }
 // WAIT (f: 0 -> 1 over KATANA_DELAY): the band starts HOLLOW, just its two edges, then floods with colour from you outward; a pulse of energy rides the flood front and reaches the far end as the cut lands.
-function katanaWaitFx(c, f) {
-    const hw = KATANA_FULL_W, L = KATANA_GLOBAL, front = L * f, pulse = 0.5 + 0.5 * Math.sin(performance.now() / 1000 * 40);
+function katanaWaitFx(c, f, hw) {
+    hw = hw || KATANA_FULL_W;
+    const L = KATANA_GLOBAL, front = L * f, pulse = 0.5 + 0.5 * Math.sin(performance.now() / 1000 * 40);
     katanaFrame(c.ox, c.oy, c.ux, c.uy, () => {
         cx.globalCompositeOperation = 'lighter';
         cx.strokeStyle = `rgba(155,231,255,${0.55 + 0.35 * f})`; cx.lineWidth = 2; // the hollow outline
@@ -93,7 +94,7 @@ function katanaSliceFx(fx, f) {
 function drawKatanaFx() {
     const now = performance.now() / 1000;
     for (const p of players) {
-        const col = p.team === 0 ? '#42a5f5' : '#ef5350';
+        const col = p.team === 0 ? '#42a5f5' : '#ef5350', KD = katanaDims(p);
         for (const c of p.casts || []) {
             if (!p.alive)
                 continue;
@@ -106,13 +107,13 @@ function drawKatanaFx() {
                 if (dirOn) {
                     const m = Math.hypot(c.hx, c.hy), ux = c.hx / m, uy = c.hy / m, a = 1;
                     if (full) { // the global line: faint, pulsing, all the way across
-                        cx.globalAlpha = (0.12 + 0.1 * pulse) * a; cx.strokeStyle = '#ffffff'; cx.lineWidth = KATANA_FULL_W * 2; cx.lineCap = 'butt'; // the area it will cut: 1.25 PL thick
+                        cx.globalAlpha = (0.12 + 0.1 * pulse) * a; cx.strokeStyle = '#ffffff'; cx.lineWidth = KD.fw * 2; cx.lineCap = 'butt'; // the area it will cut: 1.25 PL thick
                         cx.beginPath(); line(p.x, p.y, p.x + ux * KATANA_GLOBAL, p.y + uy * KATANA_GLOBAL); cx.stroke();
                         cx.globalAlpha = (0.4 + 0.3 * pulse) * a; cx.lineWidth = 1.5; cx.setLineDash([10, 8]); // and its edges
-                        for (const sg of [1, -1]) { cx.beginPath(); line(p.x - uy * KATANA_FULL_W * sg, p.y + ux * KATANA_FULL_W * sg, p.x - uy * KATANA_FULL_W * sg + ux * KATANA_GLOBAL, p.y + ux * KATANA_FULL_W * sg + uy * KATANA_GLOBAL); cx.stroke(); }
+                        for (const sg of [1, -1]) { cx.beginPath(); line(p.x - uy * KD.fw * sg, p.y + ux * KD.fw * sg, p.x - uy * KD.fw * sg + ux * KATANA_GLOBAL, p.y + ux * KD.fw * sg + uy * KATANA_GLOBAL); cx.stroke(); }
                         cx.setLineDash([]);
                     }
-                    katanaBlade(p.x + ux * (p.r - 2), p.y + uy * (p.r - 2), ux, uy, KATANA_RANGE - p.r + 2 - 9, col, a * (0.55 + 0.45 * pow));
+                    katanaBlade(p.x + ux * (p.r - 2), p.y + uy * (p.r - 2), ux, uy, KD.range - p.r + 2 - 9, col, a * (0.55 + 0.45 * pow));
                 } else {
                     cx.globalAlpha = 0.5; cx.lineWidth = 1.5; cx.setLineDash([3, 4]);
                     cx.beginPath(); cx.arc(p.x, p.y, p.r + 14, 0, 7); cx.stroke();
@@ -120,8 +121,8 @@ function drawKatanaFx() {
                 }
                 cx.restore();
             } else if (c.type === 'katanaS') { // a full charge waiting to land: an empty outline, flooded with colour by a pulse of energy racing down it
-                katanaWaitFx(c, 1 - Math.max(0, c.delay) / KATANA_DELAY);
-                katanaBlade(c.ox + c.ux * (p.r - 2), c.oy + c.uy * (p.r - 2), c.ux, c.uy, KATANA_RANGE - p.r + 2 - 9, col, 1);
+                katanaWaitFx(c, 1 - Math.max(0, c.delay) / KATANA_DELAY, KD.fw);
+                katanaBlade(c.ox + c.ux * (p.r - 2), c.oy + c.uy * (p.r - 2), c.ux, c.uy, KD.range - p.r + 2 - 9, col, 1);
             }
         }
         const fx = p.katFx;
@@ -147,3 +148,5 @@ function drawKatanaFx() {
         }
     }
 }
+
+

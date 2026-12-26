@@ -476,7 +476,8 @@ function __setKeys(i, bits) {
                 this.kfBase = state.players.map(p => (p ? fieldStrings(p) : null));
             }
             const out = (c, ack, skip = false) => {
-                if (skip || c.backlog() > SNAP_BACKLOG) { // not keeping up (or a spectator's skipped turn): keep its effects for the next one it gets
+                const slow = !c.delta && n % 4 !== 0; // TEST: full-snapshot clients (the 3DS) get 5 Hz instead of 20
+                if (skip || slow || c.backlog() > SNAP_BACKLOG) { // not keeping up (or a spectator's skipped turn): keep its effects for the next one it gets
                     c.heldEv = (c.heldEv || []).concat(evNew).slice(-80);
                     return;
                 }

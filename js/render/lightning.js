@@ -55,8 +55,8 @@ function lightCloud(x, charge, tm, full) { // the storm cloud: a few overlapping
     }
     cx.restore();
 }
-function lightColumn(x, up, fy, a, dashed, tm) { // the strike's hitbox as ONE shape (lightRegion in physics/lightning.js): the column and the disc at its end, hugging the ground
-    const pts = lightRegion({ x, up, fy });
+function lightColumn(x, up, fy, a, dashed, tm, w, cr) { // the strike's hitbox as ONE shape (lightRegion in physics/lightning.js): the column and the disc at its end, hugging the ground
+    const pts = lightRegion({ x, up, fy, w, cr });
     cx.beginPath();
     if (!pts.length)
         return;
@@ -73,13 +73,13 @@ function drawLightning() {
     cx.save();
     cx.lineCap = 'round'; cx.lineJoin = 'round';
     for (const p of clouds) { // the cloud and where it would strike
-        const c = p.casting('lightning'), charge = Math.min(1, c.held / LIGHTNING_CHARGE_T), full = charge >= 1, fy = lightFloorY(c.cx), up = !!c.up, pulse = 0.5 + 0.5 * Math.sin(tm / 90);
+        const c = p.casting('lightning'), charge = Math.min(1, c.held / LIGHTNING_CHARGE_T), D = lightDims(p), full = charge >= D.fullAt - 1e-9, fy = lightFloorY(c.cx), up = !!c.up, pulse = 0.5 + 0.5 * Math.sin(tm / 90);
         const a = 0.35 + 0.65 * charge;
-        lightColumn(c.cx, up, fy, a, true, tm);
+        lightColumn(c.cx, up, fy, a, true, tm, D.w, D.cr);
         cx.globalAlpha = 0.04 + 0.12 * charge + (full ? 0.08 * pulse : 0); cx.fillStyle = LIGHT_COL; cx.fill();
         cx.globalAlpha = 0.25 + 0.45 * charge + (full ? 0.2 * pulse : 0); cx.strokeStyle = LIGHT_COL; cx.lineWidth = full ? 2.4 : 1.8;
         cx.setLineDash([7, 6]); cx.lineDashOffset = (up ? 1 : -1) * tm / 40; cx.stroke(); cx.setLineDash([]); cx.lineDashOffset = 0;
-        const hw = LIGHTNING_W / 2; // chevrons running the way the strike will go
+        const hw = D.w / 2; // chevrons running the way the strike will go
         cx.strokeStyle = LIGHT_CORE; cx.lineWidth = 1.8;
         for (let i = 0; i < 6; i++) {
             const f = ((tm / 900 + i / 6) % 1), y = up ? fy - f * fy : f * fy, d = up ? -1 : 1;
@@ -98,14 +98,14 @@ function drawLightning() {
         }
     }
     for (const s of L.strikes) { // the strike
-        const f = 1 - s.t / LIGHTNING_FX_T, fade = Math.pow(1 - f, 1.6), capY = s.up ? 0 : s.fy, R = LIGHTNING_CAP_R;
-        lightColumn(s.x, s.up, s.fy, 1, false, tm);
+        const f = 1 - s.t / LIGHTNING_FX_T, fade = Math.pow(1 - f, 1.6), capY = s.up ? 0 : s.fy, R = s.cr || LIGHTNING_CAP_R;
+        lightColumn(s.x, s.up, s.fy, 1, false, tm, s.w, s.cr);
         cx.globalAlpha = 0.5 * fade * (s.full ? 1.2 : 1); cx.fillStyle = LIGHT_COL; cx.fill();
         cx.globalAlpha = Math.min(1, 1.3 * fade); cx.strokeStyle = LIGHT_CORE; cx.lineWidth = 2; cx.stroke();
         const y1 = s.up ? s.fy : 6, y2 = s.up ? 6 : s.fy, w = s.full ? 4.6 : 2.2 + 1.8 * s.charge, jt = Math.floor(tm / 40);
         for (let i = 0; i < (s.full ? 3 : 1); i++) // the bolt itself (a full charge has a second and a third, off to the sides)
             lightBolt(s.x + (i ? (i === 1 ? -1 : 1) * 14 : 0), y1, s.x + (i ? (i === 1 ? -1 : 1) * 8 : 0), y2, s.id * 7 + i * 31, jt, 12, Math.min(1, 1.6 * fade), i ? w * 0.6 : w, 3);
-        cx.save(); lightColumn(s.x, s.up, s.fy, 1, false, tm); cx.clip(); // (the shockwave and sparks stay inside the hit area, so on a slope they do not dig into it)
+        cx.save(); lightColumn(s.x, s.up, s.fy, 1, false, tm, s.w, s.cr); cx.clip(); // (the shockwave and sparks stay inside the hit area, so on a slope they do not dig into it)
         const rr = R * (0.45 + 0.55 * Math.min(1, f * 2.2)); // the shockwave where the end cap lands
         cx.globalAlpha = 0.9 * fade; cx.strokeStyle = LIGHT_COL; cx.lineWidth = 3.5 * (1 - f) + 1;
         cx.beginPath(); cx.arc(s.x, capY, rr, s.up ? 0 : Math.PI, s.up ? Math.PI : 2 * Math.PI); cx.stroke();

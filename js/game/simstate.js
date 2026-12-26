@@ -59,6 +59,7 @@ function saveState() {
         pick: cloneData(pick), pickFixed,
         sidesSwapped, swapAt, swapOn, continuousOn, twoSpecials, swapBanner,
         stageOn, stage: cloneData(stage), // the stage augments toggle, and where the loop is (the geometry is rebuilt from it in loadState)
+        stageId: STG.id,
         inMatch: players.map(p => p.id), // who is in the current match, in order
         players: allPlayers.map(p => (players.includes(p) ? player(p) : null)), // players that are not in the match are not sent: they are idle, and they were half of every 1v1 snapshot
         ball: body(ball),
