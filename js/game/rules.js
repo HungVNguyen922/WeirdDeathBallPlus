@@ -6,6 +6,7 @@ const SWAP_BANNER_T = 1.2; // seconds the "SIDE CHANGE" banner holds the game af
 const POINT_PAUSE = 1.6; // s the world holds still after a point (the goal celebration plays across it)
 const WIN_PAUSE = 4;     // s after the point that wins the match (the victory celebration plays across it)
 const FLEX_RESPAWN_T = 2; // sandbox: seconds before a dead player comes back
+const dungeonOn = () => typeof dungeon !== 'undefined' && dungeon.on; // the Dungeon mode (game/dungeon.js)
 const isSandbox = () => players.length > 0 && (!players.some(p => p.team === 0) || !players.some(p => p.team === 1)); // a team is empty: nothing to beat, nothing to score
 let swapBanner = 0; // > 0: the banner is showing and the world is frozen (counts down; part of the saved state)
 let swapAt = -1; // the score total the last swap happened at, so one total can only swap once (a double KO must not swap twice)
@@ -100,6 +101,10 @@ function pickStep() { // one physics step of an open pick screen
             pick.cur[id] = Math.max(0, PICK_LIST.indexOf(p.special));
             if (!pick.ready[id] && pick.t > 0.7 + 0.2 * id) {
                 p.special = aiPickSpecial(p);
+                if (twoSpecials && p.special !== 'fighter') { // the second key as well (it used to keep whatever it had, which is Plinko for a fresh player)
+                    const rest = AI_SPECIAL_POOL.filter(s => s !== p.special);
+                    p.special2 = rest[Math.floor(Math.random() * rest.length)];
+                }
                 pick.cur[id] = Math.max(0, PICK_LIST.indexOf(p.special));
                 pick.ready[id] = true;
             }
@@ -149,6 +154,7 @@ function pickStep() { // one physics step of an open pick screen
 }
 function setPickMode(on) { // the menu toggle: restarts the match, so the first pick screen comes up straight away
     if (campaignOn()) campaignAbort(); // changing the match type ends the campaign
+    if (dungeonOn()) dungeonStop(false);
     pickFixed = !!on;
     resetMatch();
 }
@@ -169,6 +175,7 @@ function equipSpecial(p, slot, id) {
 
 function setTwoSpecials(on) { // the menu toggle: restarts the match
     if (campaignOn()) campaignAbort(); // changing the match type ends the campaign
+    if (dungeonOn()) dungeonStop(false);
     twoSpecials = !!on;
     for (const p of allPlayers) {
         if (!twoSpecials && (p.special === 'fighter' || p.special2 === 'fighter')) {
@@ -183,11 +190,13 @@ function setTwoSpecials(on) { // the menu toggle: restarts the match
 
 function setContinuousMode(on) { // the menu toggle: restarts the match
     if (campaignOn()) campaignAbort(); // changing the match type ends the campaign
+    if (dungeonOn()) dungeonStop(false);
     continuousOn = !!on;
     resetMatch();
 }
 function setSwapMode(on) { // the menu toggle: restarts the match so the sides start the right way round
     if (campaignOn()) campaignAbort(); // changing the match type ends the campaign
+    if (dungeonOn()) dungeonStop(false);
     swapOn = !!on;
     resetMatch();
 }
@@ -292,12 +301,14 @@ function point(t, why) {
 }
 function setTeamSize(size) { // 1 = 1v1, 2 = 2v2: restarts the match
     if (campaignOn()) campaignAbort(); // changing the match type ends the campaign
+    if (dungeonOn()) dungeonStop(false);
     teamSize = size;
     layoutTeams(size);
     resetMatch();
 }
 function setRoster(ids, teams = ids.map(id => id % 2)) { // the online server and Flex: exactly these players, teams[k] = the team of ids[k]. Restarts the match
     if (campaignOn()) campaignAbort(); // changing the match type ends the campaign
+    if (dungeonOn()) dungeonStop(false);
     layoutRoster(ids, teams);
     teamSize = [0, 1].some(t => players.filter(p => p.team === t).length > 1) ? 2 : 1;
     resetMatch();
@@ -394,6 +405,8 @@ function update() {
         return;
     }
     if (campaignOn() && campaignHold()) // the campaign's loadout draft or stage banner: the world holds still
+        return;
+    if (dungeonOn() && dungeonHold()) // the dungeon's screens, fades and room banner: the world holds still
         return;
     if (pick.on) { // a pick screen is open: the world holds still until everybody has chosen
         pickStep();
@@ -562,6 +575,10 @@ function update() {
     for (const p of players)
         if (p.exploT > 0 && dead > p.exploDead)
             p.explodeRefund();
+    if (dungeonOn()) { // the dungeon: everything that happens in a room (game/dungeon.js)
+        dungeonTick();
+        return;
+    }
     if (sandbox) { // nobody to beat: a dead player comes back at their spawn a moment later
         for (const p of players)
             if (!p.alive && (p.deadT += DT) >= FLEX_RESPAWN_T) {

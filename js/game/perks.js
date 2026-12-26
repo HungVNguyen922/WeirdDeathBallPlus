@@ -8,7 +8,7 @@ const PERK_BAG = {};                                   // player id -> { sig, M,
 const PERK_SHARED1 = ['blasts', 'wires', 'timers', 'hooked'];   // the parts of ROGUE_FX that are drawn / shared by everyone
 const PERK_KEEP2 = ['hooks', 'accMax0'];                         // ... and of ROGUE_FX2
 
-const perkEquipped = p => [p.special, p.special2].filter(Boolean);
+const perkEquipped = p => [p.special, p.special2].filter(Boolean).concat(p.echo ? ['echo'] : []); // (while Echo is a copy its slot reads as the copied special: the Echo perks still count)
 function perkMods(p) { // the modifier table of this player's perks (null = none that count)
     if (!p || !p.perks || typeof rogueMods !== 'function')
         return null;
@@ -27,10 +27,35 @@ function perkMods(p) { // the modifier table of this player's perks (null = none
 function rogueFxOf(p) { // the special-specific perk effects of this player (the Ascent's seat 0, or anyone with Ascend perks), or null
     if (!p)
         return null;
+    let fx;
     if (rogueOn())
-        return p === allPlayers[0] && rogue.mods ? rogue.mods.fx : null;
-    const M = perkMods(p);
-    return M ? M.fx : null;
+        fx = p === allPlayers[0] && rogue.mods ? rogue.mods.fx : null;
+    else {
+        const M = perkMods(p);
+        fx = M ? M.fx : null;
+    }
+    return echoBorrowFx(p, fx);
+}
+// ECHO "Borrowed Power" (echoTier 1..4): while the copy of a special runs, the player also has that special's skill-tree nodes up to this tier (tier 4 = the capstones too), whichever the branch.
+// Only the special-specific effects (fx) are lent, not the plain player fields (run speed, dash count ...). Merged once per (fx table, copied special, tier).
+const ECHO_BORROW = new WeakMap();
+function echoBorrowFx(p, fx) {
+    if (!fx || !fx.echoTier || !p.echo || typeof rogueTree !== 'function')
+        return fx;
+    const id = p.echo.id, tier = Math.min(4, Math.floor(fx.echoTier)), key = id + ':' + tier, hit = ECHO_BORROW.get(fx);
+    if (hit && hit.key === key)
+        return hit.fx;
+    const out = Object.assign({}, fx), tree = rogueTree(id);
+    for (const k of Object.keys(tree)) {
+        const n = tree[k];
+        if (n.tier > tier)
+            continue;
+        for (const f of Object.keys(n.m))
+            if (!['regen', 'ready', 'refund', 'speed', 'dashCut', 'dashN', 'explodeCd', 'arrowN', 'arrowSend'].includes(f))
+                out[f] = Math.max(out[f] || 0, n.m[f]);
+    }
+    ECHO_BORROW.set(fx, { key, fx: out });
+    return out;
 }
 const perkHolders = () => (typeof players === 'undefined' || rogueOn() ? [] : players.filter(p => !p.sim && perkMods(p)));
 const perkHolder = () => perkHolders()[0] || null;

@@ -165,6 +165,8 @@ function buildLedges() { // the goal juts (the walls above the goals), the Midli
     const wall = sg => { sg.wall = true; LEDGES.push(sg); };
     if (!STG.wallless)
         wall([0, GOAL_Y0, PL, GOAL_Y0]), wall([PL, 0, PL, GOAL_Y0]), wall([W, GOAL_Y0, W - PL, GOAL_Y0]), wall([W - PL, 0, W - PL, GOAL_Y0]);
+    if (STG.room) // the dungeon: the arena closed in with a full-height wall on each side
+        wall([0, 0, 0, H]), wall([W, 0, W, H]);
     if (STG.enclosed) // the goal mouths are walled shut: the death ball cannot get out, so nothing can score until the stage moves on
         wall([0, GOAL_Y0, 0, GOAL_Y1]), wall([W, GOAL_Y0, W, GOAL_Y1]);
     if (STG.sealR) // campaign 2, stage 5: only the boss' goal (the right one) is walled shut; yours stays open
@@ -180,7 +182,7 @@ function buildLedges() { // the goal juts (the walls above the goals), the Midli
 function setStageTerrain(id) { // id is one stage of STAGE_CYCLE, or (campaign 2) several joined with '+', e.g. 'trench+island+deadly'
     const has = k => id === k || id.split('+').includes(k);
     Object.assign(STG, { id, bouncy: has('bouncy'), ice: has('ice'), ballScale: has('large') ? LARGE_BALL : has('small') ? SMALL_BALL : 1, ballDense: has('large') ? LARGE_BALL_DENSE : has('small') ? SMALL_BALL_DENSE : 1, safe: has('safe'), second: has('second'), fog: has('foggy'),
-        island: has('island'), wallless: has('wallless'), enclosed: has('enclosed'), deadly: has('deadly'), deadWalls: has('deadwalls'), sealR: has('sealboss'), net: has('broken') ? 'broken' : has('full') ? 'full' : has('nonet') ? 'none' : has('horizontal') ? 'horizontal' : 'normal',
+        island: has('island'), room: has('room'), wallless: has('wallless') || has('room'), enclosed: has('enclosed'), deadly: has('deadly'), deadWalls: has('deadwalls'), sealR: has('sealboss'), net: has('room') ? 'none' : has('broken') ? 'broken' : has('full') ? 'full' : has('nonet') ? 'none' : has('horizontal') ? 'horizontal' : 'normal',
         // the rule augments (game/stage.js STAGE_TABLE): they change how the game plays, not the arena
         cdRate: has('halfcd') ? 2 : 1, abcMul: has('abc') ? STAGE_MUL : 1, sky: has('sky'), noParry: has('noparry'), crashMul: has('crash') ? STAGE_MUL : 1, hyperMul: has('hyper') ? STAGE_MUL : 1,
         doublePts: has('double'), xericMul: has('xeric') ? STAGE_MUL : 1 });

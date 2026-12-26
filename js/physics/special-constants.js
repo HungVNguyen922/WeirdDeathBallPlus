@@ -382,6 +382,9 @@ const LIGHTNING_STUN_MIN = 0.5, LIGHTNING_STUN_MAX = 2; // stun (s) from a tap, 
 const LIGHTNING_DROP_MIN = 500, LIGHTNING_DROP_MAX = 1400, LIGHTNING_PLAYER_V = 420; // the speed (u/s) projectiles are slammed to (tap .. full), and what a hit enemy is thrown at
 const LIGHTNING_COOLDOWN = 12, LIGHTNING_CD_MIN = 5;   // s: full charge / a tap
 const LIGHTNING_FX_T = 0.5, LIGHTNING_WEIGHT_GRACE = 0.08; // how long a strike is drawn; weight let go this recently before the key still counts as held
+// The skill-tree effects (the Ascent's, or Ascend's) of a player, as an object of numbers ({} when there are none). Physics reads its perk numbers through this: perkFx(p).katRange || 0.
+const PERK_NONE = Object.freeze({});
+const perkFx = p => (p && typeof rogueFxOf === 'function' && rogueFxOf(p)) || PERK_NONE;
 const ECHO_NO = ['ascend', 'echo', 'reel', 'fighter']; // never remembered or copied: Echo itself, Reel (a pure passive) and the mode that takes both slots (Hopper IS copied: its hop is an active press, and the copy wears the wall-climb too while it lasts)
 const ECHO_HELD = ['portal', 'swap'];   // specials run by their own held-key step, not startAbility: a copy of one is not handed back for "failing to start" (it starts the tick after)
 const ECHO_GRACE = 0.3;               // s a copy gets to actually start (a press that does nothing hands the slot straight back)

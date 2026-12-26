@@ -52,7 +52,7 @@ mixin(Player, {
             c = { type: 'arrow', t: 1, t0: 1, charge: 0, ang: this.arrowAng, noTilt: false, tap: { l: 0, r: 0, u: 0, d: 0 }, prev: { l: k.l, r: k.r, u: k.up, d: k.dn } };
         else if (id === 'paint') { // hold: a brush follows the arrows and draws ink from you; release seals it into a wall (physics/paint.js)
             if (this.cd.paint <= 0 && !this.sim && this.alive)
-                c = { type: 'paint', t: 1, t0: 1, held: 0, cx: this.x, cy: this.y, cvx: 0, cvy: 0, ink: PAINT_INK, len: 0, pools: [], pausing: false, pts: [[PAINT_R_ROUND(this.x), PAINT_R_ROUND(this.y)]] };
+                c = { type: 'paint', t: 1, t0: 1, held: 0, cx: this.x, cy: this.y, cvx: 0, cvy: 0, ink: paintDims(this).ink, ink0: paintDims(this).ink, len: 0, pools: [], pausing: false, pts: [[PAINT_R_ROUND(this.x), PAINT_R_ROUND(this.y)]] };
         } else if (id === 'thorns') { // instant, no cast: spikes out if ready and not already out (physics/thorns.js)
             if (this.cd.thorns <= 0 && this.thornT <= 0 && !this.sim) {
                 this.setThorns(true);

@@ -102,9 +102,9 @@ function paintBlastPoints(pts) { // the points along a stroke where the release 
 }
 
 // The slight explosion: a radial nudge on every living player, the death ball and decoys near (x, y). power scales the kick.
-function paintBlast(owner, x, y, power = 1) {
+function paintBlast(owner, x, y, power = 1, size = 1) { // size: the blast's reach as a multiple of PAINT_BLAST_R (skill tree: paintReach)
     const hit = q => {
-        const dx = q.x - x, dy = q.y - y, d = Math.hypot(dx, dy), reach = PAINT_BLAST_R + (q.r || 0);
+        const dx = q.x - x, dy = q.y - y, d = Math.hypot(dx, dy), reach = PAINT_BLAST_R * size + (q.r || 0);
         if (d >= reach)
             return;
         const nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : -1, f = 1 - d / reach;
@@ -121,6 +121,11 @@ function paintBlast(owner, x, y, power = 1) {
             hit(d);
 }
 
+// The skill-tree numbers of a painter (Ascent / Ascend): the ink in the tank, how hard a hit must be to break the wall, how long it lasts, and the blast's kick and reach.
+function paintDims(p) {
+    const fx = perkFx(p);
+    return { ink: PAINT_INK * (1 + (fx.paintInk || 0)), brkV: PAINT_BREAK_V * (1 + (fx.paintBreak || 0)), life: PAINT_LIFE + (fx.paintLife || 0), kick: 1 + (fx.paintKick || 0), reach: 1 + (fx.paintReach || 0) };
+}
 // Release: turn the brush's line into a wall (a static) and set it off.
 function paintSeal(p, c) {
     if (p.sim)
@@ -131,10 +136,10 @@ function paintSeal(p, c) {
     if (raw.length < 2 || paintLength(raw) < PAINT_MIN_LEN)
         return; // a tap: nothing painted, nothing spent
     const gap = p.r + PAINT_HALF_W + PAINT_START_GAP;
-    const pts = paintSmooth(raw), used = 1 - c.ink / PAINT_INK, pools = c.pools.filter(q => q[2] >= 0.12 && Math.hypot(q[0] - p.x, q[1] - p.y) > gap); // (the ink pooled under your own body is lost)
-    placeStatic('paint', p, pts[0][0], pts[0][1], { pts, pools, form: PAINT_FORM_T, age: 0, echo: !!(p.echo && p.echo.id === 'paint') });
+    const pts = paintSmooth(raw), D = paintDims(p), used = 1 - c.ink / (c.ink0 || PAINT_INK), pools = c.pools.filter(q => q[2] >= 0.12 && Math.hypot(q[0] - p.x, q[1] - p.y) > gap); // (the ink pooled under your own body is lost)
+    placeStatic('paint', p, pts[0][0], pts[0][1], { pts, pools, form: PAINT_FORM_T, age: 0, echo: !!(p.echo && p.echo.id === 'paint'), life: D.life + PAINT_FORM_T, brkV: D.brkV, kick: D.kick, reach: D.reach });
     for (const q of paintBlastPoints(pts))
-        paintBlast(p, q[0], q[1], 1);
+        paintBlast(p, q[0], q[1], D.kick, D.reach);
     p.cd.paint = PAINT_COOLDOWN * Math.max(0.4, Math.min(1, used));
 }
 
@@ -149,7 +154,7 @@ STATIC_TYPES.paint = {
             s.form = Math.max(0, s.form - DT);
         if (s.brk && !s.fade) { // somebody hit it too hard: it goes off where it was hit, and splashes away
             s.fade = PAINT_FADE;
-            paintBlast(s.owner, s.brk.x, s.brk.y, 1);
+            paintBlast(s.owner, s.brk.x, s.brk.y, s.kick || 1, s.reach || 1);
         }
         if (s.fade) {
             s.fade -= DT;
@@ -203,7 +208,7 @@ function paintCollide(c) {
                 const q = nearestOnSeg(sg, c.x, c.y), dx = c.x - q.x, dy = c.y - q.y, d = Math.hypot(dx, dy);
                 if (d >= c.r + PAINT_HALF_W || d === 0)
                     continue;
-                if (-(c.vx * dx + c.vy * dy) / d > PAINT_BREAK_V) { // the closing speed, before the push-out takes it away
+                if (-(c.vx * dx + c.vy * dy) / d > (s.brkV || PAINT_BREAK_V)) { // the closing speed, before the push-out takes it away
                     s.brk = { x: PAINT_R_ROUND(q.x), y: PAINT_R_ROUND(q.y) };
                     break;
                 }

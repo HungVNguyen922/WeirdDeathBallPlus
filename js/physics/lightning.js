@@ -32,13 +32,13 @@ function lightIn(s, x, y, r = 0) {
     const gy = lightFloorY(x) + r;
     if (y > gy)
         return false;
-    if (Math.abs(x - s.x) <= LIGHTNING_W / 2 + r && y >= -r)
+    if (Math.abs(x - s.x) <= (s.w || LIGHTNING_W) / 2 + r && y >= -r)
         return true;
-    return Math.hypot(x - s.x, y - (s.up ? 0 : s.fy)) <= LIGHTNING_CAP_R + r && y >= -r;
+    return Math.hypot(x - s.x, y - (s.up ? 0 : s.fy)) <= (s.cr || LIGHTNING_CAP_R) + r && y >= -r;
 }
 // The strike's outline, for drawing: x samples from the left to the right, each with the top and bottom of the hit area at that x (the column and the disc as ONE shape, no hole where they overlap).
 function lightRegion(s, step = 4) {
-    const hw = LIGHTNING_W / 2, R = LIGHTNING_CAP_R, xs = [];
+    const hw = (s.w || LIGHTNING_W) / 2, R = s.cr || LIGHTNING_CAP_R, xs = [];
     for (let x = s.x - R; x <= s.x + R + 0.01; x += step)
         xs.push(x);
     xs.push(s.x - hw - 0.01, s.x - hw, s.x + hw, s.x + hw + 0.01);
@@ -61,11 +61,16 @@ function lightRegion(s, step = 4) {
 }
 const lightLerp = (a, b, t) => a + (b - a) * t;
 
+// The skill-tree numbers of a caster (Ascent / Ascend): the bolt's width and the end disc's radius, the push, the stun and the overcharge lockout, and the charge that already counts as FULL.
+function lightDims(p) {
+    const fx = perkFx(p);
+    return { w: LIGHTNING_W * (1 + (fx.lightW || 0)), cr: LIGHTNING_CAP_R * (1 + (fx.lightR || 0)), push: 1 + (fx.lightPush || 0), stun: fx.lightStun || 0, lock: 1 + (fx.lightLock || 0), fullAt: fx.lightFullAt || 1 };
+}
 function lightStrike(p, c, up) {
-    const charge = Math.max(0, Math.min(1, c.held / LIGHTNING_CHARGE_T)), full = charge >= 1;
-    const s = { id: ++lightning.seq, x: c.cx, up, fy: lightFloorY(c.cx), charge, full, t: LIGHTNING_FX_T, team: p.team, owner: p.id };
+    const D = lightDims(p), charge = Math.max(0, Math.min(1, c.held / LIGHTNING_CHARGE_T)), full = charge >= D.fullAt - 1e-9;
+    const s = { id: ++lightning.seq, x: c.cx, up, fy: lightFloorY(c.cx), charge, full, t: LIGHTNING_FX_T, team: p.team, owner: p.id, w: D.w, cr: D.cr };
     lightning.strikes.push(s);
-    const dir = up ? -1 : 1, drop = lightLerp(LIGHTNING_DROP_MIN, LIGHTNING_DROP_MAX, charge);
+    const dir = up ? -1 : 1, drop = lightLerp(LIGHTNING_DROP_MIN, LIGHTNING_DROP_MAX, charge) * D.push;
     const slam = q => { // the vertical speed is set to at least `drop` the strike's way (the sideways speed is kept: a shot keeps heading for the goal, only steeper)
         const vy = up ? Math.min(q.vy, -drop) : Math.max(q.vy, drop);
         if (q.type === 'arrow')
@@ -80,11 +85,14 @@ function lightStrike(p, c, up) {
     };
     for (const q of players) // enemies: stunned, and thrown the strike's way
         if (q.alive && q.team !== p.team && lightIn(s, q.x, q.y, q.r)) {
-            fighterStun(q, { t: lightLerp(LIGHTNING_STUN_MIN, LIGHTNING_STUN_MAX, charge) });
+            fighterStun(q, { t: lightLerp(LIGHTNING_STUN_MIN, LIGHTNING_STUN_MAX, charge) + D.stun });
             if (q.awakeT <= 0) {
-                if (full)
+                if (full) {
                     q.overcharge(); // a full charge also OVERCHARGES them: their grapple is torn away and locked out, as if they had used all of it up
-                q.vy = up ? Math.min(q.vy, -LIGHTNING_PLAYER_V) : Math.max(q.vy, LIGHTNING_PLAYER_V);
+                    q.gCool *= D.lock; // (skill tree: a longer lockout)
+                }
+                const pv = LIGHTNING_PLAYER_V * D.push;
+                q.vy = up ? Math.min(q.vy, -pv) : Math.max(q.vy, pv);
                 q.shockT = LIGHTNING_FX_T + (full ? 0.8 : 0.3);
                 q.shockO = full;
             }

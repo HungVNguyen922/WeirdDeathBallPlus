@@ -108,6 +108,7 @@ if (require.main === module) {
     const port = +(process.argv[2] || process.env.PORT || 8080);
     startServer(port, process.env.HOST || '0.0.0.0').then(s => {
         console.log(`Weird Death Ball server listening on port ${s.port}`);
+        require('./lan-beacon.js').startBeacon(s.port);
         console.log(`  play:  http://localhost:${s.port}/?room=test   (open it in two tabs or two machines on your network)`);
         console.log('  stop:  Ctrl+C');
     });

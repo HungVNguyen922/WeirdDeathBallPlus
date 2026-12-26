@@ -17,7 +17,7 @@ mixin(Player, {
         if (this.sim || !this.alive || this.echo || !echoLast || this.cd.echo > 0)
             return null;
         const field = key === 'sp2' ? 'special2' : 'special', id = echoLast;
-        this.echo = { field, id, stash: this.cd[id] || 0, seen: false, t: 0 };
+        this.echo = { field, id, stash: this.cd[id] || 0, seen: false, t: 0, sc: typeof score !== 'undefined' ? score[this.team] : 0 };
         this.cd[id] = 0; // the copy has its own cooldown: the real one (if it is yours) waits in the stash
         this[field] = id;
         return id;
@@ -70,8 +70,19 @@ mixin(Player, {
             this.echo = null;
             return;
         }
-        if (this.cd[e.id] > 0)
+        const fx = perkFx(this); // skill tree (Ascent / Ascend): echoCut (the copy's first cooldown is this much shorter), echoRegen (it recovers faster), echoRefund (a point your team scores readies it)
+        if (this.cd[e.id] > 0) {
+            if (!e.seen && fx.echoCut)
+                this.cd[e.id] *= 1 - Math.min(0.95, fx.echoCut);
             e.seen = true;
+            if (fx.echoRegen)
+                this.cd[e.id] = Math.max(0, this.cd[e.id] - DT * fx.echoRegen);
+        }
+        if (typeof score !== 'undefined') {
+            if (fx.echoRefund && e.sc !== undefined && score[this.team] > e.sc && e.seen)
+                this.cd[e.id] = 0;
+            e.sc = score[this.team];
+        }
         const busy = this.casts.length > 0 || this.hopT > 0 || this.clinging || this.awakeT > 0 || this.thornT > 0 || this.smokeT > 0 || pc || sc || this.swapTo >= 0;
         if ((e.seen && this.cd[e.id] <= 0 && !busy) || (!e.seen && e.t > ECHO_GRACE && !busy) || e.t > ECHO_MAX_T || !this.alive)
             this.echoEnd();
