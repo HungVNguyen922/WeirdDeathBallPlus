@@ -258,6 +258,7 @@ function __setKeys(i, bits) {
         }
         start() {
             const sim = this.sim, ids = [], teams = [];
+            sim.run('dungeonStop(false)');
             this.seats.forEach((c, i) => {
                 if (!c)
                     return;
@@ -273,6 +274,8 @@ function __setKeys(i, bits) {
             sim.run(`continuousOn = ${this.continuous}`);
             sim.run(`stageOn = ${this.stageChanges}`);
             sim.run(`setRoster([${ids.join(',')}], [${teams.join(',')}])`); // exactly these players; also restarts the match (and opens the first pick screen when they are on)
+            if (this.dungeonMode)
+                sim.run(`dungeonStart(${ids.length}, null, [${ids.join(',')}])`);
             sim.ctx.__ev.length = 0;
             this.tick = 0;
             this.acc = 0;
@@ -334,6 +337,11 @@ function __setKeys(i, bits) {
         setContinuous(v) { // the "continuous play" option: restarts the match
             this.continuous = !!v;
             this.sim.run(`continuousOn = ${this.continuous}`);
+            if (this.running)
+                this.start();
+        }
+        setDungeon(v) { // the co-op dungeon: everyone seated plays on one team
+            this.dungeonMode = !!v;
             if (this.running)
                 this.start();
         }
@@ -575,6 +583,10 @@ function __setKeys(i, bits) {
                     room.setContinuous(m.v);
                 else if (m.t === 'stage' && room && room.host === conn)
                     room.setStageChanges(m.v);
+                else if (m.t === 'dungeon' && room && room.host === conn)
+                    room.setDungeon(m.v);
+                else if (m.t === 'dgmap' && room)
+                    room.sim.run('dungeonToggleMap()');
                 else if (m.t === 'ranked' && room && room.host === conn)
                     room.setRanked(conn, m.v);
                 else if (m.t === 'lobby2v2' && room && room.host === conn)

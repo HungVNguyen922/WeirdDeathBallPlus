@@ -438,6 +438,49 @@ const gameMenu = (() => {
             labelCamp();
             labelPick();
         });
+    // Dungeon buttons: a co-op crawl (game/dungeon.js). Offline only; the second button picks how many local players, the third shows the map of the rooms visited.
+    const dgBtn = document.getElementById('dungeonmode'), dgNum = document.getElementById('dungeonplayers'), dgMap = document.getElementById('dungeonmapbtn');
+    let dgPlayers = 1;
+    function labelDungeon() {
+        if (!dgBtn)
+            return;
+        dgBtn.textContent = 'Dungeon: ' + (dungeonOn() ? 'On' : 'Off');
+        dgBtn.classList.toggle('on', dungeonOn());
+        dgBtn.disabled = !!(net.on && !net.host);
+        if (dgNum) { dgNum.textContent = 'Dungeon players: ' + (dungeonOn() ? dungeon.n : dgPlayers); dgNum.disabled = !!net.on || dungeonOn(); dgNum.style.display = net.on ? 'none' : ''; }
+        if (dgMap) dgMap.style.display = dungeonOn() ? '' : 'none';
+    }
+    if (dgNum)
+        dgNum.addEventListener('click', () => { dgPlayers = dgPlayers % 4 + 1; labelDungeon(); });
+    if (dgMap)
+        dgMap.addEventListener('click', () => { close(); if (net.on) net.dungeonMap(); else dungeonToggleMap(); });
+    if (dgBtn)
+        dgBtn.addEventListener('click', () => {
+            if (net.on) { // the host switches it for the whole room
+                if (net.host) {
+                    net.setDungeon(!dungeonOn());
+                    setTimeout(labelDungeon, 300);
+                    close();
+                }
+                return;
+            }
+            const relabel = () => { labelDungeon(); labelCamp(); labelTwo(); labelSwap(); labelCont(); labelStage(); labelPick(); labelFlex(); renderFlex(); };
+            if (dungeonOn()) {
+                gameDialog.ask({ title: 'Leave the dungeon?', text: 'The run is lost.', ok: 'Leave', cancel: 'Keep playing', focus: 'cancel' }).then(yes => {
+                    if (!yes)
+                        return;
+                    dungeonStop(true);
+                    relabel();
+                });
+                return;
+            }
+            if (typeof flex !== 'undefined')
+                flex.on = false;
+            dungeonStart(dgPlayers);
+            relabel();
+            close();
+        });
+    labelDungeon();
     // The 2v2 button: offline it toggles 2v2 against the AI (input.js keeps its label); online it is the room's 2v2 lobby switch, host only. The server restarts the match, and the
     // label follows the roster message, so it catches up a moment after the click.
     const teamBtn = document.getElementById('mode2v2');
@@ -671,6 +714,7 @@ const gameMenu = (() => {
         labelCamp();
         labelTeams();
         labelFlex(); renderFlex();
+        labelDungeon();
         labelRanked();
         renderPicker();
         renderRoster();
@@ -689,6 +733,7 @@ const gameMenu = (() => {
         labelCamp();
         labelTeams();
         labelFlex(); renderFlex();
+        labelDungeon();
         labelRanked();
         renderPicker();
         renderRoster();

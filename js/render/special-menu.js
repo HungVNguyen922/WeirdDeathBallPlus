@@ -55,6 +55,8 @@ function spScrollBy(d) { // move the open list by d entries (clamped)
         ui.scroll = Math.max(0, Math.min(spMax(ui.open), spFirst(ui.open) + d));
 }
 function spOpen(i, slot) { // open i's list for a slot, scrolled so the equipped ability is in view
+    if (dungeonOn())
+        return; // the dungeon hands out specials itself
     ui.open = i;
     ui.slot = slot;
     ui.wheel = 0;

@@ -180,6 +180,7 @@ function stageReset() { // a new match: a fresh random seed, and the first round
 }
 function setStageMode(on) { // the menu toggle: restarts the match
     if (campaignOn()) campaignAbort(); // changing the match type ends the campaign
+    if (dungeonOn()) dungeonStop(false);
     stageOn = !!on;
     resetMatch();
 }

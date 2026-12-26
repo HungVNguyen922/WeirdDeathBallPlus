@@ -113,7 +113,7 @@ function dgInDoor(p, d) {
 
 // ---- starting and stopping ----
 const dgSetAI = (i, on) => { if (typeof setAI === 'function') setAI(i, on); else ai[i].on = on; }; // (input.js is not loaded in the headless sim)
-function dungeonStart(n = 1, seed = null) { // seed: fixes the whole run (tests); normally random
+function dungeonStart(n = 1, seed = null, seats = null) { // seats: the online room's player ids // seed: fixes the whole run (tests); normally random
     if (dungeon.on)
         return;
     if (campaignOn())
@@ -125,7 +125,7 @@ function dungeonStart(n = 1, seed = null) { // seed: fixes the whole run (tests)
     twoSpecials = true;
     continuousOn = false;
     stageOn = false;
-    const ids = [0, 1, 2, 3].slice(0, n);
+    const ids = seats || [0, 1, 2, 3].slice(0, n);
     allPlayers.forEach((p, i) => dgSetAI(i, false));
     layoutRoster(ids, ids.map(() => 0)); // everyone on the Blue team: the sandbox rules
     teamSize = n > 1 ? 2 : 1;
@@ -233,9 +233,10 @@ function dgLoadRoom() {
     seats.forEach((p, k) => dgPlace(p, k, n, d.entry));
     ball.reset();
     ball.x = NETX;
-    ball.y = 150;
+    ball.y = H / 2;
     ball.vx = ball.vy = 0;
     ball.r = BALL_R;
+    ball.dgIdle = true; // hangs still until a player touches or grapples it
     sawReset();
     ai.forEach((a, i) => aiReset(i));
     events.onNewRound();
@@ -347,6 +348,7 @@ function dungeonTick() {
     const d = dungeon;
     d.t += DT;
     dgDeaths();
+    dgIdleBall();
     if (d.phase !== 'play')
         return;
     if (!d.cleared || d.pos.kind === 'boss')
@@ -361,6 +363,18 @@ function dungeonTick() {
     for (const f of d.fx)
         f.t += DT;
     d.fx = d.fx.filter(f => f.t < f.life);
+}
+function dgIdleBall() {
+    if (!ball.dgIdle)
+        return;
+    const touched = players.some(p => p.alive && (p.tball === ball || Math.hypot(p.x - ball.x, p.y - ball.y) <= p.r + ball.r + 3));
+    if (touched || Math.hypot(ball.vx, ball.vy) > 200 || Math.hypot(ball.x - NETX, ball.y - H / 2) > 40) // (speed or distance: a bat, a blast or a swap)
+        ball.dgIdle = false;
+    else {
+        ball.x = NETX;
+        ball.y = H / 2;
+        ball.vx = ball.vy = 0;
+    }
 }
 function dgGoalScored() { // the ball is in the goal: the enemies die (a boss loses 2)
     const d = dungeon;

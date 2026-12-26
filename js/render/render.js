@@ -27,7 +27,8 @@ function drawScene() {
     drawAccelerators(); // placed accelerator nodes and the lines between them
     drawPaintWalls(); // painted ink walls: on the arena, behind everything that moves
     drawMines(); // planted mines, the planting ring and the blast ring: on the surfaces, behind everything that moves
-    drawHud(); // the score (and the online status under it) live on the floor, drawn in arena coordinates right after the arena they sit on
+    if (dungeonOn()) drawDungeonHud(); else drawHud(); // the score (and the online status under it) live on the floor, drawn in arena coordinates right after the arena they sit on
+    if (dungeonOn()) drawDungeonBack(); // the room's goal panel and doors
     drawMenuTile(); // the Menu tile on Blue's wall, under the weight key
     const hid = smokeBeginHide(); // Smoke Screen: everything from here to drawBoomerangs is cut out of the other team's cloud
     const fogCut = fogBeginHide(); // Foggy stage: ...and out of everything beyond your own players' sight
@@ -55,6 +56,7 @@ function drawScene() {
     drawStageBallFx(); // Safe Ball: the green ring
     drawImpacts();
     drawParries();
+    if (dungeonOn()) drawDungeonFront(); // enemies, pellets, blasts
     drawProjectiles(); drawFighterMoves(); drawFighterInputs(); drawStuns();
     fogEndHide(fogCut);
     smokeEndHide(hid);
@@ -69,6 +71,7 @@ function drawScene() {
     drawSideChangeBanner(performance.now()); // the "SIDE CHANGE" banner, over everything except the menu
     drawStageHud(); // the stage banner and status pill
     drawCampaignFx(); // the campaign's loadout draft and stage banner
+    if (dungeonOn()) drawDungeonScreens(); // banner, rewards, fade, map, run over
     drawSpecialMenu(); // and the special menu
     cx.restore();
 }

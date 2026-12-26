@@ -71,23 +71,25 @@ function drawArena() { // background, terrain, goals, net line
     cx.fillRect(-OX, 0, CW, H + PIT);
     cx.fillStyle = '#14181d';
     cx.fillRect(0, 0, W, FLOOR_Y); // (down to the floor, which is deeper than H in the Trench stage)
-    cx.fillStyle = 'rgba(' + sideRgb(0) + ',' + TINT + ')'; // each side is lightly tinted in its team color
-    cx.fillRect(0, 0, NETX, FLOOR_Y);
-    cx.fillStyle = 'rgba(' + sideRgb(1) + ',' + TINT + ')';
-    cx.fillRect(NETX, 0, NETX, FLOOR_Y);
-    if (STG.sky) { // Sky Boost: the top half, where a shot gets the free boost, is a lighter shade of each team's colour
-        for (const side of [0, 1]) {
-            cx.fillStyle = 'rgba(' + sideRgb(side) + ',0.11)';
-            cx.fillRect(side === 0 ? 0 : NETX, 0, NETX, FLOOR_Y / 2);
-            cx.fillStyle = 'rgba(255,255,255,0.045)';
-            cx.fillRect(side === 0 ? 0 : NETX, 0, NETX, FLOOR_Y / 2);
+    if (!STG.room) { // the dungeon room has no team sides or goal mouths
+        cx.fillStyle = 'rgba(' + sideRgb(0) + ',' + TINT + ')'; // each side is lightly tinted in its team color
+        cx.fillRect(0, 0, NETX, FLOOR_Y);
+        cx.fillStyle = 'rgba(' + sideRgb(1) + ',' + TINT + ')';
+        cx.fillRect(NETX, 0, NETX, FLOOR_Y);
+        if (STG.sky) { // Sky Boost: the top half, where a shot gets the free boost, is a lighter shade of each team's colour
+            for (const side of [0, 1]) {
+                cx.fillStyle = 'rgba(' + sideRgb(side) + ',0.11)';
+                cx.fillRect(side === 0 ? 0 : NETX, 0, NETX, FLOOR_Y / 2);
+                cx.fillStyle = 'rgba(255,255,255,0.045)';
+                cx.fillRect(side === 0 ? 0 : NETX, 0, NETX, FLOOR_Y / 2);
+            }
+            cx.save();
+            cx.strokeStyle = 'rgba(255,255,255,.2)'; cx.lineWidth = 2; cx.setLineDash([10, 10]);
+            cx.beginPath(); cx.moveTo(0, FLOOR_Y / 2); cx.lineTo(W, FLOOR_Y / 2); cx.stroke();
+            cx.restore();
         }
-        cx.save();
-        cx.strokeStyle = 'rgba(255,255,255,.2)'; cx.lineWidth = 2; cx.setLineDash([10, 10]);
-        cx.beginPath(); cx.moveTo(0, FLOOR_Y / 2); cx.lineTo(W, FLOOR_Y / 2); cx.stroke();
-        cx.restore();
+        drawOutside();
     }
-    drawOutside();
     const fillC = STG.ice ? '#17324a' : TERRAIN, edgeC = STG.ice ? '#a8ecff' : EDGE; // Ice: the platforms turn glassy blue
     cx.fillStyle = fillC;
     cx.strokeStyle = edgeC;
@@ -124,12 +126,14 @@ function drawArena() { // background, terrain, goals, net line
         cx.fillRect(W - PL, 0, PL, GOAL_Y0);
     }
     drawKeyHints();
-    cx.fillStyle = STG.enclosed ? TERRAIN : 'rgba(' + sideRgb(0) + ',.35)'; // the goal barrier (solid when Enclosed has sealed the goals)
-    const gTop = STG.wallless ? 0 : GOAL_Y0; // (Wallless: the goal mouth reaches the ceiling)
-    cx.fillRect(0, gTop, STG.enclosed ? 6 : 10, GOAL_Y1 - gTop);
-    const sealedR = STG.enclosed || STG.sealR; // (the boss' goal alone can be sealed)
-    cx.fillStyle = sealedR ? TERRAIN : 'rgba(' + sideRgb(1) + ',.35)';
-    cx.fillRect(W - (sealedR ? 6 : 10), gTop, sealedR ? 6 : 10, GOAL_Y1 - gTop);
+    if (!STG.room) { // the dungeon room has no team sides or goal mouths
+        cx.fillStyle = STG.enclosed ? TERRAIN : 'rgba(' + sideRgb(0) + ',.35)'; // the goal barrier (solid when Enclosed has sealed the goals)
+        const gTop = STG.wallless ? 0 : GOAL_Y0; // (Wallless: the goal mouth reaches the ceiling)
+        cx.fillRect(0, gTop, STG.enclosed ? 6 : 10, GOAL_Y1 - gTop);
+        const sealedR = STG.enclosed || STG.sealR; // (the boss' goal alone can be sealed)
+        cx.fillStyle = sealedR ? TERRAIN : 'rgba(' + sideRgb(1) + ',.35)';
+        cx.fillRect(W - (sealedR ? 6 : 10), gTop, sealedR ? 6 : 10, GOAL_Y1 - gTop);
+    }
     cx.strokeStyle = edgeC;
     cx.lineWidth = 6;
     cx.beginPath();
