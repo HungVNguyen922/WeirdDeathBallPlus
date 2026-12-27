@@ -120,6 +120,15 @@ function drawArena() { // background, terrain, goals, net line
     for (let x = RUN; x <= W - RUN; x += 8)
         x === RUN ? cx.moveTo(x, FLOOR_Y + sawY(x)) : cx.lineTo(x, FLOOR_Y + sawY(x));
     cx.stroke();
+    if (STG.room) { // the dungeon: the scoops and pike mirrored onto the ceiling are filled like the ones on the floor (their outlines are LEDGES, drawn below)
+        cx.fillStyle = fillC;
+        for (const pts of [[[0, 0], [0, H - GOAL_Y1], [RUN, 0]], [[W, 0], [W, H - GOAL_Y1], [W - RUN, 0]], PEAK.map(([x, y]) => [x, H - y])]) {
+            cx.beginPath();
+            pts.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y)));
+            cx.closePath();
+            cx.fill();
+        }
+    }
     cx.fillStyle = TERRAIN; // the juts over the goals (Wallless has none). They are walls, not platforms, so Ice leaves them alone
     if (!STG.wallless) {
         cx.fillRect(0, 0, PL, GOAL_Y0);

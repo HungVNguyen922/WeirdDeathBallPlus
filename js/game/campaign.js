@@ -506,6 +506,7 @@ function campaignClears(id) { try { return (JSON.parse(localStorage.getItem(CAMP
 function campaignAddClear(id) { try { const o = JSON.parse(localStorage.getItem(CAMPAIGN_CLEARS_KEY)) || {}; o[id] = (o[id] | 0) + 1; localStorage.setItem(CAMPAIGN_CLEARS_KEY, JSON.stringify(o)); } catch (e) {} }
 const campaignHome = { on: false, view: 'list', cur: 0, def: null, t: 0, prev: 0, note: '' };
 function campaignHomeOpen(note = '') {
+    if (dungeonOn()) dungeonStop(true); // the campaign must not start inside a dungeon room
     Object.assign(campaignHome, { on: true, view: 'list', cur: 0, def: null, t: 0, prev: keyBits(allPlayers[0].keys), note }); // (a key already held is not a press)
 }
 function campaignHomeClose() {

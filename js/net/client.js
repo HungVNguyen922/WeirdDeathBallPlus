@@ -284,6 +284,14 @@ const net = {
         this.ws.send(JSON.stringify({ t: 'chat', text }));
         return true;
     },
+    addBot(team) { // host only (the server checks): a computer player on that team, at the menu's AI level
+        if (this.ws && this.ws.readyState === 1)
+            this.ws.send(JSON.stringify({ t: 'addbot', team, level: typeof aiLevel === 'number' ? aiLevel : 10 }));
+    },
+    setBotLevel(v) { // host only
+        if (this.ws && this.ws.readyState === 1)
+            this.ws.send(JSON.stringify({ t: 'botlevel', v }));
+    },
     assign(cid, to) {
         if (this.ws && this.ws.readyState === 1)
             this.ws.send(JSON.stringify({ t: 'assign', c: cid, to }));

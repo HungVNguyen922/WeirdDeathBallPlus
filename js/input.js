@@ -10,6 +10,7 @@ function applyFlex() { // push flex.cfg into the game; restarts the match
     const ids = [], teams = [];
     flex.cfg.forEach((c, id) => { if (c.team >= 0) { ids.push(id); teams.push(c.team); } });
     pickFixed = false;
+    if (dungeonOn()) dungeonStop(false); // first: leaving the dungeon puts the old AI flags back, which would undo the ones set here
     flex.cfg.forEach((c, id) => setAI(id, c.team >= 0 && c.ai));
     setRoster(ids, teams);
     document.querySelectorAll('#keytable tr.team2').forEach((tr, k) => { tr.style.display = players.includes(allPlayers[2 + k]) ? '' : 'none'; });
@@ -48,6 +49,8 @@ for (const i of [0, 1, 2, 3])
     sl.addEventListener('input', () => {
         setAILevel(+sl.value);
         show();
+        if (typeof net !== 'undefined' && net.on && net.host)
+            net.setBotLevel(aiLevel); // online the room runs the computer players
         try { localStorage.setItem('wdb.ailevel', String(aiLevel)); } catch (e) { /* not remembered */ }
     });
     sl.addEventListener('change', () => cv.focus());

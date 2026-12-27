@@ -557,6 +557,11 @@ const gameMenu = (() => {
         rankedBtn.addEventListener('click', () => { if (net.on && net.host) net.setRanked(!net.ranked); });
         // Special ability picker: big buttons for every special. Online it drives your own seat. Offline it gets one row per human-controlled player in the match (Blue, Red), so
     // free-swap works from the menu without the keycaps on the wall; computer players always use Dash, and 2v2 teammates always use Dash, so they get no row.
+    function labelLevel() { // online only the host sets the computer players' strength
+        const sl = document.getElementById('ailevel');
+        if (sl)
+            sl.disabled = !!(net.on && !net.host);
+    }
     function renderPicker() {
         if (!pickEl || typeof touch === 'undefined' || typeof SPECIALS === 'undefined')
             return;
@@ -613,6 +618,7 @@ const gameMenu = (() => {
         }
     }
     // Players tab (online): Blue, Red and the waiting list. The host gets buttons to move people; a team holds two players at most, and the match waits while a team is empty.
+    const teamFull = t => (net.flex ? net.members.filter(x => x.team >= 0).length >= 4 : net.members.filter(x => x.team === t).length >= 2); // (Flex: four seats in total, any split)
     function memberRow(m) {
         const row = document.createElement('div');
         row.className = 'mem';
@@ -620,7 +626,7 @@ const gameMenu = (() => {
         name.className = 'name';
         name.textContent = m.name || 'Player ' + m.c;
         row.appendChild(name);
-        for (const [flag, text] of [[m.c === net.you, 'YOU'], [m.host, 'HOST']])
+        for (const [flag, text] of [[m.c === net.you, 'YOU'], [m.host, 'HOST'], [m.bot, 'AI']])
             if (flag) {
                 const t = document.createElement('span');
                 t.className = 'tag';
@@ -628,14 +634,14 @@ const gameMenu = (() => {
                 row.appendChild(t);
             }
         if (net.host)
-            for (const [label, to, cls] of [['Blue', 0, 'blue'], ['Red', 1, 'red'], ['Wait', -1, '']]) {
+            for (const [label, to, cls] of [['Blue', 0, 'blue'], ['Red', 1, 'red'], [m.bot ? 'Remove' : 'Wait', -1, '']]) {
                 if (to === m.team)
                     continue;
                 const b = document.createElement('button');
                 b.textContent = label;
                 if (cls)
                     b.className = cls;
-                b.disabled = to >= 0 && net.members.filter(x => x.team === to).length >= 2; // that team is full
+                b.disabled = to >= 0 && teamFull(to);
                 b.addEventListener('click', () => net.assign(m.c, to));
                 row.appendChild(b);
             }
@@ -670,11 +676,19 @@ const gameMenu = (() => {
             }
             for (const m of list)
                 box.appendChild(memberRow(m));
+            if (net.host && g.team >= 0) {
+                const add = document.createElement('button');
+                add.textContent = 'Add AI';
+                add.className = g.cls;
+                add.disabled = teamFull(g.team);
+                add.addEventListener('click', () => net.addBot(g.team));
+                box.appendChild(add);
+            }
             rosterEl.appendChild(box);
         }
         const note = document.createElement('p');
         note.className = 'hint';
-        note.textContent = net.host ? 'You are the host. Moving a player restarts the match.' : 'Only the host can move players.';
+        note.textContent = net.host ? 'You are the host. Adding, moving or removing a player restarts the match. Set how strong AI players are with the AI level slider on the Menu tab. AI players sit out dungeon runs.' : 'Only the host can move players.';
         rosterEl.appendChild(note);
     }
     if (pickBtn)
@@ -716,6 +730,7 @@ const gameMenu = (() => {
         labelFlex(); renderFlex();
         labelDungeon();
         labelRanked();
+        labelLevel();
         renderPicker();
         renderRoster();
     }
@@ -735,6 +750,7 @@ const gameMenu = (() => {
         labelFlex(); renderFlex();
         labelDungeon();
         labelRanked();
+        labelLevel();
         renderPicker();
         renderRoster();
         menu.hidden = false;
