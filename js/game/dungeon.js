@@ -71,6 +71,9 @@ function dgGenMap() {
         for (const c of cells)
             if (!c.gap && c.depth < 0)
                 c.gap = true; // a room nobody can reach is just a gap
+        const far = cells.filter(c => !c.gap && c !== boss && c.depth >= 2);
+        for (let i = 0; i < 3 && far.length; i++) // revival shrines
+            far.splice(Math.floor(dgRand() * far.length), 1)[0].shrine = true;
         start.kind = 'start';
         boss.kind = 'boss';
         dungeon.start = start;
@@ -100,14 +103,14 @@ function dgInGoal(g, b) { // the ball is touching that panel of the room
     const e = DG_GOAL_BAND;
     if (g.side === 'L') return b.x <= b.r + e && b.y >= g.a && b.y <= g.b;
     if (g.side === 'R') return b.x >= W - b.r - e && b.y >= g.a && b.y <= g.b;
-    if (g.side === 'U') return b.y <= b.r + e && b.x >= g.a && b.x <= g.b;
+    if (g.side === 'U') return b.y <= b.r + e + 36 && b.x >= g.a && b.x <= g.b;
     return b.y >= FLOOR_Y - b.r - 28 && b.x >= g.a && b.x <= g.b; // the floor: the ramps at the corners sit a little higher
 }
 // the door of a side: the middle third. Returns true when the player's body is in it.
 function dgInDoor(p, d) {
     if (d === 'L') return p.x - p.r <= 6 && p.y >= H / 3 - p.r && p.y <= 2 * H / 3 + p.r;
     if (d === 'R') return p.x + p.r >= W - 6 && p.y >= H / 3 - p.r && p.y <= 2 * H / 3 + p.r;
-    if (d === 'U') return p.y - p.r <= 6 && p.x >= W / 3 - p.r && p.x <= 2 * W / 3 + p.r;
+    if (d === 'U') return p.y - p.r <= 44 && p.x >= W / 3 - p.r && p.x <= 2 * W / 3 + p.r;
     return p.y + p.r >= FLOOR_Y - 30 && p.x >= W / 3 - p.r && p.x <= 2 * W / 3 + p.r;
 }
 
@@ -141,7 +144,7 @@ function dungeonStart(n = 1, seed = null, seats = null) { // seats: the online r
         p.perks = {};
     }
     for (const p of allPlayers)
-        p.dgStarted = false;
+        p.dgStarted = p.dgDown = false;
     over = false;
     msg = '';
     pause = 0;
@@ -158,6 +161,7 @@ function dungeonStop(restore = true) { // leave the mode and put the borrowed se
     dungeon.saved = null;
     for (const p of allPlayers) {
         p.dgOut = false;
+        p.dgDown = false;
         p.dgCounted = false;
         p.dgSafeT = 0;
     }
@@ -188,7 +192,7 @@ function dgPlace(p, k, n, entry) { // put a player at the door they came in by
     const r = p.r, mid = W / 2 + (k - (n - 1) / 2) * 52;
     if (entry === 'L') { p.x = 40 + k * 36; p.y = FLOOR_Y - r; }
     else if (entry === 'R') { p.x = W - 40 - k * 36; p.y = FLOOR_Y - r; }
-    else if (entry === 'U') { p.x = mid; p.y = 40; }
+    else if (entry === 'U') { p.x = mid; p.y = 56; }
     else { p.x = mid; p.y = FLOOR_Y - 70; }
     p.vx = p.vy = 0;
     p.face = p.x < NETX ? 1 : -1;
@@ -224,13 +228,21 @@ function dgLoadRoom() {
     d.minions = [];
     d.shots = [];
     d.blasts = [];
+    d.beams = [];
     d.fx = [];
     d.exitDir = null;
     d.cleared = c.cleared;
     d.doorsOpen = c.cleared;
     d.goal = null;
     const seats = players, n = seats.length;
-    seats.forEach((p, k) => dgPlace(p, k, n, d.entry));
+    seats.forEach((p, k) => {
+        dgPlace(p, k, n, d.entry);
+        if (p.dgDown) { // still down: stays out of the room
+            p.alive = false;
+            p.dgCounted = true;
+            p.x = p.y = -5000;
+        }
+    });
     ball.reset();
     ball.x = NETX;
     ball.y = H / 2;
@@ -261,6 +273,9 @@ function dgClearRoom(why) {
     c.cleared = true;
     d.cleared = true;
     d.doorsOpen = true;
+    d.shots = [];
+    d.blasts = [];
+    d.beams = [];
     for (const dir of d.doors) {
         const n = dgNeighbour(c, dir);
         if (n)
@@ -292,18 +307,33 @@ function dgDeaths() {
         if (!p.dgCounted) {
             p.dgCounted = true;
             p.dgT = 0;
-            d.lives--;
             d.deaths++;
+            if (d.lives > 0)
+                d.lives--;
+            else
+                p.dgDown = true; // no life left to bring them back: down until a shrine
             dgBurst(p.x, p.y, '#ff6b6b', 20);
-            if (d.lives <= 0) {
-                d.lives = 0;
-                d.phase = 'lost';
-                d.t = 0;
-                return;
-            }
-        } else if ((p.dgT += DT) >= DG_RESPAWN_T)
+        } else if (!p.dgDown && (p.dgT += DT) >= DG_RESPAWN_T)
             dgPlace(p, players.indexOf(p), players.length, d.entry);
     }
+    if (players.every(p => p.dgDown)) { // the run ends only when nobody is left standing
+        d.phase = 'lost';
+        d.t = 0;
+    }
+}
+function dgShrine() { // out of lives: a living player touching an unused shrine brings every downed teammate back, once
+    const d = dungeon, c = d.pos, sx = NETX, sy = FLOOR_Y - 70;
+    const down = players.filter(p => p.dgDown);
+    if (!c.shrine || c.shrineUsed || !d.cleared || d.lives > 0 || !down.length || !players.some(p => p.alive && Math.hypot(p.x - sx, p.y - sy) < p.r + 26))
+        return;
+    c.shrineUsed = true;
+    down.forEach((p, k) => {
+        p.dgDown = false;
+        dgPlace(p, k, down.length, d.entry);
+        p.x = sx + (k - (down.length - 1) / 2) * 40;
+        p.y = sy;
+        dgBurst(p.x, p.y, '#7dffa0', 30);
+    });
 }
 function dgDoors() { // walking into doors, and the last one out
     const d = dungeon;
@@ -336,7 +366,7 @@ function dgDoors() { // walking into doors, and the last one out
             p.vx = p.vy = 0;
         }
     }
-    if (players.every(p => p.dgOut) && d.exitDir) {
+    if (players.every(p => p.dgOut || p.dgDown) && d.exitDir) {
         const n = dgNeighbour(d.pos, d.exitDir);
         dungeonEnter(n, DG_DIRS[d.exitDir].opp);
     }
@@ -359,6 +389,7 @@ function dungeonTick() {
         dgGoalScored();
     if (!d.cleared && d.pos.kind !== 'boss' && !d.minions.length)
         dgClearRoom('minions');
+    dgShrine();
     dgDoors();
     for (const f of d.fx)
         f.t += DT;
@@ -489,6 +520,8 @@ function dgSwapSpecial(p, slot, id) { // put a special in a slot (0 = key 1, 1 =
 function dgRollRewards() {
     const d = dungeon, items = [];
     for (const p of players) {
+        if (p.dgDown)
+            continue;
         const r = dgRand();
         const it = { p, kind: 'none', text: 'NOTHING THIS TIME', sub: '', choice: null };
         if (r < DG_REWARD.perk) {
