@@ -83,7 +83,7 @@ mixin(Player, {
                 this.cd[e.id] = 0;
             e.sc = score[this.team];
         }
-        const busy = this.casts.length > 0 || this.hopT > 0 || this.clinging || this.awakeT > 0 || this.thornT > 0 || this.smokeT > 0 || pc || sc || this.swapTo >= 0;
+        const busy = this.casts.length > 0 || this.hopT > 0 || this.clinging || this.awakeT > 0 || this.thornT > 0 || this.smokeT > 0 || this.smokeET > 0 || pc || sc || this.swapTo >= 0;
         if ((e.seen && this.cd[e.id] <= 0 && !busy) || (!e.seen && e.t > ECHO_GRACE && !busy) || e.t > ECHO_MAX_T || !this.alive)
             this.echoEnd();
     },

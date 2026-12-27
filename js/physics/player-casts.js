@@ -64,10 +64,16 @@ mixin(Player, {
                 return true;
             }
         } else if (id === 'smoke') { // instant, no cast: wrap yourself in smog if ready and not already smoking
-            if (this.cd.smoke <= 0 && this.smokeT <= 0) {
-                this.smokeT = SMOKE_T;
-                this.smokeX = this.x;
-                this.smokeY = this.y;
+            if (this.cd.smoke <= 0 && !((viaEcho ? this.smokeET : this.smokeT) > 0)) { // an Echo copy lays a second cloud of its own
+                if (viaEcho) {
+                    this.smokeET = SMOKE_T;
+                    this.smokeEX = this.x;
+                    this.smokeEY = this.y;
+                } else {
+                    this.smokeT = SMOKE_T;
+                    this.smokeX = this.x;
+                    this.smokeY = this.y;
+                }
                 return true;
             }
         } else if (id === 'mines' && k.x && !aiLegacyKeys(this)) { // weight held when the key goes down: blow your mines up (any time, whatever the cooldown). An arrow that points at none of them blows nothing up
@@ -342,10 +348,18 @@ mixin(Player, {
 // Smoke Screen, the buff: while a smoker stands inside their own cloud, projectiles pass straight through them (arrows, boomerangs, fireballs, blocks, decoys...).
 // smokeReach is the cloud's current radius (it billows out in SMOKE_FADE s and shrinks away in the last SMOKE_FADE s); render/smoke.js draws exactly this, so what you see is what protects you.
 // The death ball itself is NOT a projectile: smoke does not save you from it.
-function smokeReach(p) {
-    const fin = Math.max(0, Math.min(1, (SMOKE_T - p.smokeT) / SMOKE_FADE)), fout = Math.min(1, p.smokeT / SMOKE_FADE);
+function smokeReach(p, t = p.smokeT) { // t = the time left on the cloud being measured
+    const fin = Math.max(0, Math.min(1, (SMOKE_T - t) / SMOKE_FADE)), fout = Math.min(1, t / SMOKE_FADE);
     return SMOKE_R * (1 - (1 - fin) * (1 - fin)) * (0.55 + 0.45 * fout);
 }
+function smokeClouds(p) { // every cloud p has out: their own, and an Echo copy's
+    const out = [];
+    if (p.smokeT > 0)
+        out.push({ t: p.smokeT, x: p.smokeX, y: p.smokeY });
+    if (p.smokeET > 0)
+        out.push({ t: p.smokeET, x: p.smokeEX, y: p.smokeEY });
+    return out;
+}
 function smogged(p) { // true while p is a smoker standing inside their cloud (the rim is skipped, like the part of the cloud that hides things)
-    return p.alive && p.smokeT > 0 && Math.hypot(p.x - p.smokeX, p.y - p.smokeY) <= Math.max(p.r, smokeReach(p) * 0.9);
+    return p.alive && smokeClouds(p).some(c => Math.hypot(p.x - c.x, p.y - c.y) <= Math.max(p.r, smokeReach(p, c.t) * 0.9));
 }

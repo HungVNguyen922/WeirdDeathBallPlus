@@ -43,8 +43,8 @@ function rogueInstallHooks2() {
     }
     if (typeof smokeReach === 'function') {         // a bigger cloud: the same function draws it and protects with it
         const orig = smokeReach;
-        smokeReach = function (p) {
-            const r = orig(p), fx = rogueFx2(p);
+        smokeReach = function (p, t) {
+            const r = orig(p, t), fx = rogueFx2(p);
             return fx && fx.smokeSize ? r * (1 + fx.smokeSize) : r;
         };
     }
