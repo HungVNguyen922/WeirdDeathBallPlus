@@ -15,16 +15,16 @@ const DG_TYPES = {
     warden:  { name: 'WARDEN',  r: 64, hp: 50, col: '#e0b84a', tier: 9, boss: true },
 };
 
-function dgSpawnEnemies(cell) {
+function dgSpawnEnemies(cell, { add = 0, max = 8, tierUp = 0 } = {}) {
     const d = dungeon, list = d.minions;
     if (cell.kind === 'boss') {
         d.beams = [];
         list.push(dgMake(dgPick(Object.keys(DG_BOSS)), W / 2, 220)); // a random animal
         return;
     }
-    const depth = cell.depth, tier = depth >= 5 ? 3 : depth >= 3 ? 2 : 1;
+    const depth = cell.depth, tier = Math.min(3, (depth >= 5 ? 3 : depth >= 3 ? 2 : 1) + tierUp);
     const pool = Object.keys(DG_TYPES).filter(k => !DG_TYPES[k].boss && DG_TYPES[k].tier <= tier);
-    const n = Math.min(6, 2 + Math.floor(depth / 2) + (dgRand() < 0.5 ? 1 : 0));
+    const n = Math.max(1, Math.min(max, Math.min(6, 2 + Math.floor(depth / 2) + (dgRand() < 0.5 ? 1 : 0)) + add));
     for (let i = 0, tries = 0; i < n && tries < 80; tries++) {
         const type = dgPick(pool), T = DG_TYPES[type];
         let x = 80 + dgRand() * (W - 160), y = 60 + dgRand() * (FLOOR_Y * 0.6);
@@ -178,6 +178,8 @@ function dgEnemiesStep() {
         m.hitWall = false;
         if (!(m.daze > 0))
             (DG_BOSS[m.type] ? dgBossAI : dgMinionAI)(m, tg);
+        if (m.haste && m.cd > 0 && !(m.daze > 0))
+            m.cd -= DT * m.haste; // sigils: they attack more often
         dgSpecialHits(m);
         if (m.hp <= 0)
             continue;
