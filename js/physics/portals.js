@@ -4,7 +4,8 @@
 //
 // HOW IT PLAYS: hold the special key and a portal is anchored where you stand. While you hold, LEFT / RIGHT turn it (double tap an arrow key to snap it that way, same as ARROW); release
 // to open it. Open two and they are linked: ANYTHING whose centre is inside one disc is carried to the other and comes out heading the way THAT portal points, with its speed kept.
-// A third portal replaces your oldest. Everyone can use everyone's.
+// A third portal replaces your oldest (an Echo copy's portals are a separate set, paired only with each other).
+// Everyone can use everyone's.
 //
 // A portal has no front and back: you can enter from any angle, anywhere in the disc. The arrow only says which way things come OUT of it. They appear just outside the disc (so they are
 // clear of it and never sit inside a portal waiting), at that heading, at the speed they came in with (never below PORTAL_MIN_V, so something that drifts in still gets out).
@@ -26,7 +27,7 @@ const portals = []; // { id, x, y, ang, owner, team, flash }  oldest first. Pair
 let portalSeq = 0; // last portal id handed out (saved, so a rollback hands out the same ids)
 function partnerOf(q) {
     for (const o of portals)
-        if (o !== q && o.owner === q.owner)
+        if (o !== q && o.owner === q.owner && !!o.echo === !!q.echo) // an Echo copy's portals are their own pair
             return o;
     return null;
 }
@@ -100,7 +101,7 @@ function portalAimStep(c, k, turn = PORTAL_TURN, dbl = PORTAL_DBL_T) { // the sa
         c.ang = wrapAng(c.ang + (now.r ? 1 : -1) * turn * DT);
 }
 function placePortal(p, c) {
-    const ech = echoIs(p, 'portal'), mine = portals.filter(q => q.owner === p && !!q.echo === ech); // (an Echo copy opens portals of its own)
+    const ech = c.ech === undefined ? echoIs(p, 'portal') : c.ech, mine = portals.filter(q => q.owner === p && !!q.echo === ech); // (an Echo copy opens portals of its own)
     if (mine.length >= PORTAL_MAX)
         portals.splice(portals.indexOf(mine[0]), 1); // the oldest closes
     const q = { id: ++portalSeq, x: c.x, y: c.y, ang: c.ang, owner: p, team: p.team, flash: 1, echo: ech };
@@ -112,18 +113,25 @@ function placePortal(p, c) {
 }
 function portalCasts() {
     for (const p of players) {
-        const k = p.keys, held = (p.special === 'portal' && !!k.sp) || (twoSpecials && p.special2 === 'portal' && !!k.sp2);
+        const k = p.keys, holds = key => !!k[key] && (key === 'sp' ? p.special === 'portal' : twoSpecials && p.special2 === 'portal');
+        const key = p.pcast && p.pcast.key ? p.pcast.key : holds('sp') ? 'sp' : 'sp2', held = holds(key);
+        const copy = echoIs(p, 'portal'), ech = copy && key === p.echoKey(); // which of the two sets this key opens
+        const cd = copy && !ech ? p.echo.stash : p.cd.portal; // the real portal keeps its own cooldown beside an Echo copy
         if (!p.alive)
             p.pcast = null;
         else if (p.pcast) {
             if (held)
                 portalAimStep(p.pcast, k);
             else {
-                placePortal(p, p.pcast);
+                const c = p.pcast, place = () => placePortal(p, c);
+                if (c.ech || !copy)
+                    place();
+                else
+                    p.echoSwap('portal', place);
                 p.pcast = null;
             }
-        } else if (held && !p.portalHeld && !(p.cd.portal > 0) && !p.scast && !aimingCastRunning(p))
-            p.pcast = { x: p.x, y: p.y, ang: -Math.PI / 2, noTilt: false, tap: { l: 0, r: 0, u: 0, d: 0 }, prev: { l: !!k.l, r: !!k.r, u: !!k.up, d: !!k.dn } }; // starts pointing up, anchored where you pressed
+        } else if (held && !p.portalHeld && !(cd > 0) && !p.scast && !aimingCastRunning(p))
+            p.pcast = { key, ech, x: p.x, y: p.y, ang: -Math.PI / 2, noTilt: false, tap: { l: 0, r: 0, u: 0, d: 0 }, prev: { l: !!k.l, r: !!k.r, u: !!k.up, d: !!k.dn } }; // starts pointing up, anchored where you pressed
         p.portalHeld = held;
     }
 }

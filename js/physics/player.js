@@ -57,6 +57,7 @@ class Player {
         this.explodeFx = null; // Explode: the last blast { t, x, y, hits: [{ x, y, r }] } (the zone, and a flash on each body it hit); t counts down from EXPLODE_FX
         this.smokeT = 0; // Smoke Screen: seconds of cloud left (0 = none); the cloud is centred on the player
         this.smokeX = 0; this.smokeY = 0; // where the cloud was cast
+        this.smokeET = 0; this.smokeEX = 0; this.smokeEY = 0; // the second cloud, laid by an Echo copy of Smoke
         this.mineFx = null; // Mines: the last blast { t, pts: [{ x, y, n }] } (display only); t counts down from MINE_FX
         this.minePrevX = false; // Mines: was weight down last tick (a detonation is a fresh press of weight while the special key is held)
         this.warpFx = null; // Warp: the last teleport { t, ax, ay, bx, by } (a short visual: rings at both ends); t counts down from WARP_FX
@@ -88,7 +89,7 @@ class Player {
         this.shockT = 0; // nor the shock
         this.shockO = false;
         this.invT = 0; // campaign: seconds of spawn protection left (nothing that kills can touch you)
-        this.smokeT = 0; // neither does the smog
+        this.smokeT = this.smokeET = 0; // neither does the smog
         this.mineFx = null;
         this.minePrevX = false;
         this.gCharge = GRAPPLE_MAX; // grapple meter: seconds of grip left
@@ -179,7 +180,19 @@ class Player {
                 this.smokeT = 0; // swapped to another special: the cloud goes with it, no cooldown
             else if ((this.smokeT -= DT) <= 0) {
                 this.smokeT = 0;
-                this.cd.smoke = SMOKE_COOLDOWN; // cleared: the cooldown starts now
+                const cool = () => { this.cd.smoke = SMOKE_COOLDOWN; };
+                if (echoIs(this, 'smoke'))
+                    this.echoSwap('smoke', cool);
+                else
+                    cool(); // cleared: the cooldown starts now (not the Echo copy's)
+            }
+        }
+        if (this.smokeET > 0) { // the Echo copy's cloud
+            if (!echoIs(this, 'smoke'))
+                this.smokeET = 0;
+            else if ((this.smokeET -= DT) <= 0) {
+                this.smokeET = 0;
+                this.cd.smoke = SMOKE_COOLDOWN;
             }
         }
         if (this.warpFx && (this.warpFx = { ...this.warpFx, t: this.warpFx.t - DT }).t <= 0)

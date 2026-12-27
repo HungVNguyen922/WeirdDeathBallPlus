@@ -47,7 +47,7 @@ function dgMake(type, x, y) {
 const dgTarget = m => {
     let best = null, bd = 1e9;
     for (const p of players)
-        if (p.alive && !p.dgOut && !(p.smokeT > 0)) { // smoke: they lose sight of you
+        if (p.alive && !p.dgOut && !smokeClouds(p).length) { // smoke: they lose sight of you
             const dd = Math.hypot(p.x - m.x, p.y - m.y);
             if (dd < bd) { bd = dd; best = p; }
         }
