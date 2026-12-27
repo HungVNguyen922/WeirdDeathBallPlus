@@ -3,7 +3,7 @@
 
 // =====================================================================================================================================================================
 // 12  STAGE AUGMENTS  (the "Stage changes" menu toggle; the logic is game/stage.js, the geometry is physics/terrain.js setStageTerrain())
-// The stage steps along its row of STAGE_TABLE (game/stage.js), one step per trigger; every id there must have an entry in STAGE_NAMES (game/stage.js). A stage change never happens in the campaign, and the toggle restarts the match like Continuous play does.
+// The stage steps through STAGE_TABLE (game/stage.js), one step per trigger; every id there must have an entry in STAGE_NAMES (game/stage.js). A stage change never happens in the campaign, and the toggle restarts the match like Continuous play does.
 // =====================================================================================================================================================================
 // --- Triggers: anything that fires stageAdvance() (game/stage.js). To add one, call stageAdvance('why') from where it happens. ---
 const STAGE_COOLDOWN = 4;             // s after a change in which nothing can change the stage again (one big crash must not skip three stages)

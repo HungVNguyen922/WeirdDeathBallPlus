@@ -1,5 +1,5 @@
 // GAME - stage augments: the "Stage changes" menu toggle. The arena goes round STAGE_TABLE (below: the Stage Augments table, row by row) as a closed loop, one step every time a trigger fires.
-// Every round starts on one of the four Normal tiles; the first change of the round flips a coin for which way round (forwards / backwards along the row) the loop runs from there.
+// Every round starts on one of the four Normal tiles; the first change of the round flips a coin for which way round (forwards / backwards) the loop runs from there.
 // Drives the physics (terrain.js builds the geometry, the rest of the physics reads the STG switches) and never draws (render/stage.js does that).
 //
 // TRIGGERS (each one calls stageAdvance(why); nothing else decides when the stage changes):
@@ -26,10 +26,9 @@ const stage = {
     seed: 0,           // picks the random Normal each round starts on (set at the start of a match, saved, so every screen and the host agree)
     n: 0,              // rounds started this match (counts into the pick)
 };
-// THE STAGE AUGMENTS TABLE, as laid out in the design: 4 rows of 7, flattened row by row. Each row is its own continuous loop (STAGE_ROW_LOOP): stepping past the end of a row wraps to its
-// Normal at the start, and stepping back from the Normal goes to the end. Every round starts on one of the four Normals (so on one of the four rows). Set STAGE_ROW_LOOP = false
-// to chain all 28 tiles into one long loop instead. Edit the order here.
-const STAGE_COLS = 7, STAGE_ROW_LOOP = true;
+// THE STAGE AUGMENTS TABLE, as laid out in the design: 4 rows of 7, flattened row by row. All 28 tiles are one long loop: row by row, and from the bottom back to the top (backwards if the coin says so).
+// Every round starts on one of the four Normals. Set STAGE_ROW_LOOP = true to make each row its own loop instead. Edit the order here.
+const STAGE_COLS = 7, STAGE_ROW_LOOP = false;
 const STAGE_TABLE = [
     'normal', 'large', 'broken', 'bouncy', 'wallless', 'halfcd', 'abc',
     'normal', 'second', 'nonet', 'foggy', 'trench', 'sky', 'crash',
