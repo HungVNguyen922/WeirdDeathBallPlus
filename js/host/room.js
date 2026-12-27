@@ -11,6 +11,7 @@
 // Teams: a connection is on Blue (team 0), on Red (team 1) or waiting / spectating (team -1). A team has at most TEAM_MAX players. Seats are player ids: Blue sits in 0 then 2, Red in
 // 1 then 3, in the order they joined the team. The first player into a room goes to Blue, the second to Red; everybody after that waits until the HOST (the player who made the room,
 // passed on if they leave) moves them. The match runs only while both teams have a player (1v1, 1v2 and 2v2 all work); any change to who is seated restarts it.
+// The host can also add computer players ("bots"). A bot is a member with no connection: it always sits on a team, is moved like anyone else, and moving it to waiting removes it.
 //
 // Protocol: JSON text messages.
 //   client -> server   {t:'join', room, special, lobby2v2, delta, token, skin, name}   join a room; lobby2v2 = true only counts for the player who creates the room (they become the host); delta = true: send me delta snapshots
@@ -26,13 +27,15 @@
 //                      {t:'lobby2v2', v}                   host only: 2v2 lobby on (newcomers fill Blue, Red, Blue 2, Red 2 and the match waits for all four seats) or off
 //                      {t:'flex', v}                       host only: Flex on (any 1-4 players on any teams, a team may be empty = sandbox) or off
 //                      {t:'assign', c, to}                 host only: move member c to team 0 (Blue), 1 (Red) or -1 (waiting); restarts the match if seats change
+//                      {t:'addbot', team, level}           host only: add a computer player to team 0 or 1 (level 1..10 = the AI level for the room); restarts the match
+//                      {t:'botlevel', v}                   host only: how strong the computer players are, 1..10 (takes effect at once)
 //                      {t:'chat', text}                    say something to everybody in the room (trimmed, at most CHAT_MAX characters, rate limited)
 //                      {t:'skin', skin}                    guests only: my skin changed
 //                      {t:'ping', c}                       latency probe
 //                      {t:'refresh', token}                I changed my name or skin on my account: look me up again (the token must belong to the same account) and send everyone a fresh roster
 //   server -> client   {t:'welcome', room, slot, cid, tick, hz, snapEvery}   slot: 0..3 = a seat, -1 = waiting / spectating; cid = your member id
 //                      {t:'slot', slot}                    your seat changed (the host moved you)
-//                      {t:'roster', slots:[bool x4], spectators, running, lobby2v2, flex, ranked, host, you, members:[{c, team, slot, host, name, skin}]}   skin = a list of layers (see js/skin-data.js) or null
+//                      {t:'roster', slots:[bool x4], spectators, running, lobby2v2, flex, ranked, host, you, members:[{c, team, slot, host, name, skin, bot}]}   skin = a list of layers (see js/skin-data.js) or null
 //                      {t:'snap', tick, ack, s, ev}         s = saveState(), ack = my last input counter the server has applied, ev = [[name, tick, ...args], ...]
 //                        delta clients also get:  kf = keyframe id.  With no pd, s is complete and IS the keyframe (remember s.players under that id).
 //                        With pd, s has no `players`; pd[i] describes player i against the keyframe's player i:  0 = unchanged, null = not in the match, {f: player} = replace,
@@ -76,6 +79,7 @@ events.onImpact = (p, x, y, ux, uy, v) => __ev.push(['im', __tick, p.id, x, y, u
 events.onParry = (p, x, y, ux, uy) => __ev.push(['pa', __tick, p.id, x, y, ux, uy]);
 events.onBatHit = (p, b, x, y, ux, uy, k) => __ev.push(['bt', __tick, p.id, __ref(b), x, y, ux, uy, k]);
 function __ballSpeed() { return Math.hypot(ball.vx, ball.vy); } // read by Room.isActive(): no script is compiled per call
+function __dgOn() { return dungeonOn(); }
 function __setKeys(i, bits) {
     const k = allPlayers[i].keys;
     k.l = !!(bits & 1); k.r = !!(bits & 2); k.up = !!(bits & 4); k.dn = !!(bits & 8); k.z = !!(bits & 16); k.x = !!(bits & 32); k.sp = !!(bits & 64); k.sp2 = !!(bits & 128);
@@ -131,6 +135,8 @@ function __setKeys(i, bits) {
             this.nextCid = 1;
             this.nextOrder = 1;
             this.host = null; // the connection allowed to change room settings and move players
+            this.botLevel = 10; // AI level of the computer players
+            this.dungeonLive = false; // the match now running is a dungeon run
             this.fixed = false; // specials only on pick screens
             this.twoSpecials = false; // the host's "two specials per player" option
             this.swapSides = true; // the host's "switch sides every 5 points" option
@@ -151,7 +157,7 @@ function __setKeys(i, bits) {
             this.tps = 0; this.tpsN = 0; this.tpsT = performance.now(); // achieved sim ticks per second (should sit at 120)
         }
         get everyone() { return [...this.conns]; }
-        get empty() { return this.conns.size === 0; }
+        get empty() { return ![...this.conns].some(c => !c.bot); } // computer players alone do not keep a room open
         teamCount(t) { let n = 0; for (const c of this.conns) if (c.team === t) n++; return n; }
         openTeam() { // 2v2 lobby: the team a newcomer should take (the emptier one that still has a seat, Blue on a tie), or -1 when all seats are taken
             const open = [0, 1].filter(t => this.teamCount(t) < TEAM_MAX);
@@ -241,8 +247,14 @@ function __setKeys(i, bits) {
         leave(conn) {
             if (!this.conns.delete(conn))
                 return;
+            if (this.empty) { // only computer players left: the room is about to be removed
+                this.conns.clear();
+                this.host = null;
+                this.running = false;
+                return;
+            }
             if (conn === this.host) // seated players first, then whoever has been waiting longest
-                this.host = [...this.conns].sort((a, b) => (b.team >= 0) - (a.team >= 0) || a.order - b.order)[0] || null;
+                this.host = [...this.conns].filter(x => !x.bot).sort((a, b) => (b.team >= 0) - (a.team >= 0) || a.order - b.order)[0] || null;
             this.fillSeats(); // 2v2 lobby: a free seat goes to whoever has waited longest
             this.settle(this.reseat());
         }
@@ -250,17 +262,48 @@ function __setKeys(i, bits) {
             const c = [...this.conns].find(x => x.cid === cid);
             if (!c || ![0, 1, -1].includes(to) || c.team === to)
                 return;
+            if (c.bot && to < 0) { // a computer player never waits: it leaves
+                this.conns.delete(c);
+                this.fillSeats();
+                return this.settle(this.reseat());
+            }
             if (to >= 0 && (this.flex ? c.team < 0 && [...this.conns].filter(x => x.team >= 0).length >= 4 : this.teamCount(to) >= TEAM_MAX))
                 return; // full (Flex: four seats in total, any split)
             c.team = to;
             c.order = this.nextOrder++; // joins the end of that team's seat order
             this.settle(this.reseat());
         }
+        addBot(team, level) {
+            if (team !== 0 && team !== 1)
+                return;
+            if (this.flex ? [...this.conns].filter(x => x.team >= 0).length >= 4 : this.teamCount(team) >= TEAM_MAX)
+                return; // no free seat
+            if (level !== undefined)
+                this.setBotLevel(level);
+            const taken = new Set([...this.conns].filter(x => x.bot).map(x => x.name));
+            let n = 1;
+            while (taken.has('AI ' + n))
+                n++;
+            this.conns.add({ bot: true, cid: this.nextCid++, team, order: this.nextOrder++, name: 'AI ' + n, skin: null, special: 'dash', special2: 'plinko',
+                send() {}, close() {}, backlog: () => 0 });
+            this.lastInput = Date.now();
+            this.settle(this.reseat());
+        }
+        setBotLevel(v) {
+            if (!Number.isInteger(v))
+                return;
+            this.botLevel = Math.max(1, Math.min(10, v));
+            this.sim.run(`setAILevel(${this.botLevel})`);
+        }
         start() {
             const sim = this.sim, ids = [], teams = [];
             sim.run('dungeonStop(false)');
+            const dg = !!this.dungeonMode && this.seats.some(c => c && !c.bot); // the computer cannot play the dungeon: its players sit the run out
+            for (let i = 0; i < 4; i++)
+                sim.run(`ai[${i}].on = ${!dg && !!(this.seats[i] && this.seats[i].bot)}`);
+            sim.run(`setAILevel(${this.botLevel})`);
             this.seats.forEach((c, i) => {
-                if (!c)
+                if (!c || (dg && c.bot))
                     return;
                 this.fixFighter(c);
                 ids.push(i);
@@ -274,7 +317,8 @@ function __setKeys(i, bits) {
             sim.run(`continuousOn = ${this.continuous}`);
             sim.run(`stageOn = ${this.stageChanges}`);
             sim.run(`setRoster([${ids.join(',')}], [${teams.join(',')}])`); // exactly these players; also restarts the match (and opens the first pick screen when they are on)
-            if (this.dungeonMode)
+            this.dungeonLive = dg;
+            if (dg)
                 sim.run(`dungeonStart(${ids.length}, null, [${ids.join(',')}])`);
             sim.ctx.__ev.length = 0;
             this.tick = 0;
@@ -382,9 +426,14 @@ function __setKeys(i, bits) {
             this.fillSeats();
             this.settle(this.reseat());
         }
-        trimTeams() { // back to normal teams: a team holds two players at most, the extras wait
+        trimTeams() { // back to normal teams: a team holds two players at most, the extras wait (extra computer players leave, and they go first)
             for (const t of [0, 1])
-                [...this.conns].filter(c => c.team === t).sort((a, b) => a.order - b.order).slice(TEAM_MAX).forEach(c => { c.team = -1; });
+                [...this.conns].filter(c => c.team === t).sort((a, b) => !!a.bot - !!b.bot || a.order - b.order).slice(TEAM_MAX).forEach(c => {
+                    if (c.bot)
+                        this.conns.delete(c);
+                    else
+                        c.team = -1;
+                });
         }
         setFlex(v) { // the host's Flex switch. Restarts the match.
             this.flex = !!v;
@@ -417,7 +466,7 @@ function __setKeys(i, bits) {
         roster() {
             const members = [...this.conns]
                 .sort((a, b) => (a.slot < 0) - (b.slot < 0) || a.slot - b.slot || a.order - b.order) // seated by seat, then the waiting list in order
-                .map(c => ({ c: c.cid, team: c.team, slot: c.slot, host: c === this.host, name: c.name || null, skin: c.skin && c.skin.length ? c.skin : null }));
+                .map(c => ({ c: c.cid, team: c.team, slot: c.slot, host: c === this.host, name: c.name || null, skin: c.skin && c.skin.length ? c.skin : null, bot: !!c.bot }));
             const base = { t: 'roster', slots: this.seats.map(Boolean), spectators: members.filter(m => m.slot < 0).length, running: this.running, lobby2v2: this.lobby2v2, flex: this.flex, ranked: this.ranked, members };
             for (const c of this.conns)
                 c.send(JSON.stringify({ ...base, host: c === this.host, you: c.cid }));
@@ -425,6 +474,7 @@ function __setKeys(i, bits) {
         isActive() { // should this room send snapshots at the full rate right now?
             // (the ball's speed comes from __ballSpeed(), defined in ROOM_PRELUDE)
             return this.bits.some(Boolean)                                   // somebody is holding a key
+                || this.seats.some(c => c && c.bot)                          // a computer player is playing
                 || Date.now() - this.lastInput < IDLE_AFTER_MS               // or pressed one recently
                 || this.sim.ctx.__ev.length > 0                              // or an effect (goal, impact, bat hit) is waiting to be sent
                 || this.sim.ctx.__ballSpeed() > IDLE_BALL_V;                 // or the ball is still moving
@@ -440,7 +490,8 @@ function __setKeys(i, bits) {
             let n = 0;
             while (this.acc >= DT_MS && n < MAX_CATCHUP) {
                 for (let i = 0; i < 4; i++)
-                    ctx.__setKeys(i, this.bits[i]);
+                    if (!(this.seats[i] && this.seats[i].bot)) // a computer player's keys are set by the simulation itself
+                        ctx.__setKeys(i, this.bits[i]);
                 ctx.__tick = this.tick + 1; // events are tagged with the tick count at which their effect is first visible
                 ctx.update();
                 if (ctx.__done) { // a point just won the match: rate it
@@ -452,6 +503,11 @@ function __setKeys(i, bits) {
                 n++;
                 this.tpsN++;
                 this.acc -= DT_MS;
+                if (this.dungeonLive && !ctx.__dgOn()) { // the run ended from inside the game: back to the normal match, computer players included
+                    this.dungeonMode = false;
+                    this.start();
+                    break;
+                }
                 if (this.tick % SNAP_EVERY === 0 && (this.tick % IDLE_EVERY === 0 || this.isActive())) // idle rooms only snapshot once a second
                     this.snapshot();
             }
@@ -510,9 +566,9 @@ function __setKeys(i, bits) {
                 c.send(msg);
             };
             const half = n % 2 === 1 && !isKey; // spectators and waiting players get every second snapshot (never a keyframe: KF_EVERY is even)
-            this.seats.forEach((c, i) => c && out(c, this.seq[i]));
+            this.seats.forEach((c, i) => c && !c.bot && out(c, this.seq[i]));
             for (const c of this.conns)
-                if (c.slot < 0)
+                if (c.slot < 0 && !c.bot)
                     out(c, 0, half);
         }
         matchOver(done) { // Blue sits in seats 0 and 2, Red in 1 and 3. Rated only if everyone seated is signed in (accounts.recordMatch checks that).
@@ -595,6 +651,10 @@ function __setKeys(i, bits) {
                     room.setFlex(m.v);
                 else if (m.t === 'assign' && room && room.host === conn)
                     room.assign(Number(m.c), Number(m.to));
+                else if (m.t === 'addbot' && room && room.host === conn)
+                    room.addBot(m.team, m.level);
+                else if (m.t === 'botlevel' && room && room.host === conn)
+                    room.setBotLevel(m.v);
                 else if (m.t === 'chat' && room)
                     room.chat(conn, m.text);
                 else if (m.t === 'skin' && room && !conn.uid) { // guests only; signed-in players use 'refresh', which reads their account

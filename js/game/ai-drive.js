@@ -143,7 +143,7 @@ function aiDrive(i) {
     if (i <= aiLastI)
         aiTickN++;                             // a new tick (aiDrive runs once per AI per tick, in order)
     aiLastI = i;
-    const me = players[i], A = ai[i], k = aiNoKeys();
+    const me = allPlayers[i], A = ai[i], k = aiNoKeys();
     // Planner watchdog: a generator that monopolizes the decision loop is not a
     // valid plan. Keep held-ball shaping intact; bound only free-movement jobs.
     if (A.job && A.job.kind !== 'held') {

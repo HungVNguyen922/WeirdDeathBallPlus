@@ -169,3 +169,5 @@ kbd{border-radius:7px;background:#1a0e30;border-color:#4b2f7a}
 .dialog ::-webkit-scrollbar{width:10px;height:10px}.dialog ::-webkit-scrollbar-thumb{background:#4b2f7a;border-radius:6px}
 #mhelp{margin:14px 0 0;text-align:center;font:700 11px system-ui,sans-serif;letter-spacing:.06em;color:#98a2ad;text-transform:uppercase}
 body.touch #mhelp{display:none}
+body.online #ai0, body.online #ai1, body.online .offlineonly{display:none} /* online the offline AI toggles do nothing: the host adds AI players to the room instead */
+body:not(.online) .onlineonly{display:none}

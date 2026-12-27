@@ -151,7 +151,7 @@ function dungeonStart(n = 1, seed = null, seats = null) { // seats: the online r
     score = [0, 0];
     dungeonEnter(dungeon.start, dgPick(['L', 'R', 'U', 'D']), false);
 }
-function dungeonStop(restore = true) { // leave the mode and put the borrowed settings back (restore = false: another setter is about to set its own)
+function dungeonStop(restore = true) { // leave the mode and put the borrowed settings, teams and AI flags back (restore = false: the caller restarts the match itself)
     if (!dungeon.on)
         return;
     dungeon.on = false;
@@ -176,11 +176,9 @@ function dungeonStop(restore = true) { // leave the mode and put the borrowed se
         twoSpecials = s.twoSpecials;
         continuousOn = s.continuousOn;
         stageOn = s.stageOn;
-        if (restore) {
-            layoutRoster(s.ids, s.teams);
-            teamSize = s.teamSize;
-            s.ai.forEach((on, i) => { if (on !== ai[i].on) dgSetAI(i, on); });
-        }
+        layoutRoster(s.ids, s.teams); // always: a setting changed mid-run used to leave everybody on the Blue team in the base game
+        teamSize = s.teamSize;
+        s.ai.forEach((on, i) => { if (on !== ai[i].on) dgSetAI(i, on); });
     }
     if (restore)
         resetMatch();
