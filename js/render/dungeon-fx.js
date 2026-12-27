@@ -10,7 +10,18 @@ function dgSide(g) { // the panel as a rectangle on the room's edge
     if (g.side === 'U') return [g.a, 0, g.b - g.a, T];
     return [g.a, FLOOR_Y - T, g.b - g.a, T];
 }
+function drawDungeonShrine() {
+    const c = dungeon.pos;
+    if (!c.shrine)
+        return;
+    const y = FLOOR_Y - 70, ready = !c.shrineUsed;
+    cx.fillStyle = ready ? 'rgba(125,255,160,.25)' : 'rgba(150,150,150,.15)';
+    cx.beginPath(); cx.arc(NETX, y, 26, 0, 7); cx.fill();
+    cx.fillStyle = ready ? '#7dffa0' : '#777';
+    cx.fillRect(NETX - 4, y - 14, 8, 28); cx.fillRect(NETX - 14, y - 4, 28, 8);
+}
 function drawDungeonBack() {
+    drawDungeonShrine();
     const d = dungeon, tm = performance.now();
     if (!d.pos)
         return;
@@ -176,7 +187,7 @@ function drawDungeonMap(title) {
                 cx.beginPath(); cx.moveTo(x + s / 2 + q.dx * s / 2, y + s / 2 + q.dy * s / 2); cx.lineTo(x + s / 2 + q.dx * (s / 2 + 8), y + s / 2 + q.dy * (s / 2 + 8)); cx.stroke();
             }
             cx.fillStyle = '#e8e8e4'; cx.font = dgFont('bold', 18); cx.textAlign = 'center';
-            cx.fillText(c.kind === 'boss' ? '\u2620' : c.kind === 'start' ? '\u2302' : c.cleared ? '\u2713' : '!', x + s / 2, y + s / 2 + 6);
+            cx.fillText(c.shrine && !c.shrineUsed ? '+' : c.kind === 'boss' ? '\u2620' : c.kind === 'start' ? '\u2302' : c.cleared ? '\u2713' : '!', x + s / 2, y + s / 2 + 6);
         } else if (c.known) {
             cx.strokeStyle = '#6a5a90'; cx.lineWidth = 2; cx.setLineDash([4, 4]);
             cx.beginPath(); cx.roundRect(x, y, s, s, 6); cx.stroke(); cx.setLineDash([]);

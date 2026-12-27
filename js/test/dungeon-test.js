@@ -18,7 +18,7 @@ console.log('START');
 R('dungeonStart(2, ' + SEED + ')');
 check(R('dungeon.on && players.length === 2 && players.every(p => p.team === 0) && isSandbox()'), 'two players one team, sandbox rules');
 check(R('STG.room && STG.id === "room"'), 'room terrain active');
-check(R('LEDGES.filter(l => l.wall).length === 2'), 'two wall ledges');
+check(R('LEDGES.filter(l => l.wall).length === 8'), 'walls, top slopes and ceiling pike');
 tick(300);
 check(R('dungeon.introT <= 0 && dungeon.phase === "play"'), 'intro done');
 check(R('players.every(p => p.alive)'), 'players alive after 2.5s (no early death)');
@@ -47,7 +47,7 @@ const dir = doors[0];
 R(`dgLoadSnap = 0`);
 const place = `(p, i) => { const d="${dir}"; if(d==='L'){p.x=p.r;p.y=H/2;} if(d==='R'){p.x=W-p.r;p.y=H/2;} if(d==='U'){p.x=W/2;p.y=p.r;} if(d==='D'){p.x=W/2;p.y=FLOOR_Y-p.r;} p.vx=p.vy=0;}`;
 R(`players.forEach(p => { p.x = 480; p.y = 300; p.vx = p.vy = 0; }); players.forEach(p => p.keys.dn = ${dir === 'D'})`); tick(3);
-for (let i=0;i<60;i++){ R(`(${place})(players[0],0)`); tick(1);} 
+for (let i=0;i<60;i++){ R(`ball.x=700; ball.y=100; ball.vx=ball.vy=0; (${place})(players[0],0)`); tick(1);} 
 check(R('players[0].dgOut && dungeon.exitDir') === true || R('players[0].dgOut'), 'player 0 went through');
 check(R('dungeon.exitDir') === dir, 'door locked to ' + dir);
 // player 1 tries another door

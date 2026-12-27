@@ -166,7 +166,12 @@ function buildLedges() { // the goal juts (the walls above the goals), the Midli
     if (!STG.wallless)
         wall([0, GOAL_Y0, PL, GOAL_Y0]), wall([PL, 0, PL, GOAL_Y0]), wall([W, GOAL_Y0, W - PL, GOAL_Y0]), wall([W - PL, 0, W - PL, GOAL_Y0]);
     if (STG.room) // the dungeon: the arena closed in with a full-height wall on each side
+        {
         wall([0, 0, 0, H]), wall([W, 0, W, H]);
+        wall([0, H - GOAL_Y1, RUN, 0]), wall([W, H - GOAL_Y1, W - RUN, 0]); // the scoops, mirrored into the top corners
+        for (let i = 0; i + 1 < PEAK.length; i++) // and the middle pike, hanging from the ceiling
+            wall([PEAK[i][0], H - PEAK[i][1], PEAK[i + 1][0], H - PEAK[i + 1][1]]);
+    }
     if (STG.enclosed) // the goal mouths are walled shut: the death ball cannot get out, so nothing can score until the stage moves on
         wall([0, GOAL_Y0, 0, GOAL_Y1]), wall([W, GOAL_Y0, W, GOAL_Y1]);
     if (STG.sealR) // campaign 2, stage 5: only the boss' goal (the right one) is walled shut; yours stays open
