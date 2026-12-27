@@ -1,0 +1,986 @@
+diff --git a/index.html b/index.html
+index aad07ae..e436570 100644
+--- a/index.html
++++ b/index.html
+@@ -215,6 +215,7 @@
+ <script src="js/game/dungeon-enemies.js"></script>
+ <script src="js/game/dungeon-bosses.js"></script>
+ <script src="js/game/dungeon-specials.js"></script>
++<script src="js/game/dungeon-quest.js"></script>
+ <script src="js/game/stage.js"></script>
+ <script src="js/game/simstate.js"></script>
+ <script src="js/game/ai.js"></script>
+@@ -256,6 +257,7 @@
+ <script src="js/render/campaign-fx.js"></script>
+ <script src="js/render/rogue-fx.js"></script>
+ <script src="js/render/dungeon-fx.js"></script>
++<script src="js/render/dungeon-quest-fx.js"></script>
+ <script src="js/render/arena.js"></script>
+ <script src="js/render/projectiles.js"></script>
+ <script src="js/render/casts.js"></script>
+diff --git a/js/game/dungeon-enemies.js b/js/game/dungeon-enemies.js
+index 57bc571..3e4045d 100644
+--- a/js/game/dungeon-enemies.js
++++ b/js/game/dungeon-enemies.js
+@@ -15,16 +15,16 @@ const DG_TYPES = {
+     warden:  { name: 'WARDEN',  r: 64, hp: 50, col: '#e0b84a', tier: 9, boss: true },
+ };
+ 
+-function dgSpawnEnemies(cell) {
++function dgSpawnEnemies(cell, { add = 0, max = 8, tierUp = 0 } = {}) {
+     const d = dungeon, list = d.minions;
+     if (cell.kind === 'boss') {
+         d.beams = [];
+         list.push(dgMake(dgPick(Object.keys(DG_BOSS)), W / 2, 220)); // a random animal
+         return;
+     }
+-    const depth = cell.depth, tier = depth >= 5 ? 3 : depth >= 3 ? 2 : 1;
++    const depth = cell.depth, tier = Math.min(3, (depth >= 5 ? 3 : depth >= 3 ? 2 : 1) + tierUp);
+     const pool = Object.keys(DG_TYPES).filter(k => !DG_TYPES[k].boss && DG_TYPES[k].tier <= tier);
+-    const n = Math.min(6, 2 + Math.floor(depth / 2) + (dgRand() < 0.5 ? 1 : 0));
++    const n = Math.max(1, Math.min(max, Math.min(6, 2 + Math.floor(depth / 2) + (dgRand() < 0.5 ? 1 : 0)) + add));
+     for (let i = 0, tries = 0; i < n && tries < 80; tries++) {
+         const type = dgPick(pool), T = DG_TYPES[type];
+         let x = 80 + dgRand() * (W - 160), y = 60 + dgRand() * (FLOOR_Y * 0.6);
+@@ -178,6 +178,8 @@ function dgEnemiesStep() {
+         m.hitWall = false;
+         if (!(m.daze > 0))
+             (DG_BOSS[m.type] ? dgBossAI : dgMinionAI)(m, tg);
++        if (m.haste && m.cd > 0 && !(m.daze > 0))
++            m.cd -= DT * m.haste; // sigils: they attack more often
+         dgSpecialHits(m);
+         if (m.hp <= 0)
+             continue;
+diff --git a/js/game/dungeon-quest.js b/js/game/dungeon-quest.js
+new file mode 100644
+index 0000000..343e522
+--- /dev/null
++++ b/js/game/dungeon-quest.js
+@@ -0,0 +1,388 @@
++// GAME - dungeon-quest.js: what gives a DUNGEON run a destination. Hooks into game/dungeon.js, which calls these; drawn by render/dungeon-quest-fx.js.
++//   * SIGILS     three rooms on different sides of the start hold one each. Two open the boss room; the third gives every player DG_SIGIL_PERKS perks.
++//                Every sigil makes minions tougher and faster, turns more unexplored rooms into challenge rooms and lets ambushes happen (also in conquered rooms).
++//   * COMPASS    a cleared room leaves a clue floating over the floor pike: hold grapple on it. It points to the nearest sigil until the boss is open, then to the boss.
++//   * ROOM TYPES shown on the doors: challenge (two waves), elite, treasure, shrine, link, forge, well, oracle. Ambushes are never shown.
++//   * RETURN     the forge (swap or upgrade a special), the life well and the oracle each recharge with every sigil collected.
++//   * LINK ROOMS a puzzle for two while minions keep coming. A downed player's GHOST can still work the pieces.
++// Everything here lives inside `dungeon` (so it is saved and sent online) and uses dgRand() (so a seed fixes the run).
++const DG_SIGILS = 3, DG_SIGILS_NEEDED = 2, DG_SIGIL_PERKS = 3;
++const DG_AMBUSH = 0.13;        // chance per sigil held that entering an unbeaten fight room is an ambush
++const DG_AMBUSH_OLD = 0.06;    // ... and that walking back into a conquered room is one
++const DG_AMBUSH_WARN = 1.2;    // s of warning before the ambushers appear
++const DG_CHALLENGE_PER_SIGIL = 3;
++const DG_LINK_TWIN_T = 4, DG_LINK_RUNE_T = 1; // s both plates must be held (in total) / s to light one rune
++const DG_GHOST_V = 260;
++const DG_TYPE_NAMES = { sigil: 'SIGIL', challenge: 'CHALLENGE', elite: 'ELITE', treasure: 'TREASURE', link: 'LINK', forge: 'FORGE', well: 'LIFE WELL', oracle: 'ORACLE', boss: 'BOSS', shrine: 'SHRINE' };
++const dgType = c => (c.kind === 'boss' ? 'boss' : c.sigil ? 'sigil' : c.type || (c.shrine ? 'shrine' : null));
++const dgSealed = c => c.kind === 'boss' && dungeon.sigils < DG_SIGILS_NEEDED;
++
++// ---- map ----
++// Shortest way from `from` to the first cell `goal` accepts, never entering a cell `block` rejects. Returns the list of cells (from first), or null.
++function dgPath(from, goal, block = () => false) {
++    const prev = new Map([[from, null]]), queue = [from];
++    while (queue.length) {
++        const c = queue.shift();
++        if (goal(c)) {
++            const path = [];
++            for (let q = c; q; q = prev.get(q))
++                path.unshift(q);
++            return path;
++        }
++        for (const d in DG_DIRS) {
++            const n = dgNeighbour(c, d);
++            if (n && !prev.has(n) && !block(n)) {
++                prev.set(n, c);
++                queue.push(n);
++            }
++        }
++    }
++    return null;
++}
++function dgShuffle(a) {
++    for (let i = a.length - 1; i > 0; i--) {
++        const k = Math.floor(dgRand() * (i + 1));
++        [a[i], a[k]] = [a[k], a[i]];
++    }
++    return a;
++}
++// Returns false when this map cannot hold three sigils (dgGenMap then draws another).
++function dgPlaceQuest(n) {
++    const d = dungeon, start = d.start;
++    const open = d.cells.filter(c => !c.gap && c.kind === 'room' && dgPath(start, q => q === c, q => q.kind === 'boss')); // reachable without the boss room
++    const ang = c => Math.atan2(c.y - start.y, c.x - start.x), apart = (a, b) => Math.abs(Math.atan2(Math.sin(ang(a) - ang(b)), Math.cos(ang(a) - ang(b))));
++    const far = dgShuffle(open.filter(c => c.depth >= 3)), sigils = [];
++    for (const c of far)
++        if (sigils.length < DG_SIGILS && sigils.every(s => apart(s, c) >= 1.3))
++            sigils.push(c);
++    if (sigils.length < DG_SIGILS)
++        return false;
++    for (const c of sigils) {
++        c.sigil = true;
++        c.shrine = false;
++    }
++    const plain = c => !c.sigil && !c.shrine && !c.type;
++    for (const s of sigils) { // every way to a sigil goes through at least one challenge room
++        for (;;) {
++            const path = dgPath(start, q => q === s, q => q.kind === 'boss' || q.type === 'challenge');
++            if (!path)
++                break;
++            const mid = path.slice(1, -1).filter(c => !c.sigil);
++            if (!mid.length)
++                return false;
++            const c = mid[mid.length - 1];
++            c.type = 'challenge';
++            c.shrine = false;
++        }
++    }
++    const give = (type, count, min) => {
++        const pool = dgShuffle(open.filter(c => plain(c) && c.depth >= min));
++        for (let i = 0; i < count && i < pool.length; i++)
++            pool[i].type = type;
++    };
++    give('forge', 1, 2);
++    give('well', 1, 2);
++    give('oracle', 1, 2);
++    if (n > 1)
++        give('link', 4, 2); // (nobody to link with on your own)
++    give('elite', 4, 2);
++    give('treasure', 3, 2);
++    return true;
++}
++
++// ---- entering a room ----
++const dgFightRoom = c => !c.type || c.type === 'challenge' || c.type === 'elite';
++function dgQuestEnter(c) { // called when a room loads; returns true when it has set the fight up itself
++    const d = dungeon;
++    d.ambush = false;
++    d.ambushT = 0;
++    d.waves = 0;
++    d.link = null;
++    d.use = 0;
++    d.clueHold = 0;
++    if (c.kind === 'boss')
++        return false;
++    const s = d.sigils;
++    if (c.cleared) {
++        if (s && c.kind !== 'start' && dgRand() < DG_AMBUSH_OLD * s)
++            dgAmbush();
++        return true;
++    }
++    if (s && c.kind !== 'start' && !c.sigil && dgFightRoom(c) && dgRand() < DG_AMBUSH * s) {
++        dgAmbush();
++        return true;
++    }
++    if (c.type === 'link' && d.n > 1) {
++        dgLinkStart();
++        dgWave(c);
++        return true;
++    }
++    if (c.type === 'challenge')
++        d.waves = 1;
++    d.goal = dgPick(dgGoalSpots(d.entry));
++    dgWave(c);
++    return true;
++}
++function dgWave(c, extra = 0) { // spawn a room's enemies, then apply what the room type and the sigils add
++    const d = dungeon, s = d.sigils, t = c.type;
++    const add = extra + (s >= 2 ? 1 : 0) + (t === 'challenge' ? 1 : t === 'elite' ? -1 : 0);
++    dgSpawnEnemies(c, { add, max: t === 'treasure' ? 2 : 8, tierUp: t === 'challenge' ? 1 : 0 });
++    for (const p of players)
++        p.invT = Math.max(p.invT, 1); // a wave can appear mid-fight: a moment's grace in case it lands on somebody
++    for (const m of d.minions) {
++        if (m.sp0)
++            continue;
++        m.sp0 = true;
++        if (t === 'elite') {
++            m.elite = true;
++            m.hp *= 2;
++            m.r = Math.round(m.r * 1.3);
++        }
++        m.hp += s;
++        m.hpMax = m.hp;
++        m.haste = 0.15 * s;
++    }
++}
++function dgAmbush() {
++    const d = dungeon;
++    d.ambush = true;
++    d.ambushT = DG_AMBUSH_WARN;
++    d.cleared = false;
++    d.doorsOpen = false;
++    d.goal = null;
++}
++function dgQuestStep() { // each tick of a room; returns true while the room must not be cleared by "no enemies left"
++    const d = dungeon, c = d.pos;
++    dgGhosts();
++    if (d.noteT > 0)
++        d.noteT -= DT;
++    if (d.ambushT > 0) {
++        d.ambushT -= DT;
++        if (d.ambushT <= 0) {
++            d.goal = dgPick(dgGoalSpots(d.entry));
++            dgWave(c, 1);
++        }
++        return true;
++    }
++    if (d.link && !d.cleared) {
++        dgLinkStep();
++        return true;
++    }
++    if (d.cleared && c.kind !== 'boss') {
++        dgClueStep();
++        dgFixtureStep();
++    }
++    return false;
++}
++
++// ---- clearing a room ----
++function dgQuestClear() { // the last enemy fell (or the goal was scored). Returns true when the room is NOT finished yet or was finished here
++    const d = dungeon, c = d.pos;
++    if (d.waves > 0) { // challenge: the next wave
++        d.waves--;
++        for (const m of d.minions)
++            dgBurst(m.x, m.y, m.col, m.r);
++        d.minions = [];
++        d.shots = [];
++        d.blasts = [];
++        d.goal = dgPick(dgGoalSpots(d.entry));
++        ball.x = NETX;
++        ball.y = H / 2;
++        ball.vx = ball.vy = 0;
++        ball.dgIdle = true;
++        dgNote('SECOND WAVE');
++        dgWave(c);
++        return true;
++    }
++    if (d.ambush && c.cleared) { // fought off an ambush in a conquered room
++        d.ambush = false;
++        d.cleared = true;
++        d.doorsOpen = true;
++        d.goal = null;
++        d.shots = [];
++        d.blasts = [];
++        for (const m of d.minions)
++            dgBurst(m.x, m.y, m.col, m.r);
++        d.minions = [];
++        dgNote('AMBUSH BEATEN');
++        return true;
++    }
++    return false;
++}
++function dgNote(text, t = 3.5) {
++    dungeon.note = text;
++    dungeon.noteT = t;
++}
++function dgClaimSigil(c) { // returns the reward-screen lines it adds, per player id
++    const d = dungeon, extra = {};
++    if (!c.sigil || c.claimed)
++        return null;
++    c.claimed = true;
++    d.sigils++;
++    if (d.sigils === DG_SIGILS) // the full set: a big bonus for everyone, downed players too
++        for (const p of players) {
++            const got = [];
++            for (let i = 0; i < DG_SIGIL_PERKS; i++) {
++                const g = dgPerk(p);
++                if (g) got.push(g.name);
++            }
++            extra[p.id] = got;
++        }
++    // the dungeon answers: more challenge rooms where nobody has been yet, and every clue can be read again
++    const pool = dgShuffle(d.cells.filter(q => !q.gap && q.kind === 'room' && !q.seen && !q.sigil && !q.shrine && !q.type));
++    for (let i = 0; i < DG_CHALLENGE_PER_SIGIL && i < pool.length; i++)
++        pool[i].type = 'challenge';
++    for (const q of d.cells)
++        q.clueRead = false;
++    dgNote(d.sigils === DG_SIGILS_NEEDED ? 'THE BOSS ROOM IS OPEN' : 'THE DUNGEON GROWS STRONGER');
++    dgOpenDoors();
++    return extra;
++}
++
++// ---- the compass ----
++const dgClueSpot = c => ({ x: NETX, y: FLOOR_Y - (c.shrine && !c.shrineUsed ? 150 : 110), r: 34 });
++function dgClueTarget(from) { // what the compass points at: [cell, label, path length]
++    const d = dungeon;
++    if (d.sigils >= DG_SIGILS_NEEDED)
++        return [d.boss, 'BOSS', dgPath(from, q => q === d.boss).length - 1];
++    const path = dgPath(from, q => q.sigil && !q.claimed, q => q.kind === 'boss');
++    return path ? [path[path.length - 1], 'SIGIL', path.length - 1] : [d.boss, 'BOSS', 0];
++}
++function dgBearing(a, b) {
++    const ns = b.y < a.y ? 'NORTH' : b.y > a.y ? 'SOUTH' : '', ew = b.x < a.x ? 'WEST' : b.x > a.x ? 'EAST' : '';
++    return ns && ew ? ns + '-' + ew : ns || ew || 'HERE';
++}
++function dgReadClue(c) {
++    const d = dungeon, [to, label, dist] = dgClueTarget(c);
++    d.reads = (d.reads || 0) + 1;
++    const far = d.reads % 2 === 0; // readings take turns: a direction, then a distance
++    c.clueRead = true;
++    c.clue = far ? { label, dist } : { label, dx: Math.sign(to.x - c.x), dy: Math.sign(to.y - c.y), dir: dgBearing(c, to) };
++    d.clueText = far ? 'THE ' + label + ' IS ' + dist + (dist === 1 ? ' ROOM' : ' ROOMS') + ' FROM ' + (c.x + 1) + ',' + (c.y + 1) : 'THE ' + label + ' IS ' + c.clue.dir + ' OF ' + (c.x + 1) + ',' + (c.y + 1);
++    dgNote(d.clueText, 4);
++}
++// a living player holding grapple inside a circle for as long as a door takes; returns that player
++function dgHold(spot, key) {
++    const d = dungeon, p = players.find(q => q.alive && !q.dgOut && q.keys.z && Math.hypot(q.x - spot.x, q.y - spot.y) < q.r + spot.r);
++    d[key] = p ? (d[key] || 0) + DT : Math.max(0, (d[key] || 0) - DT * 2);
++    if (!p || d[key] < DG_DOOR_HOLD)
++        return null;
++    d[key] = 0;
++    return p;
++}
++function dgClueStep() {
++    const c = dungeon.pos;
++    if (!c.clueRead && dgHold(dgClueSpot(c), 'clueHold')) {
++        dgBurst(dgClueSpot(c).x, dgClueSpot(c).y, '#7ae7ff', 30);
++        dgReadClue(c);
++    }
++}
++
++// ---- forge, well, oracle ----
++const dgFixture = () => ({ x: NETX - 230, y: FLOOR_Y - 40, r: 30 });
++const dgCharges = c => (['forge', 'well', 'oracle'].includes(c.type) ? dungeon.sigils - (c.used || 0) : 0);
++function dgFixtureStep() {
++    const d = dungeon, c = d.pos;
++    if (dgCharges(c) <= 0)
++        return;
++    const p = dgHold(dgFixture(), 'use');
++    if (!p)
++        return;
++    if (c.type === 'well') {
++        if (d.lives >= DG_MAX_LIVES)
++            return dgNote('LIVES ARE FULL');
++        d.lives++;
++        dgNote('+1 LIFE FROM THE WELL');
++    } else if (c.type === 'oracle') {
++        const [to] = dgClueTarget(c);
++        to.known = true;
++        for (const dir in DG_DIRS) {
++            const n = dgNeighbour(to, dir);
++            if (n) n.known = true;
++        }
++        dgNote('THE ORACLE MARKS YOUR MAP (M)');
++    } else
++        dgForge(p);
++    c.used = (c.used || 0) + 1;
++    dgBurst(dgFixture().x, dgFixture().y, '#ffd54a', 40);
++}
++function dgForge(p) {
++    const d = dungeon, id = dgSpecialOffer(p);
++    const opts = ['UPGRADE (PERK)'];
++    if (id && p.special2)
++        opts.push('REPLACE ' + dgSpName(p.special), 'REPLACE ' + dgSpName(p.special2));
++    else if (id)
++        opts.push('ADD ' + dgSpName(id));
++    d.rw = { t: 0, title: 'THE FORGE', items: [{ p, kind: 'special', text: id ? 'FORGE: ' + dgSpName(id) + '?' : 'FORGE', sub: 'Upgrade a special you have, or take the new one', choice: { id, forge: true, cur: 0, opts } }] };
++    for (const q of players)
++        d.prev[q.id] = keyBits(q.keys);
++}
++function dgForgeChoose(it) {
++    const c = it.choice, p = it.p;
++    if (c.cur === 0) {
++        const g = dgPerk(p);
++        it.text = g ? 'PERK: ' + g.name.toUpperCase() : 'NOTHING LEFT TO LEARN';
++        it.sub = g ? dgSpName(g.sp) + ' \u00B7 ' + g.desc : '';
++    } else {
++        const got = dgSwapSpecial(p, p.special2 ? c.cur - 1 : 1, c.id);
++        it.text = 'NOW: ' + dgSpName(c.id);
++        it.sub = got.length ? 'Perks back: ' + got.map(g => g.name).join(', ') : '';
++    }
++}
++
++// ---- link rooms ----
++const dgPlate = x => ({ x, y: FLOOR_Y - 8, r: 46 });
++function dgLinkStart() {
++    const d = dungeon, flip = dgRand() < 0.5, fx = x => (flip ? W - x : x);
++    d.link = dgRand() < 0.5
++        ? { kind: 'twin', plates: [dgPlate(150), dgPlate(W - 150)], t: 0, on: [false, false], spawnT: 0 }
++        : { kind: 'rune', plates: [dgPlate(fx(150))], runes: [[W - 230, FLOOR_Y - 140], [W - 140, FLOOR_Y - 270], [NETX + 60, FLOOR_Y - 230]].map(([x, y]) => ({ x: fx(x), y, r: 46 })), i: 0, t: 0, on: [false], spawnT: 0 };
++}
++const dgWorkers = () => players.filter(p => (p.alive && !p.dgOut) || p.dgDown).map(p => (p.dgDown ? { x: p.gx, y: p.gy, r: p.r } : { x: p.x, y: p.y, r: p.r }));
++const dgOn = (list, s) => list.filter(w => Math.hypot(w.x - s.x, w.y - s.y) < w.r + s.r).length;
++function dgLinkStep() {
++    const d = dungeon, L = d.link, who = dgWorkers();
++    const count = L.plates.map(s => dgOn(who, s));
++    L.on = count.map(n => n > 0);
++    if (L.kind === 'twin') {
++        if (L.on[0] && L.on[1]) // a third or fourth player on a plate makes it go faster
++            L.t += DT * (1 + 0.35 * (count[0] + count[1] - 2));
++        else
++            L.t = Math.max(0, L.t - DT * 0.5);
++        if (L.t >= DG_LINK_TWIN_T)
++            dgLinkSolved();
++    } else {
++        const n = L.on[0] ? dgOn(who, L.runes[L.i]) : 0;
++        L.t = n ? L.t + DT * (1 + 0.5 * (n - 1)) : Math.max(0, L.t - DT * 0.5);
++        if (L.t >= DG_LINK_RUNE_T) {
++            dgBurst(L.runes[L.i].x, L.runes[L.i].y, '#7dffa0', 30);
++            L.t = 0;
++            if (++L.i >= L.runes.length)
++                dgLinkSolved();
++        }
++    }
++    if (d.link && (L.spawnT += DT) >= 9 && d.minions.length < 3) { // they keep coming until it is solved
++        L.spawnT = 0;
++        dgWave(d.pos, -1);
++    }
++}
++function dgLinkSolved() {
++    dungeon.link = null;
++    dgNote('PUZZLE SOLVED');
++    dgClearRoom('link');
++}
++
++// ---- ghosts: downed players float about and can weigh down plates and light runes, nothing else ----
++function dgGhosts() {
++    for (const p of players) {
++        if (!p.dgDown)
++            continue;
++        const k = p.keys;
++        p.gx = Math.max(p.r, Math.min(W - p.r, p.gx + ((k.r ? 1 : 0) - (k.l ? 1 : 0)) * DG_GHOST_V * DT));
++        p.gy = Math.max(p.r, Math.min(FLOOR_Y - p.r, p.gy + ((k.dn ? 1 : 0) - (k.up ? 1 : 0)) * DG_GHOST_V * DT));
++    }
++}
++function dgGhostAt(p, x, y) {
++    p.gx = Math.max(p.r, Math.min(W - p.r, x));
++    p.gy = Math.max(p.r, Math.min(FLOOR_Y - p.r, y));
++}
+diff --git a/js/game/dungeon.js b/js/game/dungeon.js
+index 3729460..690dbd8 100644
+--- a/js/game/dungeon.js
++++ b/js/game/dungeon.js
+@@ -6,7 +6,7 @@
+ //   * Clearing a room can reward each player with a perk, a life, a new special (swap one of two, perks on it come back as new perks) or nothing.
+ //   * Lives are one shared pool. A death costs one; you come back at the door. At 0 the run is over.
+ // It reuses the sandbox rules of rules.js (everybody on one team: nothing is scored, nothing ends) and hooks in at three places: dungeonHold() (screens freeze the world) and dungeonTick()
+-// (everything that happens in a room) in rules.js update(), and the 'room' terrain of physics/terrain.js. The enemies live in game/dungeon-enemies.js, the drawing in render/dungeon-fx.js.
++// (everything that happens in a room; sigils, clues, room types and ghosts are in game/dungeon-quest.js) in rules.js update(), and the 'room' terrain of physics/terrain.js. The enemies live in game/dungeon-enemies.js, the drawing in render/dungeon-fx.js.
+ 
+ const DG_N = 7;                        // the grid is DG_N x DG_N rooms
+ const DG_LIVES = 5, DG_MAX_LIVES = 9;  // the shared pool at the start of a run, and the most it can hold
+@@ -36,7 +36,7 @@ const dgPick = a => a[Math.floor(dgRand() * a.length) % a.length];
+ const dgRing = c => Math.min(c.x, c.y, DG_N - 1 - c.x, DG_N - 1 - c.y); // 0 = the outer edge
+ 
+ // ---- the map ----
+-function dgGenMap() {
++function dgGenMap(n = dungeon.n || 1) {
+     const N = DG_N;
+     for (let attempt = 0; attempt < 200; attempt++) {
+         const cells = [];
+@@ -78,6 +78,8 @@ function dgGenMap() {
+         boss.kind = 'boss';
+         dungeon.start = start;
+         dungeon.boss = boss;
++        if (!dgPlaceQuest(n))
++            continue;
+         return;
+     }
+     throw new Error('dungeon map failed');
+@@ -133,9 +135,10 @@ function dungeonStart(n = 1, seed = null, seats = null) { // seats: the online r
+     layoutRoster(ids, ids.map(() => 0)); // everyone on the Blue team: the sandbox rules
+     teamSize = n > 1 ? 2 : 1;
+     perkReset();
+-    Object.assign(dungeon, { on: true, phase: 'play', n, rs: seed !== null ? seed >>> 0 : (Date.now() ^ (Math.random() * 4294967296)) >>> 0, lives: DG_LIVES, rooms: 0, deaths: 0, kills: 0, t: 0, map: false, rw: null, fade: null, introT: 0,
++    Object.assign(dungeon, { sigils: 0, reads: 0, clueText: '', noteT: 0, ambush: false, ambushT: 0, waves: 0, link: null,
++         on: true, phase: 'play', n, rs: seed !== null ? seed >>> 0 : (Date.now() ^ (Math.random() * 4294967296)) >>> 0, lives: DG_LIVES, rooms: 0, deaths: 0, kills: 0, t: 0, map: false, rw: null, fade: null, introT: 0,
+         minions: [], shots: [], blasts: [], fx: [], prev: {}, goal: null, doors: [], exitDir: null, doorsOpen: false, entry: 'L', pos: null, cell: null, boss: null, note: '' });
+-    dgGenMap();
++    dgGenMap(n);
+     const pool = DG_SPECIALS.slice();
+     for (const p of players) { // everybody starts with one special
+         p.special = dgPick(pool.filter(id => !players.some(q => q !== p && q.special === id && q.dgStarted)));
+@@ -185,6 +188,7 @@ function dungeonStop(restore = true) { // leave the mode and put the borrowed se
+ }
+ 
+ // ---- rooms ----
++const entry0 = e => (e === 'L' ? { x: 40, y: H / 2 } : e === 'R' ? { x: W - 148, y: H / 2 } : e === 'U' ? { x: W / 2 - 54, y: 60 } : { x: W / 2 - 54, y: FLOOR_Y - 90 });
+ function dgPlace(p, k, n, entry) { // put a player at the door they came in by
+     p.reset();
+     const r = p.r, mid = W / 2 + (k - (n - 1) / 2) * 52;
+@@ -239,6 +243,7 @@ function dgLoadRoom() {
+             p.alive = false;
+             p.dgCounted = true;
+             p.x = p.y = -5000;
++            dgGhostAt(p, entry0(d.entry).x + k * 36, entry0(d.entry).y);
+         }
+     });
+     ball.reset();
+@@ -250,9 +255,11 @@ function dgLoadRoom() {
+     sawReset();
+     ai.forEach((a, i) => aiReset(i));
+     events.onNewRound();
+-    if (!c.cleared) {
+-        d.goal = dgPick(dgGoalSpots(d.entry));
+-        dgSpawnEnemies(c);
++    if (!dgQuestEnter(c)) { // (the boss room)
++        if (!c.cleared) {
++            d.goal = dgPick(dgGoalSpots(d.entry));
++            dgSpawnEnemies(c);
++        }
+     }
+     dgOpenDoors();
+     d.introT = DG_INTRO_T;
+@@ -260,12 +267,17 @@ function dgLoadRoom() {
+ function dgOpenDoors() { // which sides have a door (only when the room is open)
+     const d = dungeon, c = d.pos;
+     d.doors = [];
+-    for (const dir in DG_DIRS)
+-        if (dgNeighbour(c, dir))
+-            d.doors.push(dir);
++    d.sealed = []; // doors to the boss room before enough sigils
++    for (const dir in DG_DIRS) {
++        const n = dgNeighbour(c, dir);
++        if (n)
++            (dgSealed(n) ? d.sealed : d.doors).push(dir);
++    }
+ }
+ function dgClearRoom(why) {
+     const d = dungeon, c = d.pos;
++    if (dgQuestClear())
++        return;
+     if (c.cleared)
+         return;
+     c.cleared = true;
+@@ -289,7 +301,14 @@ function dgClearRoom(why) {
+         d.t = 0;
+         return;
+     }
++    const got = dgClaimSigil(c);
+     dgRollRewards(why);
++    if (got) {
++        d.rw.title = 'SIGIL ' + d.sigils + ' OF ' + DG_SIGILS;
++        if (d.sigils === DG_SIGILS)
++            for (const it of d.rw.items) // (a special still waiting to be chosen stays on the card)
++                Object.assign(it, { kind: 'perk', text: DG_SIGIL_PERKS + ' PERKS' + (it.choice ? ' + ' + it.text : ''), sub: it.choice ? it.sub : (got[it.p.id] || []).join(', ') });
++    }
+ }
+ // the dead scan, respawns, lives
+ function dgDeaths() {
+@@ -308,8 +327,10 @@ function dgDeaths() {
+             d.deaths++;
+             if (d.lives > 0)
+                 d.lives--;
+-            else
+-                p.dgDown = true; // no life left to bring them back: down until a shrine
++            else {
++                p.dgDown = true; // no life left to bring them back: down (a ghost) until a shrine
++                dgGhostAt(p, p.x, p.y);
++            }
+             dgBurst(p.x, p.y, '#ff6b6b', 20);
+         } else if (!p.dgDown && (p.dgT += DT) >= DG_RESPAWN_T)
+             dgPlace(p, players.indexOf(p), players.length, d.entry);
+@@ -379,13 +400,14 @@ function dungeonTick() {
+     dgIdleBall();
+     if (d.phase !== 'play')
+         return;
++    const busy = dgQuestStep(); // ambush warning, link puzzle, compass, forge / well / oracle, ghosts
+     if (!d.cleared || d.pos.kind === 'boss')
+         dgEnemiesStep();
+     if (d.phase !== 'play')
+         return;
+     if (d.goal && !d.cleared && dgInGoal(d.goal, ball))
+         dgGoalScored();
+-    if (!d.cleared && d.pos.kind !== 'boss' && !d.minions.length)
++    if (!busy && !d.cleared && d.pos.kind !== 'boss' && !d.minions.length)
+         dgClearRoom('minions');
+     dgShrine();
+     dgDoors();
+@@ -520,7 +542,14 @@ function dgRollRewards() {
+     for (const p of players) {
+         if (p.dgDown)
+             continue;
+-        const r = dgRand();
++        const c0 = d.pos, total = DG_REWARD.perk + DG_REWARD.life + DG_REWARD.special;
++        let r = dgRand();
++        if (c0.sigil || c0.type === 'challenge' || c0.type === 'link')
++            r *= total; // never nothing
++        else if (c0.type === 'elite')
++            r *= DG_REWARD.perk; // always a perk
++        else if (c0.type === 'treasure')
++            r = DG_REWARD.perk + r * (total - DG_REWARD.perk); // a life or a special
+         const it = { p, kind: 'none', text: 'NOTHING THIS TIME', sub: '', choice: null };
+         if (r < DG_REWARD.perk) {
+             const g = dgPerk(p);
+@@ -562,7 +591,9 @@ function dgRewardStep() {
+         if (f & 2) c.cur = (c.cur + 1) % c.opts.length;
+         if (f & 16) {
+             c.done = true;
+-            if (c.cur > 0) {
++            if (c.forge)
++                dgForgeChoose(it);
++            else if (c.cur > 0) {
+                 const got = dgSwapSpecial(it.p, c.cur - 1, c.id);
+                 it.sub = 'Perks back: ' + (got.length ? got.map(g => g.name).join(', ') : 'none') ;
+                 it.text = 'NOW: ' + dgSpName(c.id);
+diff --git a/js/host/host-worker.js b/js/host/host-worker.js
+index 6b0e516..58d1a0b 100644
+--- a/js/host/host-worker.js
++++ b/js/host/host-worker.js
+@@ -16,7 +16,7 @@ const SIM_FILES = [
+     'physics/bat.js', 'physics/player.js', 'physics/player-grapple.js', 'physics/player-collide.js', 'physics/player-casts.js', 'physics/player-specials.js', 'physics/player-hopper.js',
+     'physics/bodies.js', 'physics/projectiles.js', 'physics/arrows.js', 'physics/boomerangs.js', 'physics/portals.js', 'physics/swap.js', 'physics/mines.js', 'physics/split.js', 'physics/fighter.js',
+     'physics/statics.js', 'physics/accelerator.js', 'physics/builder.js', 'physics/block-interactions.js', 'physics/reel.js', 'physics/katana.js', 'physics/katana-perks.js', 'physics/thorns.js', 'physics/paint.js', 'physics/echo.js', 'physics/lightning.js',
+-    'game/rules.js', 'game/dungeon.js', 'game/dungeon-enemies.js', 'game/dungeon-bosses.js', 'game/dungeon-specials.js', 'game/stage.js', 'game/simstate.js', 'game/ai.js', 'game/ai-aim.js', 'game/ai-team.js', 'game/ai-ball.js', 'game/ai-lookahead.js', 'game/ai-mobility.js', 'game/ai-movement.js', 'game/ai-drive.js', 'game/ai-sequence.js', 'game/ai-tactical.js', 'game/ai-planner.js', 'game/ai-evolved-profile.js', 'game/ai-specials-evaluation.js', 'game/ai-specials-melee.js', 'game/ai-specials-mobility.js', 'game/ai-specials-projectiles.js', 'game/ai-specials-utility.js', 'game/ai-specials.js', 'game/campaign.js', 'game/rogue-squad.js', 'game/rogue.js', 'game/rogue-perks2.js', 'game/rogue-augments.js', 'game/rogue-augments2.js', 'game/rogue-capstones.js', 'game/rogue-perks3.js', 'game/perks.js', 'game/rogue-bosses.js',
++    'game/rules.js', 'game/dungeon.js', 'game/dungeon-enemies.js', 'game/dungeon-bosses.js', 'game/dungeon-specials.js', 'game/dungeon-quest.js', 'game/stage.js', 'game/simstate.js', 'game/ai.js', 'game/ai-aim.js', 'game/ai-team.js', 'game/ai-ball.js', 'game/ai-lookahead.js', 'game/ai-mobility.js', 'game/ai-movement.js', 'game/ai-drive.js', 'game/ai-sequence.js', 'game/ai-tactical.js', 'game/ai-planner.js', 'game/ai-evolved-profile.js', 'game/ai-specials-evaluation.js', 'game/ai-specials-melee.js', 'game/ai-specials-mobility.js', 'game/ai-specials-projectiles.js', 'game/ai-specials-utility.js', 'game/ai-specials.js', 'game/campaign.js', 'game/rogue-squad.js', 'game/rogue.js', 'game/rogue-perks2.js', 'game/rogue-augments.js', 'game/rogue-augments2.js', 'game/rogue-capstones.js', 'game/rogue-perks3.js', 'game/perks.js', 'game/rogue-bosses.js',
+ ];
+ const HOSTED_ROOM = 'p2p';
+ 
+diff --git a/js/render/dungeon-fx.js b/js/render/dungeon-fx.js
+index e1f2a34..8c5918d 100644
+--- a/js/render/dungeon-fx.js
++++ b/js/render/dungeon-fx.js
+@@ -22,6 +22,7 @@ function drawDungeonShrine() {
+ }
+ function drawDungeonBack() {
+     drawDungeonShrine();
++    drawDungeonQuest(); // the compass clue, forge / well / oracle, link puzzle pieces and ghosts
+     const d = dungeon, tm = performance.now();
+     if (!d.pos)
+         return;
+@@ -41,6 +42,13 @@ function drawDungeonBack() {
+         const lx = d.goal.side === 'L' ? 46 : d.goal.side === 'R' ? W - 46 : x + w / 2, ly = d.goal.side === 'U' ? 30 : d.goal.side === 'D' ? FLOOR_Y - 20 : y + h / 2 + 4;
+         cx.fillText('GOAL', lx, ly);
+     }
++    for (const dir of d.sealed || []) { // the boss door before enough sigils
++        const g = dir === 'L' || dir === 'R' ? { side: dir, a: H / 3, b: 2 * H / 3 } : { side: dir, a: W / 3, b: 2 * W / 3 }, [x, y, w, h] = dgSide(g);
++        cx.globalAlpha = 1; cx.fillStyle = 'rgba(200,50,60,.75)'; cx.fillRect(x, y, w, h);
++        cx.fillStyle = '#ff9a9a'; cx.font = dgFont('bold', 10); cx.textAlign = 'center';
++        const lx = dir === 'L' ? 62 : dir === 'R' ? W - 62 : x + w / 2, ly = dir === 'U' ? 40 : dir === 'D' ? FLOOR_Y - 30 : y + h / 2 + 4;
++        cx.fillText('BOSS \u00B7 NEEDS ' + DG_SIGILS_NEEDED + ' SIGILS', lx, ly);
++    }
+     for (const dir of ['L', 'R', 'U', 'D']) { // the doors: a frame in the middle third of every side that leads somewhere
+         if (!d.doors.includes(dir))
+             continue;
+@@ -59,8 +67,9 @@ function drawDungeonBack() {
+         cx.globalAlpha = 1; cx.shadowBlur = 0;
+         const n = dgNeighbour(d.pos, dir);
+         cx.fillStyle = mine ? '#dffaff' : '#7d8a96'; cx.font = dgFont('bold', 10); cx.textAlign = 'center';
+-        const lx = dir === 'L' ? 30 : dir === 'R' ? W - 30 : x + w / 2, ly = dir === 'U' ? 28 : dir === 'D' ? FLOOR_Y - 18 : y + h / 2 + 4;
+-        cx.fillText(mine ? (dir === 'D' ? 'HOLD DOWN' : n && n.seen ? 'VISITED' : 'DOOR') : 'LOCKED', lx, ly);
++        const lx = dir === 'L' ? 46 : dir === 'R' ? W - 46 : x + w / 2, ly = dir === 'U' ? 28 : dir === 'D' ? FLOOR_Y - 18 : y + h / 2 + 4;
++        const type = n && dgType(n), name = type && !(n.cleared && ['challenge', 'elite', 'treasure', 'link', 'sigil'].includes(type)) ? DG_TYPE_NAMES[type] : n && n.seen ? 'VISITED' : 'DOOR';
++        cx.fillText(mine ? name + (dir === 'D' ? ' (HOLD DOWN)' : '') : 'LOCKED', lx, ly);
+     }
+     cx.restore();
+     for (const p of players) // the door-entering ring
+@@ -99,7 +108,7 @@ function drawDungeonFront() {
+             cx.fillStyle = '#d1b3ff'; cx.beginPath(); cx.arc(o.x, o.y, o.r, 0, 7); cx.fill();
+         }
+         cx.fillStyle = flash ? '#fff' : m.col;
+-        cx.strokeStyle = m.shield ? '#7ae7ff' : '#12081f'; cx.lineWidth = m.shield ? 5 : 3;
++        cx.strokeStyle = m.shield ? '#7ae7ff' : m.elite ? DG_GOLD : '#12081f'; cx.lineWidth = m.shield || m.elite ? 5 : 3;
+         cx.beginPath();
+         if (m.type === 'turret') cx.roundRect(m.x - m.r, m.y - m.r, m.r * 2, m.r * 2, 5);
+         else if (m.type === 'boar') { cx.ellipse(m.x, m.y, m.r * 1.15, m.r * 0.9, m.st === 'idle' ? 0 : m.aim, 0, 7); }
+@@ -138,7 +147,7 @@ function drawDungeonFront() {
+ }
+ 
+ function drawDungeonHud() { // the plaque under the floor where the score normally lives
+-    const d = dungeon, cw = 260, ch = 50, x = W / 2 - cw / 2, y = HUD_TOP, mid = W / 2;
++    const d = dungeon, cw = 340, ch = 50, x = W / 2 - cw / 2, y = HUD_TOP, mid = W / 2;
+     cx.save();
+     cx.fillStyle = '#0b0e12'; cx.strokeStyle = '#d5dbe1'; cx.lineWidth = 3;
+     cx.beginPath(); cx.roundRect(x, y, cw, ch, 6); cx.fill(); cx.stroke();
+@@ -148,7 +157,9 @@ function drawDungeonHud() { // the plaque under the floor where the score normal
+     cx.fillText('DUNGEON \u00B7 ROOM ' + (c ? (c.x + 1) + ',' + (c.y + 1) : '') + ' \u00B7 ' + d.rooms + ' EXPLORED \u00B7 M = MAP', mid, y + 15);
+     cx.font = dgFont('bold', 24);
+     cx.fillStyle = '#ff6b8b';
+-    cx.fillText('\u2665'.repeat(Math.min(d.lives, 9)) || '\u2620', mid, y + 42);
++    cx.fillText('\u2665'.repeat(Math.min(d.lives, 9)) || '\u2620', mid - 40, y + 42);
++    cx.fillStyle = DG_GOLD;
++    cx.fillText('\u25C6'.repeat(d.sigils) + '\u25C7'.repeat(DG_SIGILS - d.sigils), mid + 120, y + 42);
+     cx.restore();
+ }
+ 
+@@ -187,14 +198,18 @@ function drawDungeonMap(title) {
+                 cx.beginPath(); cx.moveTo(x + s / 2 + q.dx * s / 2, y + s / 2 + q.dy * s / 2); cx.lineTo(x + s / 2 + q.dx * (s / 2 + 8), y + s / 2 + q.dy * (s / 2 + 8)); cx.stroke();
+             }
+             cx.fillStyle = '#e8e8e4'; cx.font = dgFont('bold', 18); cx.textAlign = 'center';
+-            cx.fillText(c.shrine && !c.shrineUsed ? '+' : c.kind === 'boss' ? '\u2620' : c.kind === 'start' ? '\u2302' : c.cleared ? '\u2713' : '!', x + s / 2, y + s / 2 + 6);
++            cx.fillText(c.shrine && !c.shrineUsed ? '+' : c.kind === 'boss' ? '\u2620' : c.kind === 'start' ? '\u2302' : c.sigil && !c.claimed ? '\u25C6' : c.cleared ? '\u2713' : '!', x + s / 2, y + s / 2 + 6);
++            drawDungeonMapTag(c, x, y, s);
+         } else if (c.known) {
+             cx.strokeStyle = '#6a5a90'; cx.lineWidth = 2; cx.setLineDash([4, 4]);
+             cx.beginPath(); cx.roundRect(x, y, s, s, 6); cx.stroke(); cx.setLineDash([]);
+             cx.fillStyle = '#6a5a90'; cx.font = dgFont('bold', 18); cx.textAlign = 'center'; cx.fillText('?', x + s / 2, y + s / 2 + 6);
++            drawDungeonMapTag(c, x, y, s);
+         }
+     }
+     if (d.pos) dot({ x: d.pos.x, y: d.pos.y }, '#7ae7ff');
++    cx.fillStyle = DG_GOLD; cx.font = dgFont('bold', 13); cx.textAlign = 'center';
++    cx.fillText('Sigils ' + d.sigils + ' of ' + DG_SIGILS + (d.clueText ? ' \u00B7 Last clue: ' + d.clueText : ''), W / 2, 106);
+     cx.restore();
+ }
+ function drawDungeonScreens() {
+@@ -209,15 +224,16 @@ function drawDungeonScreens() {
+         cx.save(); cx.globalAlpha = Math.max(0, a); cx.textAlign = 'center';
+         cx.fillStyle = 'rgba(12,6,24,.7)'; cx.fillRect(0, 230, W, 130);
+         cx.fillStyle = d.pos.kind === 'boss' ? '#ff6b6b' : DG_GOLD; cx.font = dgFont('800', 34);
+-        cx.fillText(d.pos.kind === 'boss' ? 'BOSS ROOM' : d.pos.cleared ? 'CONQUERED ROOM' : 'ROOM ' + (d.pos.x + 1) + ',' + (d.pos.y + 1), W / 2, 285);
++        cx.fillText(d.ambush ? 'ROOM ' + (d.pos.x + 1) + ',' + (d.pos.y + 1) : dgRoomTitle(d.pos), W / 2, 285);
+         cx.fillStyle = '#e8e8e4'; cx.font = dgFont('bold', 14);
+-        cx.fillText(d.pos.cleared ? 'No enemies here. Take any door.' : d.pos.kind === 'boss' ? 'Hit it with the ball. Goals hurt it twice as much.' : 'Kill every enemy with the ball, or score the gold goal.', W / 2, 320);
++        cx.fillText(d.ambush ? 'Something feels wrong...' : dgRoomHint(d.pos), W / 2, 320);
+         cx.restore();
+     }
++    if (d.phase === 'play' && !d.fade && !d.map && !d.rw) drawDungeonNotes(); // ambush warning, clues and other news
+     if (d.rw && !d.map) { // the rewards
+         const rw = d.rw, n = rw.items.length, cwid = Math.min(220, (W - 40) / n - 10), tot = n * (cwid + 10) - 10, x0 = W / 2 - tot / 2;
+         cx.save(); cx.fillStyle = DG_BG; cx.fillRect(0, 0, W, H); cx.textAlign = 'center';
+-        cx.fillStyle = DG_GOLD; cx.font = dgFont('800', 30); cx.fillText('ROOM CLEARED', W / 2, 120);
++        cx.fillStyle = DG_GOLD; cx.font = dgFont('800', 30); cx.fillText(rw.title || 'ROOM CLEARED', W / 2, 120);
+         rw.items.forEach((it, i) => {
+             const x = x0 + i * (cwid + 10), y = 160;
+             cx.fillStyle = '#1a0e30'; cx.strokeStyle = it.p.color; cx.lineWidth = 3;
+diff --git a/js/render/dungeon-quest-fx.js b/js/render/dungeon-quest-fx.js
+new file mode 100644
+index 0000000..7351d56
+--- /dev/null
++++ b/js/render/dungeon-quest-fx.js
+@@ -0,0 +1,108 @@
++// RENDER - dungeon-quest-fx.js: draws what game/dungeon-quest.js adds: the compass clue, the forge / well / oracle, link puzzle pieces, ghosts, and the news banner. Read-only on `dungeon`.
++function dgRing2(x, y, r, k, col) { // a hold-progress ring
++    if (!(k > 0))
++        return;
++    cx.strokeStyle = col; cx.lineWidth = 5; cx.lineCap = 'round';
++    cx.beginPath(); cx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, k)); cx.stroke();
++}
++function drawDungeonQuest() {
++    const d = dungeon, c = d.pos, tm = performance.now();
++    if (!c)
++        return;
++    cx.save();
++    cx.textAlign = 'center';
++    if (d.cleared && c.kind !== 'boss' && !c.clueRead) { // the compass, bobbing over the pike
++        const s = dgClueSpot(c), y = s.y + Math.sin(tm / 300) * 4;
++        cx.shadowColor = '#7ae7ff'; cx.shadowBlur = 16; cx.fillStyle = 'rgba(122,231,255,.25)';
++        cx.beginPath(); cx.arc(s.x, y, 18, 0, 7); cx.fill();
++        cx.shadowBlur = 0; cx.fillStyle = '#dffaff';
++        cx.beginPath(); cx.moveTo(s.x, y - 14); cx.lineTo(s.x + 6, y); cx.lineTo(s.x, y + 14); cx.lineTo(s.x - 6, y); cx.fill();
++        cx.font = dgFont('bold', 10); cx.fillText('CLUE \u00B7 HOLD GRAPPLE', s.x, y - 28);
++        dgRing2(s.x, y, 24, d.clueHold / DG_DOOR_HOLD, '#7ae7ff');
++    }
++    if (d.cleared && ['forge', 'well', 'oracle'].includes(c.type)) {
++        const s = dgFixture(), ready = dgCharges(c) > 0;
++        cx.fillStyle = ready ? 'rgba(255,213,74,.3)' : 'rgba(150,150,150,.15)'; cx.strokeStyle = ready ? DG_GOLD : '#777'; cx.lineWidth = 3;
++        cx.beginPath(); cx.roundRect(s.x - 26, s.y - 26, 52, 52, c.type === 'well' ? 26 : 8); cx.fill(); cx.stroke();
++        cx.fillStyle = ready ? DG_GOLD : '#999'; cx.font = dgFont('800', 22);
++        cx.fillText(c.type === 'forge' ? '\u2692' : c.type === 'well' ? '\u2665' : '\u25C9', s.x, s.y + 8);
++        cx.font = dgFont('bold', 10);
++        cx.fillText(DG_TYPE_NAMES[c.type] + (ready ? ' \u00B7 HOLD GRAPPLE' : ' \u00B7 NEEDS A SIGIL'), s.x, s.y - 34);
++        dgRing2(s.x, s.y, 34, d.use / DG_DOOR_HOLD, DG_GOLD);
++    }
++    const L = d.link;
++    if (L) {
++        L.plates.forEach((s, i) => {
++            cx.fillStyle = L.on[i] ? '#7dffa0' : '#c9b8f0'; cx.globalAlpha = L.on[i] ? 0.95 : 0.6;
++            cx.fillRect(s.x - s.r, FLOOR_Y - 10, s.r * 2, 10);
++            cx.globalAlpha = 1; cx.font = dgFont('bold', 10); cx.fillText('PLATE', s.x, FLOOR_Y - 18);
++        });
++        if (L.kind === 'twin') {
++            for (const s of L.plates)
++                dgRing2(s.x, FLOOR_Y - 46, 16, L.t / DG_LINK_TWIN_T, '#7dffa0');
++        } else
++            L.runes.forEach((s, i) => {
++                const now = i === L.i, lit = i < L.i, live = now && L.on[0];
++                cx.fillStyle = lit ? 'rgba(125,255,160,.6)' : live ? 'rgba(255,213,74,.35)' : 'rgba(150,130,200,.18)';
++                cx.strokeStyle = lit ? '#7dffa0' : live ? DG_GOLD : '#6a5a90'; cx.lineWidth = 3; cx.setLineDash(now && !live ? [6, 6] : []);
++                cx.beginPath(); cx.arc(s.x, s.y, 26, 0, 7); cx.fill(); cx.stroke(); cx.setLineDash([]);
++                cx.fillStyle = '#fff'; cx.font = dgFont('800', 15); cx.fillText(String(i + 1), s.x, s.y + 5);
++                if (now)
++                    dgRing2(s.x, s.y, 34, L.t / DG_LINK_RUNE_T, '#7dffa0');
++            });
++    }
++    for (const p of players) // ghosts
++        if (p.dgDown) {
++            cx.globalAlpha = 0.45; cx.fillStyle = p.color; cx.strokeStyle = '#fff'; cx.lineWidth = 2;
++            cx.beginPath(); cx.arc(p.gx, p.gy + Math.sin(tm / 250 + p.id) * 3, p.r, 0, 7); cx.fill(); cx.stroke();
++            cx.globalAlpha = 0.8; cx.fillStyle = '#fff'; cx.font = dgFont('bold', 10); cx.fillText('GHOST', p.gx, p.gy - p.r - 8);
++        }
++    cx.restore();
++}
++function drawDungeonNotes() {
++    const d = dungeon;
++    cx.save();
++    cx.textAlign = 'center';
++    const band = (text, y, col, px) => {
++        cx.font = dgFont('800', px);
++        const w = cx.measureText(text).width + 36;
++        cx.fillStyle = 'rgba(12,6,24,.85)'; cx.beginPath(); cx.roundRect(W / 2 - w / 2, y - px, w, px * 1.8, 8); cx.fill();
++        cx.fillStyle = col; cx.fillText(text, W / 2, y + px * 0.25);
++    };
++    if (d.ambushT > 0) {
++        cx.fillStyle = 'rgba(255,40,40,' + 0.22 * Math.abs(Math.sin(performance.now() / 90)) + ')';
++        cx.fillRect(0, 0, W, FLOOR_Y);
++        band('AMBUSH!', 200, '#ff6b6b', 40);
++    } else if (d.noteT > 0 && d.introT <= 0)
++        band(d.note, 90, DG_GOLD, 18);
++    else if (d.link && d.introT <= 0)
++        band(d.link.kind === 'twin' ? 'Hold both plates at once' : 'One holds the plate, another lights the runes in order', 56, '#c9b8f0', 13);
++    cx.restore();
++}
++function drawDungeonMapTag(c, x, y, s) { // the room type, and what a clue read there said
++    const type = dgType(c);
++    cx.textAlign = 'center';
++    if (type && !(c.cleared && ['challenge', 'elite', 'treasure', 'link', 'sigil'].includes(type))) {
++        cx.font = dgFont('bold', 8); cx.fillStyle = type === 'sigil' || type === 'boss' ? DG_GOLD : '#c9b8f0';
++        cx.fillText(DG_TYPE_NAMES[type], x + s / 2, y + s - 5);
++    }
++    if (c.clue) {
++        cx.font = dgFont('bold', 10); cx.fillStyle = '#7ae7ff';
++        const arrows = { '0,-1': '\u2191', '0,1': '\u2193', '-1,0': '\u2190', '1,0': '\u2192', '-1,-1': '\u2196', '1,-1': '\u2197', '-1,1': '\u2199', '1,1': '\u2198' };
++        cx.fillText((c.clue.label === 'BOSS' ? '\u2620' : '\u25C6') + (c.clue.dist !== undefined ? c.clue.dist : arrows[c.clue.dx + ',' + c.clue.dy] || ''), x + s / 2, y + 11);
++    }
++}
++function dgRoomTitle(c) {
++    if (c.kind === 'boss')
++        return 'BOSS ROOM';
++    if (c.cleared)
++        return 'CONQUERED ROOM';
++    const t = dgType(c);
++    return t ? DG_TYPE_NAMES[t] + ' ROOM' : 'ROOM ' + (c.x + 1) + ',' + (c.y + 1);
++}
++function dgRoomHint(c) {
++    if (c.cleared)
++        return 'No enemies here. Take any door.';
++    return c.kind === 'boss' ? 'Hit it with the ball. Goals hurt it twice as much.' : c.sigil ? 'Clear it to claim the sigil.' : c.type === 'link' ? 'Solve the puzzle together while they hunt you.'
++        : c.type === 'challenge' ? 'Two waves.' : c.type === 'elite' ? 'Tougher enemies, a sure perk.' : 'Kill every enemy with the ball, or score the gold goal.';
++}
+diff --git a/js/server/sim-node.js b/js/server/sim-node.js
+index c40af06..93a8a9d 100644
+--- a/js/server/sim-node.js
++++ b/js/server/sim-node.js
+@@ -18,7 +18,7 @@ const SIM_FILES = [ // same order as index.html's <script> tags, minus everythin
+     'js/physics/bat.js', 'js/physics/player.js', 'js/physics/player-grapple.js', 'js/physics/player-collide.js', 'js/physics/player-casts.js', 'js/physics/player-specials.js', 'js/physics/player-hopper.js',
+     'js/physics/bodies.js', 'js/physics/projectiles.js', 'js/physics/arrows.js', 'js/physics/boomerangs.js', 'js/physics/portals.js', 'js/physics/swap.js', 'js/physics/mines.js', 'js/physics/split.js', 'js/physics/fighter.js', 
+     'js/physics/statics.js', 'js/physics/accelerator.js', 'js/physics/builder.js', 'js/physics/block-interactions.js', 'js/physics/reel.js', 'js/physics/katana.js', 'js/physics/katana-perks.js', 'js/physics/thorns.js', 'js/physics/paint.js', 'js/physics/echo.js', 'js/physics/lightning.js',
+-    'js/game/rules.js', 'js/game/dungeon.js', 'js/game/dungeon-enemies.js', 'js/game/dungeon-bosses.js', 'js/game/dungeon-specials.js', 'js/game/stage.js', 'js/game/simstate.js', 'js/game/ai.js', 'js/game/ai-aim.js', 'js/game/ai-team.js', 'js/game/ai-ball.js', 'js/game/ai-lookahead.js', 'js/game/ai-mobility.js', 'js/game/ai-movement.js', 'js/game/ai-drive.js', 'js/game/ai-sequence.js', 'js/game/ai-tactical.js', 'js/game/ai-planner.js', 'js/game/ai-evolved-profile.js', 'js/game/ai-specials-evaluation.js', 'js/game/ai-specials-melee.js', 'js/game/ai-specials-mobility.js', 'js/game/ai-specials-projectiles.js', 'js/game/ai-specials-utility.js', 'js/game/ai-specials.js', 'js/game/campaign.js', 'js/game/rogue-squad.js', 'js/game/rogue.js', 'js/game/rogue-perks2.js', 'js/game/rogue-augments.js', 'js/game/rogue-augments2.js', 'js/game/rogue-capstones.js', 'js/game/rogue-perks3.js', 'js/game/perks.js', 'js/game/rogue-bosses.js',
++    'js/game/rules.js', 'js/game/dungeon.js', 'js/game/dungeon-enemies.js', 'js/game/dungeon-bosses.js', 'js/game/dungeon-specials.js', 'js/game/dungeon-quest.js', 'js/game/stage.js', 'js/game/simstate.js', 'js/game/ai.js', 'js/game/ai-aim.js', 'js/game/ai-team.js', 'js/game/ai-ball.js', 'js/game/ai-lookahead.js', 'js/game/ai-mobility.js', 'js/game/ai-movement.js', 'js/game/ai-drive.js', 'js/game/ai-sequence.js', 'js/game/ai-tactical.js', 'js/game/ai-planner.js', 'js/game/ai-evolved-profile.js', 'js/game/ai-specials-evaluation.js', 'js/game/ai-specials-melee.js', 'js/game/ai-specials-mobility.js', 'js/game/ai-specials-projectiles.js', 'js/game/ai-specials-utility.js', 'js/game/ai-specials.js', 'js/game/campaign.js', 'js/game/rogue-squad.js', 'js/game/rogue.js', 'js/game/rogue-perks2.js', 'js/game/rogue-augments.js', 'js/game/rogue-augments2.js', 'js/game/rogue-capstones.js', 'js/game/rogue-perks3.js', 'js/game/perks.js', 'js/game/rogue-bosses.js',
+ ];
+ 
+ const SIM_SCRIPTS = new Map(); // file -> compiled vm.Script, built once and reused by every room (each room still gets its own fresh context)
+diff --git a/js/test/dungeon-quest-test.js b/js/test/dungeon-quest-test.js
+new file mode 100644
+index 0000000..537063a
+--- /dev/null
++++ b/js/test/dungeon-quest-test.js
+@@ -0,0 +1,119 @@
++// Tests for js/game/dungeon-quest.js: sigils, compass, room types, ambushes, forge / well / oracle, link puzzles and ghosts.  Run:  node js/test/dungeon-quest-test.js
++const { loadSim } = require('../server/sim-node.js');
++let fails = 0;
++const check = (ok, msg) => { console.log((ok ? '  ok   ' : '  FAIL ') + msg); if (!ok) fails++; };
++const sim = loadSim(), R = c => sim.run(c), tick = n => { for (let i = 0; i < n; i++) R('update()'); };
++const start = (n = 2, seed = 5) => { R('dungeonStop(true)'); R(`dungeonStart(${n}, ${seed})`); tick(200); };
++// walk straight into a room that passes `pick`, ready to play
++const enter = pick => { R(`(() => { dungeon.fade = null; dungeon.rw = null; dungeon.entry = 'L'; dungeon.pos = dungeon.cells.find(c => !c.gap && (${pick})); dgLoadRoom(); dungeon.introT = 0; players.forEach(p => { p.invT = 1e9; }); })()`); };
++const keysOff = () => R('players.forEach(p => Object.assign(p.keys, noKeys()))');
++const clear = () => { R('dungeon.ambushT = 0; dgClearRoom("minions")'); };
++
++console.log('MAPS');
++let bad = [];
++for (let seed = 1; seed <= 300; seed++) {
++    R(`dungeon.rs = ${seed}; dungeon.n = 2; dgGenMap(2)`);
++    const why = R(`(() => { const d = dungeon, s = d.cells.filter(c => c.sigil);
++        if (s.length !== 3) return 'sigils ' + s.length;
++        for (const q of s) {
++            if (!dgPath(d.start, c => c === q, c => c.kind === 'boss')) return 'sigil behind the boss';
++            if (dgPath(d.start, c => c === q, c => c.kind === 'boss' || c.type === 'challenge')) return 'a way round the challenges';
++        }
++        return ''; })()`);
++    if (why) bad.push(seed + ': ' + why);
++}
++check(!bad.length, '300 maps: three reachable sigils, each behind a challenge room ' + bad.slice(0, 3));
++R('dungeon.n = 1; dgGenMap(1)');
++check(!R('dungeon.cells.some(c => c.type === "link")'), 'a solo run has no link rooms');
++
++console.log('SIGILS AND THE BOSS DOOR');
++start();
++R('dungeon.cells.find(c => c.sigil).seen = false');
++const sealedNext = () => R(`(() => { dungeon.pos = dungeon.cells.find(c => !c.gap && c.kind !== 'boss' && Object.keys(DG_DIRS).some(d => dgNeighbour(c, d) === dungeon.boss)); dgOpenDoors(); return dungeon.sealed.length; })()`);
++check(sealedNext() === 1, 'the boss door is sealed with no sigils');
++for (let i = 1; i <= 3; i++) {
++    enter('c.sigil && !c.claimed');
++    const perks = R('players.map(p => Object.keys(p.perks).length).join()').split(',').map(Number);
++    const hp = R('Math.min(...dungeon.minions.map(m => m.hpMax))');
++    if (i > 1) check(hp >= 2 + i - 1, 'minions are tougher with ' + (i - 1) + ' sigils (min hp ' + hp + ')');
++    clear();
++    check(R('dungeon.sigils') === i && R('dungeon.rw.title') === 'SIGIL ' + i + ' OF 3', 'sigil ' + i + ' claimed');
++    if (i === 2) check(sealedNext() === 0, 'two sigils open the boss door');
++    if (i === 3) {
++        const after = R('players.map(p => Object.keys(p.perks).length).join()').split(',').map(Number);
++        check(after.every((n, k) => n - perks[k] >= 3), 'the third gives every player 3 perks: ' + perks + ' -> ' + after);
++    }
++}
++
++console.log('COMPASS');
++start(2, 11);
++clear(); R('dungeon.rw = null');
++check(R('dungeon.pos.cleared && !dungeon.pos.clueRead'), 'a cleared room has an unread clue');
++const hold = (spot, n) => { for (let i = 0; i < n; i++) { R(`(() => { const s = ${spot}, p = players[0]; p.x = s.x; p.y = s.y; p.vx = p.vy = 0; p.keys.z = true; })()`); tick(1); } keysOff(); };
++hold('dgClueSpot(dungeon.pos)', 10);
++check(!R('dungeon.pos.clueRead'), 'a short touch does nothing');
++hold('dgClueSpot(dungeon.pos)', 60);
++check(R('dungeon.pos.clueRead && dungeon.pos.clue.label === "SIGIL" && dungeon.clueText.includes("SIGIL")'), 'holding grapple reads it: ' + R('dungeon.clueText'));
++R('dungeon.sigils = 2; dgReadClue(dungeon.pos)');
++check(R('dungeon.pos.clue.label') === 'BOSS', 'with two sigils it points to the boss');
++
++console.log('CHALLENGE AND AMBUSH');
++start(2, 3);
++enter('c.type === "challenge"');
++clear();
++check(R('!dungeon.pos.cleared && dungeon.minions.length > 0'), 'a challenge room has a second wave');
++clear();
++check(R('dungeon.pos.cleared'), 'and clears after it');
++R('dungeon.rw = null; dungeon.sigils = 2; dgAmbush()');
++check(R('!dungeon.doorsOpen && dungeon.minions.length === 0'), 'an ambush in a conquered room seals the doors, with a warning first');
++tick(Math.ceil(1.3 * 120));
++check(R('dungeon.minions.length > 0 && !dungeon.doorsOpen'), 'then the ambushers arrive');
++R('players.forEach(p => { p.invT = 1e9; })'); R('dgClearRoom("minions")');
++check(R('dungeon.doorsOpen && dungeon.cleared && !dungeon.rw'), 'beating them reopens the doors, with no second reward');
++R('dungeon.sigils = 0');
++let hits = 0; for (let i = 0; i < 100; i++) { enter('c.cleared'); hits += R('dungeon.ambush') ? 1 : 0; }
++check(hits === 0, 'no ambushes before the first sigil');
++R('dungeon.sigils = 3'); R('dungeon.pos.kind = "room"');
++for (let i = 0; i < 200; i++) { enter('c.cleared && c.kind === "room"'); hits += R('dungeon.ambush') ? 1 : 0; }
++check(hits > 5 && hits < 90, 'some conquered rooms are ambushes with 3 sigils (' + hits + ' of 200)');
++
++console.log('FORGE, WELL, ORACLE');
++start(2, 8);
++const use = type => { R('dungeon.sigils = 0'); enter(`c.type === "${type}"`); clear(); R('dungeon.rw = null'); };
++use('well'); const l0 = R('dungeon.lives');
++hold('dgFixture()', 60); check(R('dungeon.lives') === l0, 'the well is dry without a sigil');
++R('dungeon.sigils = 1'); hold('dgFixture()', 60); hold('dgFixture()', 60);
++check(R('dungeon.lives') === l0 + 1, 'one life per sigil');
++use('forge'); R('dungeon.sigils = 1'); hold('dgFixture()', 60);
++check(R('!!dungeon.rw && dungeon.rw.items[0].choice.forge'), 'the forge offers a choice');
++const pk = R('Object.keys(players[0].perks).length');
++tick(100); R('players[0].keys.z = true'); tick(2); keysOff(); tick(400);
++check(R('!dungeon.rw') && R('Object.keys(players[0].perks).length') > pk, 'upgrade adds a perk and the screen closes');
++use('oracle'); R('dungeon.sigils = 1'); hold('dgFixture()', 60);
++check(R('dungeon.cells.some(c => c.sigil && c.known)'), 'the oracle marks a sigil room on the map');
++
++console.log('LINK ROOMS AND GHOSTS');
++const link = kind => { for (let s = 1; s < 60; s++) { start(2, s); enter('c.type === "link"'); if (R('dungeon.link && dungeon.link.kind') === kind) return true; } return false; };
++const park = (i, s) => R(`(() => { const s = ${s}, p = players[${i}]; if (p.dgDown) { p.gx = s.x; p.gy = s.y; } else { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; } })()`);
++const solve = (a, b, n) => { for (let i = 0; i < n && R('!!dungeon.link'); i++) { park(0, a()); park(1, b()); R('players.forEach(p => p.invT = 1e9)'); tick(1); } };
++check(link('twin'), 'a twin-plate room exists');
++solve(() => 'dungeon.link.plates[0]', () => 'dungeon.link.plates[0]', 700);
++check(R('!!dungeon.link && !dungeon.pos.cleared'), 'one plate is not enough');
++solve(() => 'dungeon.link.plates[0]', () => 'dungeon.link.plates[1]', 700);
++check(R('!dungeon.link && dungeon.pos.cleared'), 'both plates solve it');
++check(link('rune'), 'a rune room exists');
++R('players[1].dgDown = true; players[1].alive = false; players[1].dgCounted = true; dungeon.lives = 0; players[1].x = players[1].y = -5000; dgGhostAt(players[1], 300, 300)');
++const gx = R('players[1].gx'); R('players[1].keys.r = true'); tick(30); keysOff();
++check(R('players[1].gx') > gx + 30, 'a ghost can move');
++solve(() => 'dungeon.link.runes[dungeon.link.i]', () => 'dungeon.link.plates[0]', 1500);
++check(R('!dungeon.link && dungeon.pos.cleared'), 'a ghost holds the plate while the living player lights the runes');
++
++console.log('SNAPSHOT');
++start(2, 4); R('dungeon.sigils = 1; dgReadClue(dungeon.pos)');
++const h1 = R('stateHash()'); R('__s = JSON.parse(JSON.stringify(saveState())); loadState(__s)');
++check(R('dungeon.sigils === 1 && dungeon.pos === dgCell(dungeon.pos.x, dungeon.pos.y) && !!dungeon.pos.clue'), 'survives being sent online');
++tick(120);
++check(R('dungeon.on'), 'and keeps running');
++R('dungeonStop(true)');
++console.log(fails ? fails + ' FAILED' : 'ALL OK');
++process.exit(fails ? 1 : 0);

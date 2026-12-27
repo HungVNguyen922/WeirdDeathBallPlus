@@ -22,6 +22,7 @@ function drawDungeonShrine() {
 }
 function drawDungeonBack() {
     drawDungeonShrine();
+    drawDungeonQuest(); // the compass clue, forge / well / oracle, link puzzle pieces and ghosts
     const d = dungeon, tm = performance.now();
     if (!d.pos)
         return;
@@ -41,6 +42,13 @@ function drawDungeonBack() {
         const lx = d.goal.side === 'L' ? 46 : d.goal.side === 'R' ? W - 46 : x + w / 2, ly = d.goal.side === 'U' ? 30 : d.goal.side === 'D' ? FLOOR_Y - 20 : y + h / 2 + 4;
         cx.fillText('GOAL', lx, ly);
     }
+    for (const dir of d.sealed || []) { // the boss door before enough sigils
+        const g = dir === 'L' || dir === 'R' ? { side: dir, a: H / 3, b: 2 * H / 3 } : { side: dir, a: W / 3, b: 2 * W / 3 }, [x, y, w, h] = dgSide(g);
+        cx.globalAlpha = 1; cx.fillStyle = 'rgba(200,50,60,.75)'; cx.fillRect(x, y, w, h);
+        cx.fillStyle = '#ff9a9a'; cx.font = dgFont('bold', 10); cx.textAlign = 'center';
+        const lx = dir === 'L' ? 62 : dir === 'R' ? W - 62 : x + w / 2, ly = dir === 'U' ? 40 : dir === 'D' ? FLOOR_Y - 30 : y + h / 2 + 4;
+        cx.fillText('BOSS \u00B7 NEEDS ' + DG_SIGILS_NEEDED + ' SIGILS', lx, ly);
+    }
     for (const dir of ['L', 'R', 'U', 'D']) { // the doors: a frame in the middle third of every side that leads somewhere
         if (!d.doors.includes(dir))
             continue;
@@ -59,8 +67,9 @@ function drawDungeonBack() {
         cx.globalAlpha = 1; cx.shadowBlur = 0;
         const n = dgNeighbour(d.pos, dir);
         cx.fillStyle = mine ? '#dffaff' : '#7d8a96'; cx.font = dgFont('bold', 10); cx.textAlign = 'center';
-        const lx = dir === 'L' ? 30 : dir === 'R' ? W - 30 : x + w / 2, ly = dir === 'U' ? 28 : dir === 'D' ? FLOOR_Y - 18 : y + h / 2 + 4;
-        cx.fillText(mine ? (dir === 'D' ? 'HOLD DOWN' : n && n.seen ? 'VISITED' : 'DOOR') : 'LOCKED', lx, ly);
+        const lx = dir === 'L' ? 46 : dir === 'R' ? W - 46 : x + w / 2, ly = dir === 'U' ? 28 : dir === 'D' ? FLOOR_Y - 18 : y + h / 2 + 4;
+        const type = n && dgType(n), name = type && !(n.cleared && ['challenge', 'elite', 'treasure', 'link', 'sigil'].includes(type)) ? DG_TYPE_NAMES[type] : n && n.seen ? 'VISITED' : 'DOOR';
+        cx.fillText(mine ? name + (dir === 'D' ? ' (HOLD DOWN)' : '') : 'LOCKED', lx, ly);
     }
     cx.restore();
     for (const p of players) // the door-entering ring
@@ -99,7 +108,7 @@ function drawDungeonFront() {
             cx.fillStyle = '#d1b3ff'; cx.beginPath(); cx.arc(o.x, o.y, o.r, 0, 7); cx.fill();
         }
         cx.fillStyle = flash ? '#fff' : m.col;
-        cx.strokeStyle = m.shield ? '#7ae7ff' : '#12081f'; cx.lineWidth = m.shield ? 5 : 3;
+        cx.strokeStyle = m.shield ? '#7ae7ff' : m.elite ? DG_GOLD : '#12081f'; cx.lineWidth = m.shield || m.elite ? 5 : 3;
         cx.beginPath();
         if (m.type === 'turret') cx.roundRect(m.x - m.r, m.y - m.r, m.r * 2, m.r * 2, 5);
         else if (m.type === 'boar') { cx.ellipse(m.x, m.y, m.r * 1.15, m.r * 0.9, m.st === 'idle' ? 0 : m.aim, 0, 7); }
@@ -138,7 +147,7 @@ function drawDungeonFront() {
 }
 
 function drawDungeonHud() { // the plaque under the floor where the score normally lives
-    const d = dungeon, cw = 260, ch = 50, x = W / 2 - cw / 2, y = HUD_TOP, mid = W / 2;
+    const d = dungeon, cw = 340, ch = 50, x = W / 2 - cw / 2, y = HUD_TOP, mid = W / 2;
     cx.save();
     cx.fillStyle = '#0b0e12'; cx.strokeStyle = '#d5dbe1'; cx.lineWidth = 3;
     cx.beginPath(); cx.roundRect(x, y, cw, ch, 6); cx.fill(); cx.stroke();
@@ -148,7 +157,9 @@ function drawDungeonHud() { // the plaque under the floor where the score normal
     cx.fillText('DUNGEON \u00B7 ROOM ' + (c ? (c.x + 1) + ',' + (c.y + 1) : '') + ' \u00B7 ' + d.rooms + ' EXPLORED \u00B7 M = MAP', mid, y + 15);
     cx.font = dgFont('bold', 24);
     cx.fillStyle = '#ff6b8b';
-    cx.fillText('\u2665'.repeat(Math.min(d.lives, 9)) || '\u2620', mid, y + 42);
+    cx.fillText('\u2665'.repeat(Math.min(d.lives, 9)) || '\u2620', mid - 40, y + 42);
+    cx.fillStyle = DG_GOLD;
+    cx.fillText('\u25C6'.repeat(d.sigils) + '\u25C7'.repeat(DG_SIGILS - d.sigils), mid + 120, y + 42);
     cx.restore();
 }
 
@@ -187,14 +198,18 @@ function drawDungeonMap(title) {
                 cx.beginPath(); cx.moveTo(x + s / 2 + q.dx * s / 2, y + s / 2 + q.dy * s / 2); cx.lineTo(x + s / 2 + q.dx * (s / 2 + 8), y + s / 2 + q.dy * (s / 2 + 8)); cx.stroke();
             }
             cx.fillStyle = '#e8e8e4'; cx.font = dgFont('bold', 18); cx.textAlign = 'center';
-            cx.fillText(c.shrine && !c.shrineUsed ? '+' : c.kind === 'boss' ? '\u2620' : c.kind === 'start' ? '\u2302' : c.cleared ? '\u2713' : '!', x + s / 2, y + s / 2 + 6);
+            cx.fillText(c.shrine && !c.shrineUsed ? '+' : c.kind === 'boss' ? '\u2620' : c.kind === 'start' ? '\u2302' : c.sigil && !c.claimed ? '\u25C6' : c.cleared ? '\u2713' : '!', x + s / 2, y + s / 2 + 6);
+            drawDungeonMapTag(c, x, y, s);
         } else if (c.known) {
             cx.strokeStyle = '#6a5a90'; cx.lineWidth = 2; cx.setLineDash([4, 4]);
             cx.beginPath(); cx.roundRect(x, y, s, s, 6); cx.stroke(); cx.setLineDash([]);
             cx.fillStyle = '#6a5a90'; cx.font = dgFont('bold', 18); cx.textAlign = 'center'; cx.fillText('?', x + s / 2, y + s / 2 + 6);
+            drawDungeonMapTag(c, x, y, s);
         }
     }
     if (d.pos) dot({ x: d.pos.x, y: d.pos.y }, '#7ae7ff');
+    cx.fillStyle = DG_GOLD; cx.font = dgFont('bold', 13); cx.textAlign = 'center';
+    cx.fillText('Sigils ' + d.sigils + ' of ' + DG_SIGILS + (d.clueText ? ' \u00B7 Last clue: ' + d.clueText : ''), W / 2, 106);
     cx.restore();
 }
 function drawDungeonScreens() {
@@ -209,15 +224,16 @@ function drawDungeonScreens() {
         cx.save(); cx.globalAlpha = Math.max(0, a); cx.textAlign = 'center';
         cx.fillStyle = 'rgba(12,6,24,.7)'; cx.fillRect(0, 230, W, 130);
         cx.fillStyle = d.pos.kind === 'boss' ? '#ff6b6b' : DG_GOLD; cx.font = dgFont('800', 34);
-        cx.fillText(d.pos.kind === 'boss' ? 'BOSS ROOM' : d.pos.cleared ? 'CONQUERED ROOM' : 'ROOM ' + (d.pos.x + 1) + ',' + (d.pos.y + 1), W / 2, 285);
+        cx.fillText(d.ambush ? 'ROOM ' + (d.pos.x + 1) + ',' + (d.pos.y + 1) : dgRoomTitle(d.pos), W / 2, 285);
         cx.fillStyle = '#e8e8e4'; cx.font = dgFont('bold', 14);
-        cx.fillText(d.pos.cleared ? 'No enemies here. Take any door.' : d.pos.kind === 'boss' ? 'Hit it with the ball. Goals hurt it twice as much.' : 'Kill every enemy with the ball, or score the gold goal.', W / 2, 320);
+        cx.fillText(d.ambush ? 'Something feels wrong...' : dgRoomHint(d.pos), W / 2, 320);
         cx.restore();
     }
+    if (d.phase === 'play' && !d.fade && !d.map && !d.rw) drawDungeonNotes(); // ambush warning, clues and other news
     if (d.rw && !d.map) { // the rewards
         const rw = d.rw, n = rw.items.length, cwid = Math.min(220, (W - 40) / n - 10), tot = n * (cwid + 10) - 10, x0 = W / 2 - tot / 2;
         cx.save(); cx.fillStyle = DG_BG; cx.fillRect(0, 0, W, H); cx.textAlign = 'center';
-        cx.fillStyle = DG_GOLD; cx.font = dgFont('800', 30); cx.fillText('ROOM CLEARED', W / 2, 120);
+        cx.fillStyle = DG_GOLD; cx.font = dgFont('800', 30); cx.fillText(rw.title || 'ROOM CLEARED', W / 2, 120);
         rw.items.forEach((it, i) => {
             const x = x0 + i * (cwid + 10), y = 160;
             cx.fillStyle = '#1a0e30'; cx.strokeStyle = it.p.color; cx.lineWidth = 3;

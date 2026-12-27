@@ -6,7 +6,7 @@
 //   * Clearing a room can reward each player with a perk, a life, a new special (swap one of two, perks on it come back as new perks) or nothing.
 //   * Lives are one shared pool. A death costs one; you come back at the door. At 0 the run is over.
 // It reuses the sandbox rules of rules.js (everybody on one team: nothing is scored, nothing ends) and hooks in at three places: dungeonHold() (screens freeze the world) and dungeonTick()
-// (everything that happens in a room) in rules.js update(), and the 'room' terrain of physics/terrain.js. The enemies live in game/dungeon-enemies.js, the drawing in render/dungeon-fx.js.
+// (everything that happens in a room; sigils, clues, room types and ghosts are in game/dungeon-quest.js) in rules.js update(), and the 'room' terrain of physics/terrain.js. The enemies live in game/dungeon-enemies.js, the drawing in render/dungeon-fx.js.
 
 const DG_N = 7;                        // the grid is DG_N x DG_N rooms
 const DG_LIVES = 5, DG_MAX_LIVES = 9;  // the shared pool at the start of a run, and the most it can hold
@@ -36,7 +36,7 @@ const dgPick = a => a[Math.floor(dgRand() * a.length) % a.length];
 const dgRing = c => Math.min(c.x, c.y, DG_N - 1 - c.x, DG_N - 1 - c.y); // 0 = the outer edge
 
 // ---- the map ----
-function dgGenMap() {
+function dgGenMap(n = dungeon.n || 1) {
     const N = DG_N;
     for (let attempt = 0; attempt < 200; attempt++) {
         const cells = [];
@@ -78,6 +78,8 @@ function dgGenMap() {
         boss.kind = 'boss';
         dungeon.start = start;
         dungeon.boss = boss;
+        if (!dgPlaceQuest(n))
+            continue;
         return;
     }
     throw new Error('dungeon map failed');
@@ -133,9 +135,10 @@ function dungeonStart(n = 1, seed = null, seats = null) { // seats: the online r
     layoutRoster(ids, ids.map(() => 0)); // everyone on the Blue team: the sandbox rules
     teamSize = n > 1 ? 2 : 1;
     perkReset();
-    Object.assign(dungeon, { on: true, phase: 'play', n, rs: seed !== null ? seed >>> 0 : (Date.now() ^ (Math.random() * 4294967296)) >>> 0, lives: DG_LIVES, rooms: 0, deaths: 0, kills: 0, t: 0, map: false, rw: null, fade: null, introT: 0,
+    Object.assign(dungeon, { sigils: 0, reads: 0, clueText: '', noteT: 0, ambush: false, ambushT: 0, waves: 0, link: null,
+         on: true, phase: 'play', n, rs: seed !== null ? seed >>> 0 : (Date.now() ^ (Math.random() * 4294967296)) >>> 0, lives: DG_LIVES, rooms: 0, deaths: 0, kills: 0, t: 0, map: false, rw: null, fade: null, introT: 0,
         minions: [], shots: [], blasts: [], fx: [], prev: {}, goal: null, doors: [], exitDir: null, doorsOpen: false, entry: 'L', pos: null, cell: null, boss: null, note: '' });
-    dgGenMap();
+    dgGenMap(n);
     const pool = DG_SPECIALS.slice();
     for (const p of players) { // everybody starts with one special
         p.special = dgPick(pool.filter(id => !players.some(q => q !== p && q.special === id && q.dgStarted)));
@@ -185,6 +188,7 @@ function dungeonStop(restore = true) { // leave the mode and put the borrowed se
 }
 
 // ---- rooms ----
+const entry0 = e => (e === 'L' ? { x: 40, y: H / 2 } : e === 'R' ? { x: W - 148, y: H / 2 } : e === 'U' ? { x: W / 2 - 54, y: 60 } : { x: W / 2 - 54, y: FLOOR_Y - 90 });
 function dgPlace(p, k, n, entry) { // put a player at the door they came in by
     p.reset();
     const r = p.r, mid = W / 2 + (k - (n - 1) / 2) * 52;
@@ -239,6 +243,7 @@ function dgLoadRoom() {
             p.alive = false;
             p.dgCounted = true;
             p.x = p.y = -5000;
+            dgGhostAt(p, entry0(d.entry).x + k * 36, entry0(d.entry).y);
         }
     });
     ball.reset();
@@ -250,9 +255,11 @@ function dgLoadRoom() {
     sawReset();
     ai.forEach((a, i) => aiReset(i));
     events.onNewRound();
-    if (!c.cleared) {
-        d.goal = dgPick(dgGoalSpots(d.entry));
-        dgSpawnEnemies(c);
+    if (!dgQuestEnter(c)) { // (the boss room)
+        if (!c.cleared) {
+            d.goal = dgPick(dgGoalSpots(d.entry));
+            dgSpawnEnemies(c);
+        }
     }
     dgOpenDoors();
     d.introT = DG_INTRO_T;
@@ -260,12 +267,17 @@ function dgLoadRoom() {
 function dgOpenDoors() { // which sides have a door (only when the room is open)
     const d = dungeon, c = d.pos;
     d.doors = [];
-    for (const dir in DG_DIRS)
-        if (dgNeighbour(c, dir))
-            d.doors.push(dir);
+    d.sealed = []; // doors to the boss room before enough sigils
+    for (const dir in DG_DIRS) {
+        const n = dgNeighbour(c, dir);
+        if (n)
+            (dgSealed(n) ? d.sealed : d.doors).push(dir);
+    }
 }
 function dgClearRoom(why) {
     const d = dungeon, c = d.pos;
+    if (dgQuestClear())
+        return;
     if (c.cleared)
         return;
     c.cleared = true;
@@ -289,7 +301,14 @@ function dgClearRoom(why) {
         d.t = 0;
         return;
     }
+    const got = dgClaimSigil(c);
     dgRollRewards(why);
+    if (got) {
+        d.rw.title = 'SIGIL ' + d.sigils + ' OF ' + DG_SIGILS;
+        if (d.sigils === DG_SIGILS)
+            for (const it of d.rw.items) // (a special still waiting to be chosen stays on the card)
+                Object.assign(it, { kind: 'perk', text: DG_SIGIL_PERKS + ' PERKS' + (it.choice ? ' + ' + it.text : ''), sub: it.choice ? it.sub : (got[it.p.id] || []).join(', ') });
+    }
 }
 // the dead scan, respawns, lives
 function dgDeaths() {
@@ -308,8 +327,10 @@ function dgDeaths() {
             d.deaths++;
             if (d.lives > 0)
                 d.lives--;
-            else
-                p.dgDown = true; // no life left to bring them back: down until a shrine
+            else {
+                p.dgDown = true; // no life left to bring them back: down (a ghost) until a shrine
+                dgGhostAt(p, p.x, p.y);
+            }
             dgBurst(p.x, p.y, '#ff6b6b', 20);
         } else if (!p.dgDown && (p.dgT += DT) >= DG_RESPAWN_T)
             dgPlace(p, players.indexOf(p), players.length, d.entry);
@@ -379,13 +400,14 @@ function dungeonTick() {
     dgIdleBall();
     if (d.phase !== 'play')
         return;
+    const busy = dgQuestStep(); // ambush warning, link puzzle, compass, forge / well / oracle, ghosts
     if (!d.cleared || d.pos.kind === 'boss')
         dgEnemiesStep();
     if (d.phase !== 'play')
         return;
     if (d.goal && !d.cleared && dgInGoal(d.goal, ball))
         dgGoalScored();
-    if (!d.cleared && d.pos.kind !== 'boss' && !d.minions.length)
+    if (!busy && !d.cleared && d.pos.kind !== 'boss' && !d.minions.length)
         dgClearRoom('minions');
     dgShrine();
     dgDoors();
@@ -520,7 +542,14 @@ function dgRollRewards() {
     for (const p of players) {
         if (p.dgDown)
             continue;
-        const r = dgRand();
+        const c0 = d.pos, total = DG_REWARD.perk + DG_REWARD.life + DG_REWARD.special;
+        let r = dgRand();
+        if (c0.sigil || c0.type === 'challenge' || c0.type === 'link')
+            r *= total; // never nothing
+        else if (c0.type === 'elite')
+            r *= DG_REWARD.perk; // always a perk
+        else if (c0.type === 'treasure')
+            r = DG_REWARD.perk + r * (total - DG_REWARD.perk); // a life or a special
         const it = { p, kind: 'none', text: 'NOTHING THIS TIME', sub: '', choice: null };
         if (r < DG_REWARD.perk) {
             const g = dgPerk(p);
@@ -562,7 +591,9 @@ function dgRewardStep() {
         if (f & 2) c.cur = (c.cur + 1) % c.opts.length;
         if (f & 16) {
             c.done = true;
-            if (c.cur > 0) {
+            if (c.forge)
+                dgForgeChoose(it);
+            else if (c.cur > 0) {
                 const got = dgSwapSpecial(it.p, c.cur - 1, c.id);
                 it.sub = 'Perks back: ' + (got.length ? got.map(g => g.name).join(', ') : 'none') ;
                 it.text = 'NOW: ' + dgSpName(c.id);
