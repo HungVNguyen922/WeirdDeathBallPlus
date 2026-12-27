@@ -2,7 +2,9 @@
 
 Run from the project root:        python train.py
 Stop at any time with Ctrl+C; run it again to carry on where it stopped. Needs only numpy.
-Options: --run NAME  --start imitation-epoch30 (or "none" for a blank network)  --hours 8
+Movement course, stage 1:   python train.py --task move
+Stage 2 (spots in the air): python train.py --task air --start research/nn/rl/move1/iter00160.json
+Options: --run NAME  --start imitation-epoch30 (or the path of a saved .json, or "none" for a blank network)  --hours 8
 """
 import argparse, json, os, subprocess, time
 from collections import deque
@@ -11,13 +13,19 @@ from pathlib import Path
 import numpy as np
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--run', default='rl1')
-ap.add_argument('--start', default='imitation-epoch30')
+ap.add_argument('--task', choices=['match', 'move', 'air'], default='match')
+ap.add_argument('--run')
+ap.add_argument('--start')
 ap.add_argument('--hours', type=float, default=1e9)
 ap.add_argument('--workers', type=int, default=max(1, min(10, (os.cpu_count() or 2) - 2)))
 ap.add_argument('--games', type=int, default=8, help='matches per worker')
 ap.add_argument('--steps', type=int, default=256, help='decisions per match between updates')
 a = ap.parse_args()
+moving = a.task != 'match'
+a.run = a.run or (a.task + '1' if moving else 'rl2')
+a.start = a.start or {'move': 'none', 'match': 'imitation-epoch30'}.get(a.task)
+if not a.start and not (Path('research/nn/rl') / a.run / 'latest.npz').exists():
+    raise SystemExit('Stage 2 builds on stage 1: add --start research/nn/rl/move1/iter00160.json (or your best stage 1 snapshot).')
 OBS, KEYS, WIDTH = 44, 8, 48
 LEVELS = [0, 1, 3, 5, 7, 10]                    # 0 = an opponent that stands still
 RUN = Path('research/nn/rl') / a.run
@@ -58,13 +66,14 @@ if state.exists():
 else:
     policy, value = blank(KEYS, 0.01), blank(1, 0.1)
     if a.start != 'none':
-        model = json.loads(Path(f'research/nn/models/{a.start}.json').read_text())
+        saved = Path(a.start) if a.start.endswith('.json') else Path(f'research/nn/models/{a.start}.json')
+        model = json.loads(saved.read_text())
         policy = [np.array(layer[k], np.float32) for layer in model['layers'] for k in ('w', 'b')]
     mom = [np.zeros_like(x) for x in policy + value]
     var = [np.zeros_like(x) for x in policy + value]
     iteration = updates = level_i = decisions = 0
     hours = 0.0
-    journal(f'Reinforcement run {a.run} started from {a.start}.')
+    journal(f'Reinforcement run {a.run} ({a.task}) started from {a.start}.')
 
 def save_model(name):
     layers = [{'w': policy[i].tolist(), 'b': policy[i + 1].tolist()} for i in (0, 2, 4)]
@@ -72,13 +81,13 @@ def save_model(name):
 
 def save_state():
     tmp = RUN / 'latest.tmp.npz'
-    np.savez(tmp, iteration=iteration, updates=updates, level=level_i, decisions=decisions, hours=hours,
+    np.savez(tmp, best=best, lr_scale=lr_scale, iteration=iteration, updates=updates, level=level_i, decisions=decisions, hours=hours,
              **{f'p{i}': x for i, x in enumerate(policy)}, **{f'v{i}': x for i, x in enumerate(value)},
              **{f'm{i}': x for i, x in enumerate(mom)}, **{f's{i}': x for i, x in enumerate(var)})
     os.replace(tmp, state)
 
 N = a.workers * a.games
-games = [subprocess.Popen(['node', 'rl-env.js', str(a.games), str(1000 + w * 1000003 + iteration * 104729)],
+games = [subprocess.Popen(['node', 'rl-env.js', str(a.games), str(1000 + w * 1000003 + iteration * 104729), a.task],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) for w in range(a.workers)]
 
 def step(actions):
@@ -98,6 +107,24 @@ obs = step(np.zeros((N, KEYS)))[0]
 if iteration == 0:
     save_model('iter00000')
 points, running, finished = np.zeros((N, 2)), deque(maxlen=200), 0
+warmup = 10 if iteration == 0 else 0                 # the value estimate learns first, before it may change how the network plays
+best, lr_scale = 0.0, 1.0                            # the best result so far, and how big each learning step is
+if state.exists() and 'best' in z:
+    best, lr_scale = float(z['best']), float(z['lr_scale'])
+
+def go_back_to_best():
+    z = np.load(RUN / 'best.npz')
+    for arrays, key in ((policy, 'p'), (value, 'v'), (mom, 'm'), (var, 's')):
+        for i, x in enumerate(arrays):
+            x[...] = z[f'{key}{i}']
+
+def adam(params, grads, offset, lr):
+    scale = min(1.0, 0.5 / (np.sqrt(sum(float((g * g).sum()) for g in grads)) + 1e-8))     # no single update may be huge
+    for i, (param, g) in enumerate(zip(params, grads), offset):
+        g = g * scale
+        mom[i] = 0.9 * mom[i] + 0.1 * g
+        var[i] = 0.999 * var[i] + 0.001 * g * g
+        param -= lr * (mom[i] / (1 - 0.9 ** updates)) / (np.sqrt(var[i] / (1 - 0.999 ** updates)) + 1e-8)
 T, GAMMA, LAMBDA = a.steps, 0.998, 0.95
 started, at_level = time.time(), 0
 try:
@@ -123,42 +150,72 @@ try:
         returns = (adv + V).reshape(-1)
         O, A, L, adv = O.reshape(-1, OBS), A.reshape(-1, KEYS), L.reshape(-1), adv.reshape(-1)
         adv = (adv - adv.mean()) / (adv.std() + 1e-6)
+        learn, kl = iteration >= warmup, 0.0
         for _ in range(4):
             for batch in np.array_split(rng.permutation(len(O)), max(1, len(O) // 1024)):
                 x = O[batch]
+                updates += 1
+                g1, g2, out = forward(value, x)
+                adam(value, backward(value, x, g1, g2, (out[:, 0] - returns[batch])[:, None] / len(batch)), 6, 5e-4 * lr_scale)
+                if not learn:
+                    continue
                 h1, h2, z = forward(policy, x)
                 pr = sigmoid(z)
-                ratio = np.exp(log_prob(pr, A[batch]) - L[batch])
+                logratio = log_prob(pr, A[batch]) - L[batch]
+                ratio = np.exp(np.clip(logratio, -10, 10))
+                kl = float(np.mean(ratio - 1 - logratio))          # how far the network has moved from how it just played
+                if kl > 0.03:
+                    learn = False                                  # far enough for this round
+                    continue
                 use = ~(((ratio > 1.2) & (adv[batch] > 0)) | ((ratio < 0.8) & (adv[batch] < 0)))
                 d_logit = -(use * adv[batch] * ratio)[:, None] * (A[batch] - pr)
-                d_logit += 0.003 * np.clip(z, -6, 6) * pr * (1 - pr)        # keep a little curiosity
-                grads = backward(policy, x, h1, h2, d_logit / len(batch))
-                g1, g2, out = forward(value, x)
-                grads += backward(value, x, g1, g2, (out[:, 0] - returns[batch])[:, None] / len(batch))
-                updates += 1
-                for i, (param, g) in enumerate(zip(policy + value, grads)):    # Adam
-                    mom[i] = 0.9 * mom[i] + 0.1 * g
-                    var[i] = 0.999 * var[i] + 0.001 * g * g
-                    param -= 3e-4 * (mom[i] / (1 - 0.9 ** updates)) / (np.sqrt(var[i] / (1 - 0.999 ** updates)) + 1e-8)
+                d_logit += 0.003 * np.clip(z, -8, 8) * pr * (1 - pr)   # keep a little curiosity
+                adam(policy, backward(policy, x, h1, h2, d_logit / len(batch)), 0, 3e-4 * lr_scale)
+        if not all(np.isfinite(x).all() for x in policy + value):
+            raise SystemExit('The network numbers broke (not finite). Nothing was saved this round.')
+        pr = sigmoid(forward(policy, O[:4096])[2])
+        curiosity = float(-(pr * np.log(pr) + (1 - pr) * np.log(1 - pr)).sum(-1).mean())
         iteration += 1; decisions += T * N; hours += (time.time() - began) / 3600
         mine, theirs = (sum(p[0] for p in running), sum(p[1] for p in running))
         share = mine / max(1, mine + theirs)
         win = sum(p[0] > p[1] for p in running) / max(1, len(running))
+        if moving:
+            share = mine / max(1, len(running))           # spots reached per 15 second course
         row = f'{iteration},{decisions},{hours:.3f},{LEVELS[level_i]},{finished},{share:.3f},{win:.3f},{R.sum() / N:.3f}'
         log = RUN / 'log.csv'
         if not log.exists():
-            log.write_text('round,decisions,hours,opponent_level,matches_finished,points_share,win_rate,reward_per_match_slot\n')
+            log.write_text('round,decisions,hours,opponent_level,matches_finished,' + ('spots_per_course' if moving else 'points_share') + ',win_rate,reward_per_match_slot\n')
         with open(log, 'a') as f:
             f.write(row + '\n')
-        print(f'round {iteration:5d} | opponent {LEVELS[level_i]:2d} | points share {share:5.1%} | wins {win:5.1%} | '
-              f'{T * N / (time.time() - began):6.0f} decisions/s | {hours:.2f} h')
-        if level_i < len(LEVELS) - 1 and at_level >= 200 and len(running) == 200 and share >= 0.65:
-            level_i += 1; running.clear(); at_level = 0
+        result = f'spots reached per course {share:5.2f}' if moving else f'opponent {LEVELS[level_i]:2d} | points share {share:5.1%} | wins {win:5.1%}'
+        print(f'round {iteration:5d} | {result} | '
+              f'curiosity {curiosity:.2f} | {T * N / (time.time() - began):6.0f} decisions/s | {hours:.2f} h')
+        improved = slipped = False
+        if len(running) == 200:                            # judged on the last 200 matches or courses
+            if share > best * 1.01:
+                best, improved = share, True
+            elif best > (2 if moving else 0.4) and share < 0.8 * best and (RUN / 'best.npz').exists():
+                slipped = True
+        if slipped:
+            go_back_to_best()
+            lr_scale *= 0.5
+            running.clear()
+            journal(f'{a.run}: slipped from {best:.2f} to {share:.2f}; went back to the best version and halved the learning step.')
+            print(f'slipped from {best:.2f}: going back to the best version, with smaller learning steps')
+            if lr_scale < 0.1:
+                save_model('latest'); save_state()
+                print('No more progress to be had. The best version is saved as best.json in ' + str(RUN))
+                break
+        if not moving and level_i < len(LEVELS) - 1 and at_level >= 200 and len(running) == 200 and share >= 0.65:
+            level_i += 1; running.clear(); at_level = 0; best = 0.0; improved = False
             save_model(f'reached-level{LEVELS[level_i]:02d}')
             journal(f'{a.run}: moved up to opponent level {LEVELS[level_i]} after {decisions:,} decisions ({hours:.1f} h).')
         if iteration % 20 == 0 or iteration == 1:
             save_model(f'iter{iteration:05d}')
         save_model('latest')
         save_state()
+        if improved:
+            save_model('best')
+            (RUN / 'best.npz').write_bytes(state.read_bytes())
 except KeyboardInterrupt:
     print('\nstopped; run the same command to continue')
