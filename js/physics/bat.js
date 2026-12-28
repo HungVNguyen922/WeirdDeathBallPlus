@@ -52,7 +52,7 @@ function batStep(p, c, ball) {
         uy /= m;
         const pow = 1 + BAT_CHARGE_BONUS * c.pow, sp = Math.hypot(b.vx, b.vy); // what it had, plus some; a still target still goes
         const out = isArrow ? Math.min(BAT_ARROW_VMAX + BAT_VMAX_CHARGE * c.pow, (BAT_ARROW_V + BAT_ARROW_KEEP * sp) * pow)
-            : isPlayer ? Math.min(BAT_PLAYER_VMAX * pow, (BAT_PLAYER_V + BAT_PLAYER_KEEP * sp) * pow) : Math.min(BAT_VMAX + BAT_VMAX_CHARGE * c.pow, (BAT_V + BAT_KEEP * sp) * pow);
+            : isPlayer ? Math.min(BAT_PLAYER_VMAX * pow, (BAT_PLAYER_V + BAT_PLAYER_KEEP * sp) * pow) : Math.min(Math.max(sp, BAT_VMAX + BAT_VMAX_CHARGE * c.pow), (BAT_V + BAT_KEEP * sp) * pow);
         const nvx = ux * out + p.vx * BAT_CARRY, nvy = uy * out + p.vy * BAT_CARRY;
         if (isPlayer && BAT_OVERCHARGE && c.pow >= BAT_OVERCHARGE_MIN)
             b.overcharge(); // a fully charged swing also overcharges the player it hits

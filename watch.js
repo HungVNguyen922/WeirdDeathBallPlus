@@ -3,9 +3,9 @@
 //   node watch.js air research/nn/rl/air1/best.json
 // then open the file it names in your browser.
 const fs = require('fs'), path = require('path');
-const { DeathBallEnvironment, LOOK, MOVE, STEP, KEYS, EVERY, TICKS, LOADOUT } = require(path.resolve('rl-env.js'));
+const { DeathBallEnvironment, SHOT, BALL, LOOK, MOVE, STEP, KEYS, EVERY, TICKS, LOADOUT } = require(path.resolve('rl-env.js'));
 const [task, ...files] = process.argv.slice(2);
-if (!['move', 'air', 'match'].includes(task) || !files.length) { console.log('usage: node watch.js move|air|match <model.json> [more models]'); process.exit(1); }
+if (!['move', 'air', 'grab', 'hold', 'swing', 'under', 'over', 'match'].includes(task) || !files.length) { console.log('usage: node watch.js move|air|under|over|grab|hold|swing|match <model.json> [more models]'); process.exit(1); }
 const seed = Number(process.env.SEED || 12345);
 
 function network(file) {
@@ -18,23 +18,32 @@ function network(file) {
 }
 let arena;
 const runs = files.map(file => {
-  const think = network(file), env = new DeathBallEnvironment(), moving = task !== 'match';
+  const think = network(file), env = new DeathBallEnvironment(), moving = task === 'move' || task === 'air', shots = task === 'under' || task === 'over', balls = shots || task === 'grab' || task === 'hold' || task === 'swing';
+  const level = JSON.parse(fs.readFileSync(file, 'utf8')).level; // the step it was training on
+  const radius = task === 'swing' ? level || 32 : 32, need = task === 'hold' ? level || 48 : 0;
+  const setup = n => shots ? `__shot(0, ${seed + n * 7919}, ${task === 'over'}, ${level || 25});` : `__setup(0, ${seed + n * 7919}, ${task === 'swing'}, ${radius}, ${need});`;
+  const CODE = shots ? SHOT : BALL;
+  let attempt = 0;
   env.resetDuel(seed, null, null, LOADOUT);
-  env.sim.run(LOOK + (moving ? MOVE + `for (const p of players) ai[p.id].on = false; __stage = ${task === 'air' ? 2 : 1}; __course(0, ${seed});`
+  env.sim.run(LOOK + (balls ? CODE + 'for (const p of players) ai[p.id].on = false; ' + setup(0) : moving ? MOVE + `for (const p of players) ai[p.id].on = false; __stage = ${task === 'air' ? 2 : 1}; __course(0, ${seed});`
                              : STEP + 'ai[0].on = false; ai[1].on = true; setAILevel(10);'));
   arena = arena || JSON.parse(env.sim.run('JSON.stringify({ W, H, lines: [...SEGS, ...LEDGES, ...NETSEGS] })'));
   const frames = [];
   let random = seed % 2147483646 + 1, reached = 0;
-  for (let t = 0; t < (moving ? TICKS / 2 : TICKS) && !env.sim.run('over'); t += EVERY) {
+  for (let t = 0; t < (moving || balls ? TICKS / 2 : TICKS) && (balls || !env.sim.run('over')); t += EVERY) {
     const seen = moving ? env.sim.run('__see(0)') : JSON.parse(env.sim.run('__look(0)'))[0];
     const bits = think(seen).map(p => +((random = random * 16807 % 2147483647) / 2147483647 < p));
-    const [, won] = env.sim.run(`${moving ? '__walk' : '__step'}(0, [${bits}])`);
+    const [, won, , end] = env.sim.run(`${shots ? '__play' : balls ? '__ball' : moving ? '__walk' : '__step'}(0, [${bits}])`);
     reached += won;
     frames.push(JSON.parse(env.sim.run(`JSON.stringify({ p: players.map(p => [Math.round(p.x), Math.round(p.y), p.r, p.team, p.rope ? [Math.round(p.rope.x), Math.round(p.rope.y)] : 0, +p.alive]),
-      b: [Math.round(ball.x), Math.round(ball.y), ball.r], g: ${moving ? '[Math.round(__goal.x), Math.round(__goal.y)]' : '0'}, s: score.slice(), n: ${reached} })`)));
+      b: [Math.round(ball.x), Math.round(ball.y), ball.r], g: ${moving ? '[Math.round(__goal.x), Math.round(__goal.y)]' : '0'}, s: score.slice(), n: ${reached}, k: ${attempt + 1} })`)));
+    if (balls && end) { // next attempt, in a fresh game
+      attempt++; env.resetDuel(seed + attempt, null, null, LOADOUT);
+      env.sim.run(LOOK + CODE + 'for (const p of players) ai[p.id].on = false; ' + setup(attempt));
+    }
   }
-  console.log(`${path.basename(file)}: ${moving ? reached + ' spots reached' : 'score ' + env.sim.run('score.join("-")')}`);
-  return { name: path.basename(path.dirname(file)) + ' / ' + path.basename(file, '.json'), frames };
+  console.log(`${path.basename(file)}: ${balls ? reached + ' successes in ' + (attempt + 1) + ' attempts' : moving ? reached + ' spots reached' : 'score ' + env.sim.run('score.join("-")')}`);
+  return { name: path.basename(path.dirname(file)) + ' / ' + path.basename(file, '.json'), ring: radius > 32 ? radius : 0, frames };
 });
 
 const page = `<!doctype html><meta charset="utf-8"><title>Network playback: ${task}</title>
@@ -51,7 +60,9 @@ play.onclick = () => { going = !going; play.textContent = going ? 'Pause' : 'Pla
 again.onclick = () => { at = 0; };
 const dot = (c, x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
 function draw(now) {
-  if (going) at = Math.min(length - 1, at + (now - last) / 1000 * ${120 / EVERY} * Number(speed.value));
+  // (the first frame's time can be slightly earlier than when the page started, so never step backwards)
+  if (going) at += Math.max(0, now - last) / 1000 * ${120 / EVERY} * Number(speed.value);
+  if (at >= length + ${120 / EVERY}) at = 0; // hold the last picture for a second, then start over
   last = now;
   for (const { r, c, h } of views) {
     const f = r.frames[Math.min(r.frames.length - 1, Math.floor(at))];
@@ -60,12 +71,13 @@ function draw(now) {
     for (const [x1, y1, x2, y2] of arena.lines) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
     if (f.g) { c.strokeStyle = '#ffd54a'; c.lineWidth = 3; c.beginPath(); c.arc(f.g[0], f.g[1], 40, 0, 7); c.stroke(); }
     else dot(c, f.b[0], f.b[1], f.b[2], '#e8e8e8');
+    if (r.ring) { c.strokeStyle = '#ffd54a'; c.lineWidth = 2; c.beginPath(); c.arc(f.p[1][0], f.p[1][1], r.ring, 0, 7); c.stroke(); }
     f.p.forEach(([x, y, rad, team, rope, alive], i) => {
       if (f.g && i > 0) return;
       if (rope) { c.strokeStyle = '#ccc'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(rope[0], rope[1]); c.stroke(); }
       if (alive) dot(c, x, y, rad, team === 0 ? '#42a5f5' : '#ef5350');
     });
-    h.textContent = r.name + '  —  ' + (f.g ? f.n + ' spots' : f.s.join(' - '));
+    h.textContent = r.name + '  —  ' + (f.g ? f.n + ' spots' : task === 'match' ? f.s.join(' - ') : f.n + ' successes, attempt ' + f.k);
   }
   requestAnimationFrame(draw);
 }

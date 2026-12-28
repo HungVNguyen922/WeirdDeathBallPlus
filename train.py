@@ -4,6 +4,11 @@ Run from the project root:        python train.py
 Stop at any time with Ctrl+C; run it again to carry on where it stopped. Needs only numpy.
 Movement course, stage 1:   python train.py --task move
 Stage 2 (spots in the air): python train.py --task air --start research/nn/rl/move1/iter00160.json
+Stage 3 (grab the ball):    python train.py --task grab --start research/nn/rl/air1/best.json
+Stage 4 (stay alive):       python train.py --task hold --start research/nn/rl/grab1/best.json
+Shots, after grab (replaces hold and swing):   python train.py --task under     then   --task over --start research/nn/rl/under1/best.json
+Stage 5 (hit a target):     python train.py --task swing --run swing4 --start research/nn/rl/hold1/best.json
+                            (the target starts large and shrinks to a real player as the network improves)
 Options: --run NAME  --start imitation-epoch30 (or the path of a saved .json, or "none" for a blank network)  --hours 8
 """
 import argparse, json, os, subprocess, time
@@ -13,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--task', choices=['match', 'move', 'air'], default='match')
+ap.add_argument('--task', choices=['match', 'move', 'air', 'grab', 'hold', 'swing', 'under', 'over'], default='match')
 ap.add_argument('--run')
 ap.add_argument('--start')
 ap.add_argument('--hours', type=float, default=1e9)
@@ -22,12 +27,19 @@ ap.add_argument('--games', type=int, default=8, help='matches per worker')
 ap.add_argument('--steps', type=int, default=256, help='decisions per match between updates')
 a = ap.parse_args()
 moving = a.task != 'match'
+rate = a.task in ('grab', 'hold', 'swing', 'under', 'over')                   # the score is the share of attempts that succeed
 a.run = a.run or (a.task + '1' if moving else 'rl2')
-a.start = a.start or {'move': 'none', 'match': 'imitation-epoch30'}.get(a.task)
+a.start = a.start or {'move': 'none', 'under': 'none', 'over': 'none', 'match': 'imitation-epoch30'}.get(a.task)
 if not a.start and not (Path('research/nn/rl') / a.run / 'latest.npz').exists():
-    raise SystemExit('Stage 2 builds on stage 1: add --start research/nn/rl/move1/iter00160.json (or your best stage 1 snapshot).')
+    raise SystemExit('This stage builds on the one before: add --start with the best.json from that stage.')
 OBS, KEYS, WIDTH = 44, 8, 48
-LEVELS = [0, 1, 3, 5, 7, 10]                    # 0 = an opponent that stands still
+LEVELS = [0, 1, 3, 5, 7, 10]                    # match: the plain AI's difficulty; 0 = an opponent that stands still
+if a.task == 'swing':
+    LEVELS = [150, 110, 80, 55, 32]              # swing: how near the ball must get; 32 is a real hit
+if a.task in ('under', 'over'):
+    LEVELS = [25, 60, 100, 150]                  # shots: how far the starting position may stray from a good one, in percent
+if a.task == 'hold':
+    LEVELS = [6, 12, 24, 48]                     # hold: tenths-of-120-frames to hang on, i.e. 0.5, 1, 2 and 4 seconds
 RUN = Path('research/nn/rl') / a.run
 RUN.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(1)
@@ -106,7 +118,8 @@ def step(actions):
 obs = step(np.zeros((N, KEYS)))[0]
 if iteration == 0:
     save_model('iter00000')
-points, running, finished = np.zeros((N, 2)), deque(maxlen=200), 0
+window = max(200, 8 * N) if rate else 200
+points, running, finished = np.zeros((N, 2)), deque(maxlen=window), 0
 warmup = 10 if iteration == 0 else 0                 # the value estimate learns first, before it may change how the network plays
 best, lr_scale = 0.0, 1.0                            # the best result so far, and how big each learning step is
 if state.exists() and 'best' in z:
@@ -184,32 +197,33 @@ try:
         row = f'{iteration},{decisions},{hours:.3f},{LEVELS[level_i]},{finished},{share:.3f},{win:.3f},{R.sum() / N:.3f}'
         log = RUN / 'log.csv'
         if not log.exists():
-            log.write_text('round,decisions,hours,opponent_level,matches_finished,' + ('spots_per_course' if moving else 'points_share') + ',win_rate,reward_per_match_slot\n')
+            log.write_text('round,decisions,hours,opponent_level,matches_finished,' + ('success_rate' if rate else 'spots_per_course' if moving else 'points_share') + ',win_rate,reward_per_match_slot\n')
         with open(log, 'a') as f:
             f.write(row + '\n')
-        result = f'spots reached per course {share:5.2f}' if moving else f'opponent {LEVELS[level_i]:2d} | points share {share:5.1%} | wins {win:5.1%}'
+        result = (f'target size {LEVELS[level_i]:3d} | ' if a.task == 'swing' else f'hold {LEVELS[level_i] / 12:3.1f} s | ' if a.task == 'hold' else f'starts {LEVELS[level_i]:3d}% | ' if a.task in ('under', 'over') else '') + f'attempts succeeded {share:5.1%}' if rate else f'spots reached per course {share:5.2f}' if moving else f'opponent {LEVELS[level_i]:2d} | points share {share:5.1%} | wins {win:5.1%}'
         print(f'round {iteration:5d} | {result} | '
               f'curiosity {curiosity:.2f} | {T * N / (time.time() - began):6.0f} decisions/s | {hours:.2f} h')
         improved = slipped = False
-        if len(running) == 200:                            # judged on the last 200 matches or courses
+        if len(running) == window:                         # judged on the latest matches, courses or attempts
             if share > best * 1.01:
                 best, improved = share, True
-            elif best > (2 if moving else 0.4) and share < 0.8 * best and (RUN / 'best.npz').exists():
+            elif (not rate and best > (2 if moving else 0.4) and share < 0.7 * best   # ball stages never reset or stop themselves
+                  and (RUN / 'best.npz').exists()):   # a real fall, not an ordinary wobble
                 slipped = True
         if slipped:
             go_back_to_best()
-            lr_scale *= 0.5
+            lr_scale *= 0.7
             running.clear()
-            journal(f'{a.run}: slipped from {best:.2f} to {share:.2f}; went back to the best version and halved the learning step.')
+            journal(f'{a.run}: slipped from {best:.2f} to {share:.2f}; went back to the best version and shrank the learning step.')
             print(f'slipped from {best:.2f}: going back to the best version, with smaller learning steps')
             if lr_scale < 0.1:
                 save_model('latest'); save_state()
                 print('No more progress to be had. The best version is saved as best.json in ' + str(RUN))
                 break
-        if not moving and level_i < len(LEVELS) - 1 and at_level >= 200 and len(running) == 200 and share >= 0.65:
-            level_i += 1; running.clear(); at_level = 0; best = 0.0; improved = False
+        if a.task in ('match', 'swing', 'hold', 'under', 'over') and level_i < len(LEVELS) - 1 and at_level >= window and len(running) == window and share >= (0.5 if a.task in ('under', 'over') else 0.55 if rate else 0.65):
+            level_i += 1; running.clear(); at_level = 0; best = 0.0; improved = False; lr_scale = 1.0
             save_model(f'reached-level{LEVELS[level_i]:02d}')
-            journal(f'{a.run}: moved up to opponent level {LEVELS[level_i]} after {decisions:,} decisions ({hours:.1f} h).')
+            journal(f'{a.run}: moved up a level: {LEVELS[level_i]} after {decisions:,} decisions ({hours:.1f} h).')
         if iteration % 20 == 0 or iteration == 1:
             save_model(f'iter{iteration:05d}')
         save_model('latest')
