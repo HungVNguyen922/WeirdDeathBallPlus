@@ -195,6 +195,8 @@ const PIVOT_TURN_KEEP = 1;            // share of your existing sideways speed k
 // --- The ball itself ------------------------------------------------------------------------------------------------------------------------------------------------
 const BALL_G = 150;                   // ball gravity (u/s^2). Lower = a floatier ball
 const BALL_VMAX = 1200;                // ball speed cap (u/s) in normal play (hard hits can raise it for a while)
+const BALL_HARD_MAX = 6000; // the death ball's only speed limit: a safety ceiling, far above normal shots (BALL_VMAX is now just the reference speed for effects)
+const BALL_STEP_U = 10.5; // a ball moving further than this in one tick is moved in several small steps, so it cannot pass through thin walls
 const BALL_R = PL/2;                    // ball radius (u)
 const BALL_M = 0.25;                  // ball mass against a player's 1: players knock it around easily. Also how the decoys and crash shots weigh it
 const BALL_I = 0.25 * BALL_M * BALL_R * BALL_R; // spin inertia (was 6x that: lower = spins up easier)

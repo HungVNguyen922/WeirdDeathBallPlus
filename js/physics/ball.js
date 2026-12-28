@@ -10,7 +10,7 @@ const ballWMax = b => BALL_W_MAX * (1 + (SWERVE_SPIN_MULT - 1) * Math.max(0, Mat
 // A second, absolute lift (capTo, fading with capT over PAD_BOOST_T) is used by the hatchet and the Aerial Counter Boost: liftBallCap(b, speed) raises the cap to `speed` for a moment. It does not
 // depend on PAD_MAX - BALL_VMAX, so it still works when those two are equal (the old formula divided by that and went to NaN, which switched the cap off).
 const capFrac = v => (v > 0 ? Math.min(1, v) : 0); // (also turns NaN into 0)
-const ballCap = b => Math.max(BALL_VMAX + (PAD_MAX - BALL_VMAX) * capFrac(b.boost), BALL_VMAX + ((b.capTo || BALL_VMAX) - BALL_VMAX) * capFrac(b.capT));
+const ballCap = b => BALL_HARD_MAX; // the death ball has no gameplay speed cap (the lifts below no longer change anything)
 function liftBallCap(b, speed) {
     if (b.capT === undefined || speed <= ballCap(b))
         return;
@@ -94,55 +94,58 @@ class Ball {
             this.vx *= cap / s;
             this.vy *= cap / s;
         }
-        this.x += this.vx * DT;
-        this.y += this.vy * DT;
         this.wBoost = Math.max(0, (this.wBoost || 0) - DT / SWERVE_SPIN_BOOST_T);
         const wMax = ballWMax(this);
         this.w = Math.max(-wMax, Math.min(wMax, this.w * (1 - BALL_SPIN_DRAG * DT)));
         this.th += this.w * DT; // spin carries in the air
-        // this is the ceiling check
-        if (this.y - this.r < 0) {
-            this.y = this.r;
-            if (this.vy < 0) {
-                sfxHit(this, 'ceiling', -this.vy);
-                if (STG.bouncy) // Bouncy stage: the ceiling is a hatchet too
-                    wallBounce(this, 0, 1, this.vy);
-                else
-                    this.vy = 0;
-            }
-        }
-        for (const q of pegs)
-            if (pegBounce(this, q)) { // glancing hits also give the ball some spin
-                const nx = (this.x - q.x) / (Math.hypot(this.x - q.x, this.y - q.y) || 1), ny = (this.y - q.y) / (Math.hypot(this.x - q.x, this.y - q.y) || 1);
-                this.w += (this.vx * -ny + this.vy * nx) * 0.04;
-            }
-        const o = sawY(this.x), vo = sawV(this.x); // floor frame, as for players
-        this.y -= o;
-        this.vy -= vo;
+        const n = Math.max(1, Math.ceil(Math.hypot(this.vx, this.vy) * DT / BALL_STEP_U)), h = DT / n; // fast balls move in n small steps
         this.hit = 0;
-        // this checks for the flat floor
-        if (this.x > 0 && this.x < W && this.y + this.r > FLOOR_Y) {
-            this.hit = Math.max(0, this.vy + vo);
-            this.y = FLOOR_Y - this.r;
-            this.vx *= 1 - BALL_ROLL_DRAG * (STG.ice ? ICE_BALL_ROLL : 1) * DT;
-            if (this.vy > 0)
-                this.vy = 0;
-            roll(this, 0, -1);
+        for (let k = 0; k < n; k++) {
+            this.x += this.vx * h;
+            this.y += this.vy * h;
+            // this is the ceiling check
+            if (this.y - this.r < 0) {
+                this.y = this.r;
+                if (this.vy < 0) {
+                    sfxHit(this, 'ceiling', -this.vy);
+                    if (STG.bouncy) // Bouncy stage: the ceiling is a hatchet too
+                        wallBounce(this, 0, 1, this.vy);
+                    else
+                        this.vy = 0;
+                }
+            }
+            for (const q of pegs)
+                if (pegBounce(this, q)) { // glancing hits also give the ball some spin
+                    const nx = (this.x - q.x) / (Math.hypot(this.x - q.x, this.y - q.y) || 1), ny = (this.y - q.y) / (Math.hypot(this.x - q.x, this.y - q.y) || 1);
+                    this.w += (this.vx * -ny + this.vy * nx) * 0.04;
+                }
+            const o = sawY(this.x), vo = sawV(this.x); // floor frame, as for players
+            this.y -= o;
+            this.vy -= vo;
+            // this checks for the flat floor
+            if (this.x > 0 && this.x < W && this.y + this.r > FLOOR_Y) {
+                this.hit = Math.max(this.hit, this.vy + vo);
+                this.y = FLOOR_Y - this.r;
+                this.vx *= 1 - BALL_ROLL_DRAG * (STG.ice ? ICE_BALL_ROLL : 1) * h;
+                if (this.vy > 0)
+                    this.vy = 0;
+                roll(this, 0, -1);
+            }
+            // the pike and scoop (the scoops and the ground under the hatchets are solid: a ball that ended up inside one is lifted back out first)
+            rescueSolids(this);
+            collideTerrain(this, 0, vo, SEGS, 0);
+            // the wall/ jut
+            collideTerrain(this, 0, 0, LEDGES, LEDGE_T);
+            padBounce(this);
+            this.y += o;
+            this.vy += vo;
+            collideTerrain(this, 0, 0, LEDGES, LEDGE_T);
+            collideTerrain(this, 0, 0, OUTSEGS, 0); // the goal lip's face: closes the scoop's wall, so a ball coming back out of the tunnel cannot slip in under the ramp
+            collideTerrain(this, 0, 0, OUTCEIL, LEDGE_T);
+            collideTerrain(this, 0, 0, stuckSegs, ARROW_HALF_W);
+            paintCollide(this); // painted walls (physics/paint.js)
         }
-        // the pike and scoop (the scoops and the ground under the hatchets are solid: a ball that ended up inside one is lifted back out first)
-        rescueSolids(this);
-        collideTerrain(this, 0, vo, SEGS, 0);
-        // the wall/ jut
-        collideTerrain(this, 0, 0, LEDGES, LEDGE_T);
-        padBounce(this);
-        this.y += o;
-        this.vy += vo;
         sawHit(this.x, this.m * this.hit);
-        collideTerrain(this, 0, 0, LEDGES, LEDGE_T);
-        collideTerrain(this, 0, 0, OUTSEGS, 0); // the goal lip's face: closes the scoop's wall, so a ball coming back out of the tunnel cannot slip in under the ramp
-        collideTerrain(this, 0, 0, OUTCEIL, LEDGE_T);
-        collideTerrain(this, 0, 0, stuckSegs, ARROW_HALF_W);
-        paintCollide(this); // painted walls (physics/paint.js)
         if (this.y > H + PIT + 40) { // failsafe
             if (this.decoy)
                 this.dead = true; // a decoy that falls out of the world is just removed

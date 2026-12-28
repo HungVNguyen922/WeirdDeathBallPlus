@@ -73,7 +73,7 @@ function collideTerrain(c, e, vo = 0, list = SEGS, t = 0) {
 // BOUNCY stage: a wall or the ceiling returns what hits it with the hatchet's gain (PAD_E x the speed it came in at, at most BOUNCY_MAX), along the surface normal (nx, ny); vn < 0 is the speed into it.
 // Balls also get the hatchet's temporary speed-cap boost (like pegBounce) so the throw is not clipped. Players use it for the ceiling and the side walls (player-collide.js).
 function wallBounce(c, nx, ny, vn) {
-    const out = Math.min(BOUNCY_MAX, -vn * PAD_E);
+    const out = Math.min(c.capT === undefined ? BOUNCY_MAX : Math.max(BOUNCY_MAX, -vn), -vn * PAD_E); // (a fast ball is not slowed)
     c.vx += (out - vn) * nx;
     c.vy += (out - vn) * ny;
     if (c.boost !== undefined)
@@ -131,9 +131,10 @@ function padBounce(c) {
             }
         }
         const sp = Math.hypot(vx, vy);
-        if (sp > HATCHET_MAX) {
-            vx *= HATCHET_MAX / sp;
-            vy *= HATCHET_MAX / sp;
+        const lim = Math.max(HATCHET_MAX, Math.hypot(c.vx, c.vy)); // a hatchet never slows a ball that arrived faster
+        if (sp > lim) {
+            vx *= lim / sp;
+            vy *= lim / sp;
         }
         const dv = (vx - c.vx) * nx + (vy - c.vy) * ny; // change along the normal: what the tether tug below is based on
         c.vx = vx;
@@ -213,7 +214,7 @@ function pegBounce(c, q) {
     const vn = c.vx * nx + c.vy * ny;
     if (vn >= 0)
         return false;
-    const out = Math.min(PAD_MAX, Math.max(PAD_KICK, -vn * PAD_E)); // every contact bounces: no soft-hit threshold, glancing or slow touches launch too
+    const out = Math.min(c.capT === undefined ? PAD_MAX : Math.max(PAD_MAX, -vn), Math.max(PAD_KICK, -vn * PAD_E)); // every contact bounces: no soft-hit threshold, glancing or slow touches launch too
     c.vx += (out - vn) * nx;
     c.vy += (out - vn) * ny;
     q.flash = 1;

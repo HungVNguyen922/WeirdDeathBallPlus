@@ -66,7 +66,7 @@ mixin(Player, {
         if (s < 1e-6)
             return;
         const m = STG.abcMul; // (Stronger ABC stage: the gain is 1.5x and so is the speed limit)
-        const s2 = Math.min(COUNTER_VMAX * m, s + (Math.max(s * COUNTER_MULT, s + COUNTER_MIN_GAIN) - s) * m);
+        const s2 = Math.max(s, Math.min(COUNTER_VMAX * m, s + (Math.max(s * COUNTER_MULT, s + COUNTER_MIN_GAIN) - s) * m)); // never slows a ball that is already faster
         tb.vx *= s2 / s;
         tb.vy *= s2 / s;
         liftBallCap(tb, s2);
