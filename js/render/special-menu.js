@@ -28,6 +28,8 @@ const SPECIALS = [
     { id: 'echo', name: 'ECHO', icon: 'echo' },
     { id: 'ascend', name: 'ASCEND', icon: 'ascend' },
     { id: 'lightning', name: 'LIGHTNING', icon: 'lightning' },
+    { id: 'singularity', name: 'SINGULARITY', icon: 'singularity' },
+    { id: 'break', name: 'BREAK', icon: 'break' },
     
     { id: 'fighter', name: 'FIGHTER', icon: 'fighter', get locked() { return !twoSpecials; } },
     

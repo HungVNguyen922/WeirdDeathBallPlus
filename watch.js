@@ -9,6 +9,11 @@ if (!['move', 'air', 'grab', 'hold', 'swing', 'under', 'over', 'match'].includes
 const seed = Number(process.env.SEED || 12345);
 
 function network(file) {
+  if (!fs.existsSync(file)) {
+    const spare = path.join(path.dirname(file), 'latest.json');
+    if (!fs.existsSync(spare)) { console.log(file + ' does not exist: has that training run been started?'); process.exit(1); }
+    console.log('no ' + path.basename(file) + ' yet, showing latest.json instead'); file = spare;
+  }
   const model = JSON.parse(fs.readFileSync(file, 'utf8'));
   return input => model.layers.reduce((x, { w, b }, n) => {
     const out = b.slice();

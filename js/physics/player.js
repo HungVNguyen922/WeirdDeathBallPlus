@@ -93,6 +93,7 @@ class Player {
         this.mineFx = null;
         this.minePrevX = false;
         this.gCharge = GRAPPLE_MAX; // grapple meter: seconds of grip left
+        this.gJam = 0; this.breakFx = null; // Break: s left unable to grapple; the circle of my own last Break
         this.gCool = 0;             // > 0: the meter was spent; no grappling at all until this runs out (then the meter restarts from 0 and refills passively)
         this.onBall = false;
         this.stretchT = 0;
@@ -126,10 +127,16 @@ class Player {
         this.gBurst = 0;
         this.hyperT = 0; this.hyperLiteT = 0; this.xericT = 0;           // seconds left on this player's hyper / xeric aura (they act on every OTHER player)
         this.swapTo = -1; this.swapT = 0;           // Swap: the player I have locked onto (-1 = none) and s until the swap actually happens (physics/swap.js)
-        this.counterT = 0; this.counterFx = 0; this.skyFx = 0;      // Aerial Counter Boost: s left that the next ball release is boosted, and a display timer for its burst (physics/player-grapple.js)
+        this.counterT = 0; this.counterFx = 0; this.skyFx = 0; this.tlbAng = null; this.tlbSum = 0; this.tlbLoops = 0; this.tlbFx = 0; // (TLB: Triple Loop Boost)
+              // Aerial Counter Boost: s left that the next ball release is boosted, and a display timer for its burst (physics/player-grapple.js)
         this.boostFx = 0; this.fizzleFx = 0;        // display timers: a jump / kick was just boosted by another's hyper, or cut by another's xeric
     }
     get grounded() { return this.ground; }
+    // Passives of Ascend and Echo (special-constants.js)
+    get parryMul() { return this.has('ascend') ? ASCEND_PARRY_MUL : 1; }
+    get weightG() { return this.has('ascend') ? ASCEND_WEIGHT_G : 1.35; }
+    get weightKS() { return HEAVY_KS * (this.has('ascend') ? ASCEND_WEIGHT_KS : 1); }
+    get runMul() { return this.echo || this.has('echo') ? ECHO_SPEED : 1; }
     // The specials that are active right now, as [key, ability id]: the first always, the second only when the match uses two and it is not the same ability.
     slots() {
         if (twoSpecials && this.special === 'fighter' && this.special2 === 'fighter') return [['sp', 'fighter'], ['sp2', 'fighter']];
@@ -158,6 +165,9 @@ class Player {
         for (const id in this.cd)
             this.cd[id] = Math.max(0, this.cd[id] - DT * STG.cdRate); // (50% CDs stage: cooldowns run twice as fast)
         this.dashT = Math.max(0, this.dashT - DT);
+        this.gJam = Math.max(0, this.gJam - DT);
+        if (this.breakFx && (this.breakFx = { ...this.breakFx, t: this.breakFx.t - DT }).t <= 0)
+            this.breakFx = null;
         if (!this.has('warp')) {
             this.warp = null; // swapped to another special: the marker goes with it
             if (!this.has('echo'))
@@ -228,7 +238,7 @@ class Player {
         const dir = this.casting('arrow') || this.casting('lightning') || painting || lock ? 0 : (k.r ? 1 : 0) - (k.l ? 1 : 0);
         // Constant acceleration toward the max speed (the demo shows a steady ramp, not a hard build-up curve).
         // Movement is halved for Hopper Special
-        const mv = (this.has('hopper') ? HOPPER_MOVE : 1) * (this.speedMul || 1); // (speedMul: a campaign boss that runs faster)
+        const mv = (this.has('hopper') ? HOPPER_MOVE : 1) * (this.speedMul || 1) * this.runMul; // (speedMul: a campaign boss that runs faster; runMul: Echo)
         const acc = RUN_ACC * mv * (this.grounded ? (STG.ice ? ICE_ACC : 1) : 0.55) * (dir * this.vx < 0 ? 1.4 : 1); // (Ice: less grip on a platform)
         if (dir && dir * this.vx < 330 * mv * (STG.ice && this.grounded ? ICE_RUN_V : 1))
             this.vx += dir * acc * DT;
@@ -243,15 +253,15 @@ class Player {
         // holding UP, a floaty arc keeps swings and floats working.
         if (k.up && this.grounded && !lock && !painting) 
             this.vy = -JUMP_V;
-        let g = (k.up ? G_FLOAT : G) * (heavy ? 1.35 : 1);
+        let g = (k.up ? G_FLOAT : G) * (heavy ? this.weightG : 1);
         if (k.up && this.rope) {
-            g = (this.onBall ? G * 0.4 : G_FLOAT) * (heavy ? 1.35 : 1);
+            g = (this.onBall ? G * 0.4 : G_FLOAT) * (heavy ? this.weightG : 1);
             const cap = this.onBall ? 170 : 70;
             if (this.vy > cap)
                 g = 0; // surface tether: the float only stops gravity from adding fall speed. It never clips the rope's own recoil, so a held grapple can pull you back through the pivot
         }
         if (k.dn)
-            g = G * DOWN_G * (heavy ? 1.35 : 1); // DOWN: drop faster (also cancels the UP float), which keeps dribbles low
+            g = G * DOWN_G * (heavy ? this.weightG : 1); // DOWN: drop faster (also cancels the UP float), which keeps dribbles low
         if (this.stunT > 0) {
             g *= FIGHTER_STUN_GRAV;
             this.vx *= 1 - FIGHTER_STUN_DRAG * DT;

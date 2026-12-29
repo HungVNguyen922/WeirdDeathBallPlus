@@ -32,6 +32,8 @@ const COUNTER_MULT = 1.5;      // the boosted release multiplies the ball's spee
 const COUNTER_MIN_GAIN = 250;  // ...or adds at least this many u/s, whichever gives more
 const COUNTER_VMAX = 1800;     // the most speed a boosted release can give the ball
 const COUNTER_FX = 0.6;        // s the catch burst of triangles lasts (display only)
+const TLB_LOOPS = 3;           // TRIPLE LOOP BOOST: swing a held ball this many full turns around yourself and the release is boosted like an Aerial Counter Boost...
+const TLB_LOOP_GAIN = 200;     // ...and every full turn beyond that adds this many u/s on top
 const COUNTER_ZAP_T = 0.7;     // s the triangle explosion on the ball lasts after a boosted release (display only)
 mixin(Player, {
     // ---- Hyper / Xeric (constants.js has the numbers and the rules in one place) ----
@@ -66,14 +68,44 @@ mixin(Player, {
         if (s < 1e-6)
             return;
         const m = STG.abcMul; // (Stronger ABC stage: the gain is 1.5x and so is the speed limit)
-        const s2 = Math.max(s, Math.min(COUNTER_VMAX * m, s + (Math.max(s * COUNTER_MULT, s + COUNTER_MIN_GAIN) - s) * m)); // never slows a ball that is already faster
+        const s2 = Math.min(COUNTER_VMAX * m, s + (Math.max(s * COUNTER_MULT, s + COUNTER_MIN_GAIN) - s) * m);
         tb.vx *= s2 / s;
         tb.vy *= s2 / s;
         liftBallCap(tb, s2);
         tb.zapFx = 1; // the lightning flash on the ball (render/balls.js)
     },
+    loopStep() { // TRIPLE LOOP BOOST: count the turns of the held ball around me. Turning back unwinds the count in progress, but loops already completed are kept while I hold on
+        const tb = this.tball;
+        if (this.sim || !this.onBall || !tb || !(tb === ball || tb.second)) {
+            this.tlbAng = null;
+            this.tlbSum = this.tlbLoops = 0;
+            return;
+        }
+        const a = Math.atan2(tb.y - this.y, tb.x - this.x);
+        if (this.tlbAng !== null && this.tlbAng !== undefined) {
+            const d = Math.atan2(Math.sin(a - this.tlbAng), Math.cos(a - this.tlbAng));
+            if (Math.abs(d) < 1) // (a bigger jump in one tick is a portal or a swap, not a swing)
+                this.tlbSum = (this.tlbSum || 0) + d;
+        }
+        this.tlbAng = a;
+        const n = Math.floor(Math.abs(this.tlbSum || 0) / (Math.PI * 2));
+        if (n > (this.tlbLoops || 0)) {
+            this.tlbLoops = n;
+            if (n >= TLB_LOOPS)
+                this.tlbFx = COUNTER_FX;
+        }
+    },
+    loopRelease(tb) { // the release: an Aerial Counter Boost's gain, plus TLB_LOOP_GAIN for each extra loop (no COUNTER_VMAX on that part; only BALL_HARD_MAX)
+        this.counterRelease(tb);
+        const s = Math.hypot(tb.vx, tb.vy), extra = (this.tlbLoops - TLB_LOOPS) * TLB_LOOP_GAIN * STG.abcMul;
+        if (s > 1e-6 && extra > 0) {
+            tb.vx *= (s + extra) / s;
+            tb.vy *= (s + extra) / s;
+            liftBallCap(tb, s + extra);
+        }
+    },
     auraStep() {
-        const k = this.keys, zEff = k.z && this.gCool <= 0 && !this.casting('paint'); // the grapple key only counts when the grapple can actually work (and not while painting)
+        const k = this.keys, zEff = k.z && this.gCool <= 0 && !(this.gJam > 0) && !this.casting('paint'); // the grapple key only counts when the grapple can actually work (and not while painting)
         const onFloorRope = (this.rope && this.ropeGround && !this.onBall) || (this.pending && this.pending.ground);
         const hyperOn = this.alive && k.x && zEff && (this.ground || onFloorRope) && !this.onBall; // weight + grapple, on the floor or hooked to it
         const xericOn = this.alive && this.ground && k.x && !zEff;                                   // weight on the floor, grapple not held
@@ -86,6 +118,7 @@ mixin(Player, {
         this.counterT = Math.max(0, (this.counterT || 0) - DT);
         this.counterFx = Math.max(0, (this.counterFx || 0) - DT);
         this.skyFx = Math.max(0, (this.skyFx || 0) - DT);
+        this.tlbFx = Math.max(0, (this.tlbFx || 0) - DT);
     },
     // What the OTHER players' floor auras do to me right now: { hyper, xeric }. hyper = the total strength of the other players' hypers (0 = none; a weighted hyper is 1, an unweighted one
     // HYPER_LITE; they ADD, see hyperMul). xeric: true = at least one other player has it up. The AI's planning copies see neither.
@@ -284,7 +317,7 @@ mixin(Player, {
             if (this.gCool === 0)
                 this.gCharge = 0; // lockout over: the meter does NOT jump to full, it restarts from 0 (grapple again right away and it just overcharges again)
         }
-        const z = k.z && this.gCool <= 0 && this.stunT <= 0 && !this.casting('paint'); // (Paint: no grappling while the brush is out; starting a stroke lets go of any rope)
+        const z = k.z && this.gCool <= 0 && !(this.gJam > 0) && this.stunT <= 0 && !this.casting('paint'); // (Paint: no grappling while the brush is out; starting a stroke lets go of any rope)
         if (!z && !primed)
             this.kickReq = false; // a primed kick survives the grapple being up
         if (z && !this.rope && !this.pending)
@@ -305,12 +338,15 @@ mixin(Player, {
             }
         } else if (this.gCool <= 0)
             this.gCharge = Math.min(GRAPPLE_MAX, this.gCharge + GRAPPLE_REGEN * DT);
+        this.loopStep();
         if (!z) {
             this.flickBall(); // new: before the rope is dropped
             if (this.onBall && this.tball) {
                 const sky = this.skyCharged(); // (judged before the first boost changes the ball's speed)
                 if (this.counterT > 0)
                     this.counterRelease(this.tball); // the Aerial Counter Boost
+                if (this.tlbLoops >= TLB_LOOPS)
+                    this.loopRelease(this.tball); // the Triple Loop Boost, on top of it
                 if (sky) {
                     this.skyFx = COUNTER_FX; // (the burst, in the team's colour: render/player-fx.js)
                     this.counterRelease(this.tball); // Sky Boost stage: a release from the top half of the arena is boosted too, on top of any Aerial Counter Boost
@@ -446,7 +482,7 @@ mixin(Player, {
                         tb.w -= J * c / bti;
                     }
                 }
-                let f = Math.max(0, (this.onBall ? KB : KS) * (this.onBall || this.ropeGround ? 1 : WALL_KS_SCALE) * (heavy ? HEAVY_KS : 1) * x * (1 + x / STRETCH_X0)
+                let f = Math.max(0, (this.onBall ? KB : KS) * (this.onBall || this.ropeGround ? 1 : WALL_KS_SCALE) * (heavy ? this.weightKS : 1) * x * (1 + x / STRETCH_X0)
                     - (this.onBall ? DB : DAMP) * Math.min(0, closing)
                     - (this.onBall ? 0 : RETURN_DAMP) * Math.max(0, closing));
                 f *= 1 - sf;                         // (during a snap the normal leash steps aside; it only comes back as the snap fades out)
@@ -496,7 +532,7 @@ mixin(Player, {
                         const x = this.len - d;
                         const bd = BOB_DEPTH + BOB_KICK_BONUS * (this.dribT / DRIB_T); // bob zone: a little sag is allowed, wider right after a kick
                         const xe = x <= bd ? x * BOB_SOFT : bd * BOB_SOFT + (x - bd); // soft spring inside the bob zone, full strength past it
-                        const f = Math.max(0, TAUT_K * (heavy ? HEAVY_KS : 1) * xe * (1 + xe / STRETCH_X0) + TAUT_DAMP * closing) * fw;
+                        const f = Math.max(0, TAUT_K * (heavy ? this.weightKS : 1) * xe * (1 + xe / STRETCH_X0) + TAUT_DAMP * closing) * fw;
                         this.vx -= nx * f * DT;
                         this.vy -= ny * f * DT;
                     }

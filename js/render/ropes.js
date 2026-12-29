@@ -2,7 +2,7 @@
 function anyArrowHeld(p) { return !!(p.keys.l || p.keys.r || p.keys.up || p.keys.dn); }
 function drawGrappleRange() { // range indicator when nothing is in reach
     for (const p of players) { // range indicator when nothing is in reach
-        if (p.alive && p.keys.z && p.gCool <= 0 && !p.rope && !p.inReach(ball)) {
+        if (p.alive && p.keys.z && p.gCool <= 0 && !(p.gJam > 0) && !p.rope && !p.inReach(ball)) {
             cx.strokeStyle = p.keys.z ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.22)';
             cx.lineWidth = 2;
             cx.setLineDash([8, 8]);
