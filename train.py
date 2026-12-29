@@ -6,7 +6,8 @@ Movement course, stage 1:   python train.py --task move
 Stage 2 (spots in the air): python train.py --task air --start research/nn/rl/move1/iter00160.json
 Stage 3 (grab the ball):    python train.py --task grab --start research/nn/rl/air1/best.json
 Stage 4 (stay alive):       python train.py --task hold --start research/nn/rl/grab1/best.json
-Shots, after grab (replaces hold and swing):   python train.py --task under     then   --task over --start research/nn/rl/under1/best.json
+Shots (a rule works the grapple; the network learns to get into position):
+                            python train.py --task under     then   --task over --start research/nn/rl/under1/best.json
 Stage 5 (hit a target):     python train.py --task swing --run swing4 --start research/nn/rl/hold1/best.json
                             (the target starts large and shrinks to a real player as the network improves)
 Options: --run NAME  --start imitation-epoch30 (or the path of a saved .json, or "none" for a blank network)  --hours 8
@@ -33,6 +34,8 @@ a.start = a.start or {'move': 'none', 'under': 'none', 'over': 'none', 'match': 
 if not a.start and not (Path('research/nn/rl') / a.run / 'latest.npz').exists():
     raise SystemExit('This stage builds on the one before: add --start with the best.json from that stage.')
 OBS, KEYS, WIDTH = 44, 8, 48
+shot = a.task in ('under', 'over')
+MINE = np.array([1, 1, 1, 1, 0, 1, 0, 0] if shot else [1] * 8, np.float32)   # shots: a rule works the grapple, so that key is not learned
 LEVELS = [0, 1, 3, 5, 7, 10]                    # match: the plain AI's difficulty; 0 = an opponent that stands still
 if a.task == 'swing':
     LEVELS = [150, 110, 80, 55, 32]              # swing: how near the ball must get; 32 is a real hit
@@ -65,7 +68,7 @@ def backward(p, x, h1, h2, d3):
     return [x.T @ d1, d1.sum(0), h1.T @ d2, d2.sum(0), h2.T @ d3, d3.sum(0)]
 
 sigmoid = lambda z: 1 / (1 + np.exp(-np.clip(z, -6, 6)))
-log_prob = lambda pr, act: (act * np.log(pr) + (1 - act) * np.log(1 - pr)).sum(-1)
+log_prob = lambda pr, act: ((act * np.log(pr) + (1 - act) * np.log(1 - pr)) * MINE).sum(-1)
 
 state = RUN / 'latest.npz'
 if state.exists():
@@ -181,7 +184,7 @@ try:
                     learn = False                                  # far enough for this round
                     continue
                 use = ~(((ratio > 1.2) & (adv[batch] > 0)) | ((ratio < 0.8) & (adv[batch] < 0)))
-                d_logit = -(use * adv[batch] * ratio)[:, None] * (A[batch] - pr)
+                d_logit = -(use * adv[batch] * ratio)[:, None] * (A[batch] - pr) * MINE
                 d_logit += 0.003 * np.clip(z, -8, 8) * pr * (1 - pr)   # keep a little curiosity
                 adam(policy, backward(policy, x, h1, h2, d_logit / len(batch)), 0, 3e-4 * lr_scale)
         if not all(np.isfinite(x).all() for x in policy + value):

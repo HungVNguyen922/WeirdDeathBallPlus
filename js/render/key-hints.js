@@ -177,6 +177,14 @@ function iconGlyph(kind, x, y, color) { // little icons: grapple hook, kettlebel
         cx.stroke();
         cx.beginPath(); cx.moveTo(-9.5, -5); cx.lineTo(-4, -3); cx.lineTo(-8, -10.5); cx.fill();
         cx.beginPath(); cx.arc(0, 0, 3.6, 0, 7); cx.fill();
+    } else if (kind === 'singularity') { // a core inside a tilted ring
+        cx.arc(0, 0, 4, 0, 7); cx.fill();
+        cx.beginPath(); cx.lineWidth = 2; cx.ellipse(0, 0, 11, 5, -0.5, 0, 7); cx.stroke();
+    } else if (kind === 'break') { // a snapped line
+        cx.lineWidth = 2.4;
+        cx.moveTo(-9, 9); cx.lineTo(-2, 2); cx.moveTo(2, -2); cx.lineTo(9, -9);
+        cx.moveTo(-7, -3); cx.lineTo(-3, -1); cx.moveTo(3, 1); cx.lineTo(7, 3);
+        cx.stroke();
     } else if (kind === 'mines') { // a mine sitting on the ground: a dome with a light and studs
         cx.lineWidth = 2.4;
         cx.moveTo(-10, 8); cx.lineTo(10, 8);

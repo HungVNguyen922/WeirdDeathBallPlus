@@ -26,7 +26,7 @@ function drawScene() {
     drawQuakeFx(); // the seesaw floor's quake graphic: on the floor, behind everything that stands on it
     drawAccelerators(); // placed accelerator nodes and the lines between them
     drawPaintWalls(); // painted ink walls: on the arena, behind everything that moves
-    drawMines(); // planted mines, the planting ring and the blast ring: on the surfaces, behind everything that moves
+    drawMines(); drawSingularities(); drawBreaks(); // planted mines, the planting ring and the blast ring: on the surfaces, behind everything that moves
     if (dungeonOn()) drawDungeonHud(); else drawHud(); // the score (and the online status under it) live on the floor, drawn in arena coordinates right after the arena they sit on
     if (dungeonOn()) drawDungeonBack(); // the room's goal panel and doors
     drawMenuTile(); // the Menu tile on Blue's wall, under the weight key

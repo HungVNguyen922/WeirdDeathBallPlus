@@ -57,6 +57,8 @@ function arrowStrike(a) {
                         a.vx -= 2 * vn * nx;
                         a.vy -= 2 * vn * ny;
                     }
+                    a.vx *= p.parryMul;
+                    a.vy *= p.parryMul;
                     a.ang = Math.atan2(a.vy, a.vx);
                     a.x = p.x + nx * (p.r + ARROW_R + 1);
                     a.y = p.y + ny * (p.r + ARROW_R + 1);

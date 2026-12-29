@@ -45,7 +45,7 @@ function collideTerrain(c, e, vo = 0, list = SEGS, t = 0) {
         c.y = p.y + ny * R;
         const vn = c.vx * nx + c.vy * ny;
         if (vn < 0 && c.tryParry && c.tryParry(p.x, p.y, nx, ny, -(vn + vo * ny))) { // PARRY (player-collide.js): thrown off the surface as though it was never touched: no landing, no ground
-            const out = Math.max(-vn * PARRY_E, PARRY_OUT_V);
+            const out = Math.max(-vn * PARRY_E, PARRY_OUT_V) * (c.parryMul || 1);
             c.vx += (out - vn) * nx;
             c.vy += (out - vn) * ny;
             continue;

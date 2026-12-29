@@ -168,6 +168,33 @@ function drawFloorFx(p) {
         cx.restore();
     }
 
+    if (p.onBall && p.tlbLoops > 0) { // TRIPLE LOOP BOOST (violet): a pip per loop while building; once charged, a spinning ring of arcs, one extra arc per extra loop
+        const charged = p.tlbLoops >= TLB_LOOPS, t = performance.now() / 1000;
+        cx.save();
+        cx.globalCompositeOperation = 'lighter'; cx.shadowColor = '#b36bff'; cx.shadowBlur = 10;
+        if (!charged) {
+            cx.fillStyle = '#c99bff';
+            for (let i = 0; i < p.tlbLoops; i++) {
+                cx.beginPath(); cx.arc(p.x + (i - (p.tlbLoops - 1) / 2) * 9, p.y - R - 9, 3, 0, 7); cx.fill();
+            }
+        } else {
+            const n = Math.min(12, p.tlbLoops);
+            cx.strokeStyle = '#c99bff'; cx.lineWidth = 3;
+            for (let i = 0; i < n; i++) {
+                const a = t * (6 + n) + i * Math.PI * 2 / n;
+                cx.beginPath(); cx.arc(p.x, p.y, R + 7, a, a + Math.PI * 1.3 / n); cx.stroke();
+            }
+            cx.shadowBlur = 0; cx.fillStyle = '#fff'; cx.font = 'bold 12px sans-serif'; cx.textAlign = 'center';
+            cx.fillText('x' + p.tlbLoops, p.x, p.y - R - 12);
+        }
+        if (p.tlbFx > 0) { // the moment a loop completes at or past the charge: a ring bursts outward
+            const u = 1 - p.tlbFx / COUNTER_FX;
+            cx.globalAlpha = 1 - u; cx.strokeStyle = '#e2c8ff'; cx.lineWidth = 2 + 3 * (1 - u);
+            cx.beginPath(); cx.arc(p.x, p.y, R + 6 + u * 34, 0, 7); cx.stroke();
+        }
+        cx.restore();
+    }
+
     if ((p.skyCharged && p.skyCharged()) || p.skyFx > 0) { // SKY BOOST: the Aerial Counter Boost's animation (charge triangles while you hold a shot in the top half, a burst on the release), but in YOUR TEAM'S colours so it never reads as the golden ABC
         const tc = p.team === 0 ? { a: '#8fd8ff', b: '#e6f6ff', c: '#3f9cf0', g: '#4fb8ff' } : { a: '#ff9d98', b: '#ffe9e7', c: '#f0524c', g: '#ff5a52' };
         const tri2 = (x, y, ang, sz) => {

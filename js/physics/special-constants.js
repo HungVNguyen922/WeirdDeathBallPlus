@@ -370,6 +370,13 @@ const PAINT_START_GAP = 6;            // u of clearance kept between your body a
 // --- Echo (copies the last special anyone used: physics/echo.js) ------------------------------------------------------------------------------------------------------------------------
 const ASCEND_COOLDOWN = 10;      // s between two ascends
 const ASCEND_COST = 1;           // points of your own it costs (it does nothing at 0)
+// Ascend's passives (while it is equipped)
+const ASCEND_PARRY_MUL = 1.5;    // a parry throws things (and you) this much harder
+const ASCEND_PARRY_TICKS = 1;    // extra physics ticks (1/120 s each) in the parry window
+const ASCEND_WEIGHT_G = 1.7;     // gravity multiplier while WEIGHT is held (everyone else: 1.35)
+const ASCEND_WEIGHT_KS = 0.6;    // ...and the rope / float is this much softer again while weighted, so you hang heavier
+// Echo's passive
+const ECHO_SPEED = 1.5;          // run acceleration and top speed while Echo is equipped (copying too)
 // Lightning: hold the key and a storm cloud forms on the ceiling above you; the left / right arrows steer the cloud (you stay on your feet, but do not run). The longer you hold, the more it charges
 // (LIGHTNING_CHARGE_T s for a full charge). LET GO: a strike drops from the cloud straight down the whole arena, LIGHTNING_W wide, ending in a half-circle of radius LIGHTNING_CAP_R on the floor. Enemies in it
 // are stunned (Fighter's stun; longer with charge) and every projectile, the death ball included, is slammed downward (faster with charge). A FULL charge overcharges the enemies it hits (their grapple is torn away and locked out for GRAPPLE_COOLDOWN)
@@ -393,3 +400,18 @@ const ECHO_MAX_T = 30;                // s: a copy never outlasts this (a safety
 // --- The ability table: reads every cooldown above, so it has to stay below them ------------------------------------------------------------------------------------
 
 const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, swerve: { cd: SWERVE_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN }, katana: { cd: KATANA_COOLDOWN_MAX }, thorns: { cd: THORNS_COOLDOWN }, paint: { cd: PAINT_COOLDOWN }, echo: { cd: 0 }, ascend: { cd: ASCEND_COOLDOWN }, lightning: { cd: LIGHTNING_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)
+
+// --- Singularity (physics/singularity.js) and Break (physics/break.js) ---
+const SINGULARITY_R = 3 * PL;        // reach of the pull / push
+const SINGULARITY_CORE = PL;         // inside this the pull fades to nothing
+const SINGULARITY_BEND = 0.012;      // how hard a shot is swerved: radians of turn per u travelled, at full strength (0.012 = an arc about 83 u in radius)
+const SINGULARITY_PLAYER_PULL = 500; // u/s^2 on players (their gravity is 410). 0 = holes only affect shots
+const SINGULARITY_LIFE = 0;         // s it lasts (0 = until the round ends)
+const SINGULARITY_COOLDOWN = 6;
+const BREAK_R = 3 * PL;
+const BREAK_JAM = 1;                 // s a cut player cannot grapple
+const BREAK_COOLDOWN = 8;
+const BREAK_FX = 0.3;                // s the circle shows
+const BREAK_OWN = true;              // false = your own team's structures survive
+ABILITY.singularity = { cd: SINGULARITY_COOLDOWN };
+ABILITY.break = { cd: BREAK_COOLDOWN };

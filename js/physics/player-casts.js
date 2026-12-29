@@ -108,8 +108,20 @@ mixin(Player, {
                 c = { type: 'lightning', t: 1, t0: 1, held: 0, cx: Math.max(lo, Math.min(hi, this.x)), cv: 0, up: false };
             }
         } else if (id === 'ascend') { // instant: costs a point, gives a random perk for your other special (game/perks.js); a press that cannot pay does nothing
-            if (this.cd.ascend <= 0 && !this.sim && typeof perkAscend === 'function' && perkAscend(this)) {
+            if (this.cd.ascend <= 0 && !this.sim && typeof perkAscend === 'function' && (k.x && !aiLegacyKeys(this) ? perkGift(this) : perkAscend(this))) {
                 this.cd.ascend = ASCEND_COOLDOWN;
+                return true;
+            }
+        } else if (id === 'singularity') { // instant: place (or move) your hole; weight = white hole
+            if (this.cd.singularity <= 0 && !this.sim) {
+                placeSingularity(this, !!k.x, !!viaEcho);
+                this.cd.singularity = SINGULARITY_COOLDOWN;
+                return true;
+            }
+        } else if (id === 'break') { // instant: cut enemy ropes and destroy structures around you
+            if (this.cd.break <= 0 && !this.sim) {
+                breakBlast(this);
+                this.cd.break = BREAK_COOLDOWN;
                 return true;
             }
         } else if (id === 'explode') { // instant, no cast

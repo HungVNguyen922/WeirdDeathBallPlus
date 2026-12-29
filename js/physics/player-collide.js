@@ -28,7 +28,7 @@ mixin(Player, {
             if (this.parryWin <= 0)
                 this.parryCd = PARRY_COOLDOWN;
         } else if (press && this.parryCd <= 0 && this.parryOn())
-            this.parryWin = PARRY_WINDOW;
+            this.parryWin = PARRY_WINDOW + (this.has('ascend') ? ASCEND_PARRY_TICKS * DT : 0);
     },
     // Something is about to hit me at (x, y), (nx, ny) pointing from it to me at speed v: if my window is open and it is hard enough, I parry it. Returns true if so.
     tryParry(x, y, nx, ny, v, minV = PARRY_MIN_V) {
@@ -60,7 +60,7 @@ mixin(Player, {
             if (this.vy + vo > 0 && this.tryParry(this.x, FLOOR_Y, 0, -1, this.vy + vo)) { // parried: no landing, a rebound off the floor
                 floorParry = true;
                 this.y = FLOOR_Y - this.r;
-                this.vy = -Math.max((this.vy + vo) * PARRY_E, PARRY_OUT_V) - vo;
+                this.vy = -Math.max((this.vy + vo) * PARRY_E, PARRY_OUT_V) * this.parryMul - vo;
             } else {
                 this.hit = Math.max(this.hit, this.vy + vo);
                 sfxHit(this, 'floor', this.vy + vo); // (the flat floor: the hills and ramps are in collideTerrain)
@@ -99,7 +99,7 @@ mixin(Player, {
         if (this.y - this.r < 0) {
             this.y = this.r;
             if (this.vy < 0 && this.tryParry(this.x, 0, 0, 1, -this.vy))
-                this.vy = Math.max(-this.vy * PARRY_E, PARRY_OUT_V);
+                this.vy = Math.max(-this.vy * PARRY_E, PARRY_OUT_V) * this.parryMul;
             else if (this.vy < 0) {
                 sfxHit(this, 'ceiling', -this.vy);
                 if (STG.bouncy) // Bouncy stage: the ceiling is a hatchet too
@@ -116,7 +116,7 @@ mixin(Player, {
         if (this.x < lo && veil && !thorny) {
             this.x = lo;
             if (this.vx < 0 && this.tryParry(0, this.y, 1, 0, -this.vx))
-                this.vx = Math.max(-this.vx * PARRY_E, PARRY_OUT_V);
+                this.vx = Math.max(-this.vx * PARRY_E, PARRY_OUT_V) * this.parryMul;
             else if (this.vx < 0) {
                 sfxHit(this, STG.deadWalls ? 'wall' : 'veil', -this.vx); // (the goal line: the veil)
                 if (wallE)
@@ -128,7 +128,7 @@ mixin(Player, {
         if (this.x > hi && veil && !thorny) {
             this.x = hi;
             if (this.vx > 0 && this.tryParry(W, this.y, -1, 0, this.vx))
-                this.vx = -Math.max(this.vx * PARRY_E, PARRY_OUT_V);
+                this.vx = -Math.max(this.vx * PARRY_E, PARRY_OUT_V) * this.parryMul;
             else if (this.vx > 0) {
                 sfxHit(this, STG.deadWalls ? 'wall' : 'veil', this.vx);
                 if (wallE)
@@ -171,7 +171,7 @@ function parryBall(p, b) {
     const dx = b.x - p.x, dy = b.y - p.y, m = Math.hypot(dx, dy) || 1, nx = dx / m, ny = dy / m;
     if (!p.tryParry(p.x + nx * p.r, p.y + ny * p.r, -nx, -ny, 0, 0))
         return false;
-    const vn = (b.vx - p.vx) * nx + (b.vy - p.vy) * ny, out = Math.max(Math.abs(vn) * PARRY_E, PARRY_OUT_V);
+    const vn = (b.vx - p.vx) * nx + (b.vy - p.vy) * ny, out = Math.max(Math.abs(vn) * PARRY_E, PARRY_OUT_V) * p.parryMul;
     b.vx += (out - vn) * nx;
     b.vy += (out - vn) * ny;
     b.x = p.x + nx * (p.r + b.r + 1);

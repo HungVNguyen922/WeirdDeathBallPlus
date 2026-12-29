@@ -149,6 +149,39 @@ function perkRoll(p) {
     const v = Math.sin(h * 43758.5453) * 43758.5453;
     return v - Math.floor(v);
 }
+// WEIGHTED Ascend: the same price, but the perk goes to a random special of a random TEAMMATE (true = one was bought). With no teammate who can take one, nothing is spent.
+function perkGift(p) {
+    if (rogueOn() || typeof rogueTree !== 'function' || score[p.team] < ASCEND_COST)
+        return false;
+    const open = []; // one entry per teammate + special that still has a node to buy
+    for (const q of players) {
+        if (q === p || q.team !== p.team)
+            continue;
+        for (const sp of new Set(q.slots().map(([, id]) => (q.echo && id === q.echo.id ? 'echo' : id)))) {
+            if (sp === 'ascend' || sp === 'fighter')
+                continue;
+            const next = [];
+            for (const br of ROGUE_BRANCHES)
+                for (let t = 1; t <= 4; t++)
+                    if (!(q.perks && q.perks[sp + ':' + br + t])) { next.push(br + t); break; }
+            if (next.length)
+                open.push({ q, sp, next });
+        }
+    }
+    if (!open.length)
+        return false;
+    const roll = perkRoll(p), c = open[Math.floor(roll * open.length) % open.length], k = c.next[Math.floor(roll * 997) % c.next.length], q = c.q;
+    if (!q.perks)
+        q.perks = {};
+    q.perks[c.sp + ':' + k] = true;
+    score[p.team] -= ASCEND_COST;
+    p.ascFx = q.ascFx = 0.9; // the burst shows on both of you
+    const node = rogueTree(c.sp)[k];
+    if (node && node.m && node.m.ready)
+        q.cd[c.sp] = 0;
+    delete PERK_BAG[q.id];
+    return true;
+}
 function perkAscend(p) { // Ascend was pressed: true = a perk was bought (the cooldown starts)
     if (rogueOn() || typeof rogueTree !== 'function' || score[p.team] < ASCEND_COST)
         return false;
