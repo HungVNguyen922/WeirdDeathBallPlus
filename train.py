@@ -35,7 +35,7 @@ if not a.start and not (Path('research/nn/rl') / a.run / 'latest.npz').exists():
     raise SystemExit('This stage builds on the one before: add --start with the best.json from that stage.')
 OBS, KEYS, WIDTH = 44, 8, 48
 shot = a.task in ('under', 'over')
-MINE = np.array([1, 1, 1, 1, 0, 1, 0, 0] if shot else [1] * 8, np.float32)   # shots: a rule works the grapple, so that key is not learned
+MINE = np.array([1, 1, 1, 1, 1, 1, 0, 0] if shot else [1] * 8, np.float32)   # shots: no specials; the grapple key only asks for hops
 LEVELS = [0, 1, 3, 5, 7, 10]                    # match: the plain AI's difficulty; 0 = an opponent that stands still
 if a.task == 'swing':
     LEVELS = [150, 110, 80, 55, 32]              # swing: how near the ball must get; 32 is a real hit

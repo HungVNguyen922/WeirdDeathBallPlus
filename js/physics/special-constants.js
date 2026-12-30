@@ -401,17 +401,10 @@ const ECHO_MAX_T = 30;                // s: a copy never outlasts this (a safety
 
 const ABILITY = { dash: { cast: DASH_CAST, cd: DASH_COOLDOWN }, plinko: { cast: PLINKO_CAST, cd: PLINKO_COOLDOWN }, marionette: { cd: MARIONETTE_COOLDOWN }, decoy: { cast: DECOY_CAST, cd: DECOY_COOLDOWN }, arrow: { cd: ARROW_COOLDOWN }, bat: { cd: BAT_COOLDOWN }, barbwire: { cd: BARBWIRE_MAX_T * BARBWIRE_CD_RATIO }, warp: { cd: WARP_COOLDOWN }, awakened: { cd: AWAKENED_COOLDOWN }, explode: { cd: EXPLODE_COOLDOWN }, hopper: { cd: HOPPER_COOLDOWN }, boomerang: { cd: BOOMERANG_COOLDOWN }, portal: { cd: PORTAL_COOLDOWN }, swap: { cd: SWAP_COOLDOWN }, smoke: { cd: SMOKE_COOLDOWN }, swerve: { cd: SWERVE_COOLDOWN }, mines: { cd: MINE_COOLDOWN }, split: { cd: SPLIT_COOLDOWN}, accelerator: { cd: ACCELERATOR_COOLDOWN }, builder: { cd: BUILDER_COOLDOWN }, fighter: { cd: FIGHTER_COOLDOWN}, reel: { cd: REEL_COOLDOWN }, katana: { cd: KATANA_COOLDOWN_MAX }, thorns: { cd: THORNS_COOLDOWN }, paint: { cd: PAINT_COOLDOWN }, echo: { cd: 0 }, ascend: { cd: ASCEND_COOLDOWN }, lightning: { cd: LIGHTNING_COOLDOWN } }; // (cd here is the largest possible cooldown: the HUD tint is shown as a share of it)
 
-// --- Singularity (physics/singularity.js) and Break (physics/break.js) ---
-const SINGULARITY_R = 3 * PL;        // reach of the pull / push
-const SINGULARITY_CORE = PL;         // inside this the pull fades to nothing
-const SINGULARITY_BEND = 0.012;      // how hard a shot is swerved: radians of turn per u travelled, at full strength (0.012 = an arc about 83 u in radius)
-const SINGULARITY_PLAYER_PULL = 500; // u/s^2 on players (their gravity is 410). 0 = holes only affect shots
-const SINGULARITY_LIFE = 0;         // s it lasts (0 = until the round ends)
-const SINGULARITY_COOLDOWN = 6;
+// --- Break (physics/break.js) ---
 const BREAK_R = 3 * PL;
 const BREAK_JAM = 1;                 // s a cut player cannot grapple
 const BREAK_COOLDOWN = 8;
 const BREAK_FX = 0.3;                // s the circle shows
 const BREAK_OWN = true;              // false = your own team's structures survive
-ABILITY.singularity = { cd: SINGULARITY_COOLDOWN };
 ABILITY.break = { cd: BREAK_COOLDOWN };

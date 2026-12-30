@@ -112,7 +112,7 @@ const SHOT = `var __rand = 1, __age = 0, __got = false, __rel = -1, __speed = 0;
 var __roll = () => (__rand = __rand * 16807 % 2147483647) / 2147483647;
 var __shot = (id, seed, over, spread) => {
   __rand = seed % 2147483646 + 1; for (let i = 0; i < 5; i++) __roll();
-  __age = 0; __got = false; __rel = -1; __speed = 0; __heldFor = 0; pause = 0;
+  __age = 0; __got = false; __rel = -1; __speed = 0; __heldFor = 0; __hook = 0; __rest = 0; pause = 0;
   const me = players.find(p => p.id === id), left = aiLeft(me.team), s = left ? 1 : -1, X = x => left ? x : W - x;
   // [a start that works well, how much it varies]; spread is a percentage: small = close to the good start
   const v = (mid, range) => mid + (__roll() - 0.5) * range * spread / 100;
@@ -121,22 +121,30 @@ var __shot = (id, seed, over, spread) => {
   me.x = X(Math.max(60, Math.min(420, q.px))); me.y = Math.min(FLOOR_Y - me.r, q.py); me.vx = s * q.pvx; me.vy = q.pvy;
   ball.x = me.x + s * q.dx; ball.y = Math.max(40, Math.min(FLOOR_Y - ball.r, me.y + q.dy)); ball.vx = 0; ball.vy = q.bvy;
 };
-// THE HANDS. The grapple is not the network's job: this rule, from a player's description of the shot, grabs once the ball is
-// close and lets go once it is flying forward fast (or after a second). The network does everything else: where to be, how fast.
-var __heldFor = 0;
-var __hands = me => {
+// THE HANDS. From a player's description of the shot. On the BALL the grapple is worked by this rule: grab once it is close,
+// let go once it is flying forward fast. Hooks onto the floor or a wall are only ever short hops, when the network asks for one:
+// holding one until the rope pulls tight throws away the speed the shot needs.
+var __heldFor = 0, __hook = 0, __rest = 0;
+var __hands = (me, wants) => {
   if (__rel >= 0) return false;
   const s = aiLeft(me.team) ? 1 : -1;
-  if (me.onBall && me.tball === ball) return s * ball.vx < 550 && ++__heldFor < 60;
-  return !__got && Math.hypot(ball.x - me.x, ball.y - me.y) < 160;
+  if (me.onBall && me.tball === ball) return s * ball.vx < 550 && ++__heldFor < 120;
+  const near = !__got && Math.hypot(ball.x - me.x, ball.y - me.y) < 160;
+  if (me.rope) {                                      // hooked onto a surface: never long enough for the rope to drag the speed away
+    if (++__hook <= 5) return near || wants;
+    __hook = 0; __rest = 2; return false;
+  }
+  __hook = 0;
+  if (__rest > 0) { __rest--; return false; }         // let go fully before hooking again
+  return near || wants;
 };
 var __play = (id, bits) => {
   const me = players.find(p => p.id === id), op = players.find(p => p !== me), flip = !aiLeft(me.team), s = flip ? -1 : 1, names = ${JSON.stringify(KEYS)};
   me.keys = noKeys();
   names.forEach((k, n) => { if (bits[n] && k !== 'z' && k !== 'sp' && k !== 'sp2') me.keys[flip && k === 'l' ? 'r' : flip && k === 'r' ? 'l' : k] = true; });
-  me.keys.z = __hands(me);
-  let died = false, reward = 0, won = 0, end = 0;
+    let died = false, reward = 0, won = 0, end = 0;
   for (let i = 0; i < ${EVERY} && !end; i++) {
+    me.keys.z = __hands(me, !!bits[4]);
     op.x = flip ? 60 : W - 60; op.y = 60; op.vx = op.vy = 0; op.invT = 9;
     const theirs = score[op.team];
     update(); __age++;
