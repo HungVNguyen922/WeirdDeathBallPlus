@@ -112,12 +112,6 @@ mixin(Player, {
                 this.cd.ascend = ASCEND_COOLDOWN;
                 return true;
             }
-        } else if (id === 'singularity') { // instant: place (or move) your hole; weight = white hole
-            if (this.cd.singularity <= 0 && !this.sim) {
-                placeSingularity(this, !!k.x, !!viaEcho);
-                this.cd.singularity = SINGULARITY_COOLDOWN;
-                return true;
-            }
         } else if (id === 'break') { // instant: cut enemy ropes and destroy structures around you
             if (this.cd.break <= 0 && !this.sim) {
                 breakBlast(this);

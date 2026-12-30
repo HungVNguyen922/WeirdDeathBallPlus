@@ -1,4 +1,4 @@
-// PHYSICS - BREAK: an instant circle around the caster. Never draws (see render/singularity.js). Load after builder.js, mines.js, portals.js and paint.js.
+// PHYSICS - BREAK: an instant circle around the caster. Never draws (see render/break.js). Load after builder.js, mines.js, portals.js and paint.js.
 //
 // Every ENEMY rope that passes through the circle (tether or hook in flight) is cut, and that player cannot grapple for BREAK_JAM s.
 // Every placed structure the circle touches is destroyed, whoever owns it (BREAK_OWN = false spares your own team's): accelerator nodes, paint walls, singularities,

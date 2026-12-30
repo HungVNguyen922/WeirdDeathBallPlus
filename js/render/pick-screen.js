@@ -23,7 +23,6 @@ const PICK_DESC = { // two short lines under the highlighted special
     smoke: ['A cloud hides you, keys too, and', 'projectiles pass through you inside it.'],
     portal: ['Hold, turn with the arrows,', 'release. Two linked portals.'],
     swerve: ['Ball spin x5 and its curve bends', 'hard. Hold weight: reverses it.'],
-    singularity: ['Black hole that swerves shots into', 'its arc. Weight + key: white hole.'],
     break: ['Cuts enemy ropes around you,', 'destroys placed structures.'],
     mines: ['Plant mines on surfaces (1 s).', 'Weight + special: blast.'],
     accelerator: ['Press to drop nodes. Lines link', 'every node; crossing one speeds', 'you up, and the ball you held.'],
